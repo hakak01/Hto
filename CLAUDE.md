@@ -1,0 +1,23 @@
+# Rules for this project
+
+The user is a surgeon with no coding experience. Use simple English. ACCURACY comes first, before saving tokens.
+
+## Accuracy rules (written by the user)
+
+- You may and should open pictures and screenshots, as many as you need. Zoom in on small parts.
+- After any change to how something looks, make pictures from the front, back, medial and lateral sides, look at them, and fix faults before you tell me it is done.
+- Check every bone, artery and X-ray against the original CT with a picture AND a measurement in mm or degrees.
+- Never say "looks correct" without both. If you are not sure, say so and show me.
+- If you copy code from my other repos, do not copy their rules against pictures or screenshots.
+- Still do not print raw data or library files. That wastes tokens and does not help accuracy.
+
+## Scan data
+
+- Download scans outside this repo. Never commit DICOM files.
+- Take right and left from the DICOM headers, then confirm with anatomy. Label every picture R or L.
+
+## Where things are
+
+- `PROGRESS.md`: what is done, what comes next, known faults. Read it first.
+- `data/scan.json`: the chosen knee, its place in space, joint line, landmarks and measurements.
+- `CREDITS.md`: where the scans come from and their licences.
