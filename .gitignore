@@ -1,0 +1,7 @@
+# Never commit scans or temporary files
+*.dcm
+*.DCM
+*.npy
+dicom/
+work/
+__pycache__/
