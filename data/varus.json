@@ -33,6 +33,11 @@
   "start_deg": 6.0,
   "most_deg": 12.0
  },
+ "target": {
+  "start_percent": 62.5,
+  "least_percent": 45.0,
+  "most_percent": 75.0
+ },
  "points": {
   "hip_centre": [
    2.86,

@@ -79,9 +79,9 @@ The user decided: **varus in the upper tibia only, with a slider.** The page is 
 | `app/bend.js` | The bending rule and the leg measurements. The one place where the bend is defined for the page |
 | `app/three.min.js`, `app/OrbitControls.js` | three.js 0.147.0 for the 3D view, MIT licence, not changed |
 | `data/knee_page.json` | The same surfaces as `knee_surfaces.glb`, number for number, as plain text. claude.ai pages cannot load `.glb` |
-| `data/varus.json` | Where the bend sits, landmarks, slider start and end |
+| `data/varus.json` | Where the bend sits, landmarks, start and end of both sliders |
 | `data/leg_xray.jpg` | Front X-ray view of the right leg, made from the original scan, 0.5 mm per pixel |
-| `tools/make_varus.py`, `tools/page_pictures.js` | Makes the three data files, checks the bend, makes pictures 7 to 9 |
+| `tools/make_varus.py`, `tools/page_pictures.js` | Makes the three data files, checks the bend and the target, makes pictures 7 to 9 and 11 |
 
 How the bend works:
 
@@ -110,9 +110,39 @@ Checks (at 0.4, 6 and 12 deg, `python tools/make_varus.py <folder> check`):
 
 Limits: the bend is made by the computer, only the 0.4 deg leg is real. The scan was lying down, so the extra joint opening of a standing film is not added. All the varus is in the tibia, so above about 8 deg the MPTA is lower than in the 100 leg films of Schippers 2024 (79 to 99 deg, doi 10.1177/23259671241252812).
 
+## The target slider: done
+
+The user decided: **the target for the load line is a second slider, with the published targets shown first.** It runs from 45 to 75 % of the plateau (0 = medial edge, 100 = lateral edge) and starts at 62.5 %. The start is only the most used target, not a choice of the user.
+
+- `plan(now, target)` in `app/bend.js`: the new ankle lies on the line from the hip through the target, and the tibia keeps its length. The page shows HKA, MPTA, load line and the correction of the HKA. The green dashed line on the X-ray view is the planned load line. The 3D knee does not open yet.
+- The wedge must open more than the HKA correction, because the hinge is not at the knee centre. At 6 deg and 62.5 %: correction 8.9 deg, wedge 9.2 to 9.6 deg for the three hinges tried.
+- Published ranges and their links are in `index.html` ("Published targets") and in `tools/target_picture.py` -> `pictures/10_published_targets.jpg`.
+
+| Leg varus 6 deg, target | HKA after | MPTA after | Correction |
+|---|---|---|---|
+| 50 % | 180.1 deg | 86.9 deg | 6.1 deg |
+| 55 % | 181.2 deg | 88.1 deg | 7.2 deg |
+| 62.5 % | 182.9 deg | 89.7 deg | 8.9 deg |
+| 67.5 % | 184.0 deg | 90.9 deg | 10.0 deg |
+
+HKA and MPTA after the correction do not depend on the varus before (all varus is in the tibia). The MPTA stays at 92.5 deg or less, so the 95 deg limit is never reached with this knee.
+
+| Check | Result |
+|---|---|
+| 234 wedges opened round 3 hinges with separate code, against the page (`make_varus.py <folder> target`) | HKA and MPTA differ by 0.09 deg at most |
+| Wedge opened in the X-ray view, plateau edges read again on the film (`pictures/11_target_on_xray.jpg`) | load line at 55.2, 62.8, 67.9 % for targets 55, 62.5, 67.5 % |
+| Lines and target point drawn on the page, measured in 30 settings | target within 0.14 % of the plateau, HKA within 0.05 deg |
+
+Published targets, short:
+
+- Fujisawa 1979 (PMID 460834): 65 to 70 %. Hernigou 1987 (PMID 3818700): 3 to 6 deg valgus = 63 to 77 % on this leg. Dugdale 1992 (PMID 1729010): 62 %, read in the review doi 10.1186/s43019-021-00130-2. Martay 2018 (model): 55 %, doi 10.1016/j.knee.2017.12.006.
+- ESSKA consensus 2022: 50 to 68 %, no single point, MPTA below 95 deg. **Read only in web search summaries.** The ESSKA and Wiley sites were blocked in the cloud session. One summary also said "aim at the lower range"; a second search did not confirm that, so it is not on the page.
+- Lin 2024 (randomised, root tears): no difference 50 to 55 against 60 to 62.5 %, doi 10.1007/s00264-023-05960-1. Hohloch 2018: best scores at 50 to 55 %, doi 10.1007/s00167-017-4731-3.
+- Worse above 67 % (Lee 2022, doi 10.1177/03635465221102144), above 66 % (Yoon 2019, doi 10.1177/0363546519851096), from 70 % in early arthritis (Itou 2026, doi 10.1007/s00402-026-06540-9). Grade 4 arthritis: less pain from 62.5 % (Jung 2025, doi 10.1177/23259671251336782).
+
 ## Next step: the plan of the cut
 
-1. Work out the HTO plan on the bent surfaces: hinge, entry point, cut plane, opening angle and gap, target for the leg axis. The user must choose the target for the load line. Give sources.
+1. Work out the HTO plan on the bent surfaces: hinge, entry point, cut plane, opening angle and gap, for the target that is set with the second slider. Give sources.
 2. Show the plan on the page, then the opening of the wedge.
 3. Check each with pictures and measurements, as before.
 
@@ -135,7 +165,8 @@ The 3D surfaces need no download (steps in this order, about 3 minutes in all):
 The varus slider (the X-ray step needs the original scan from `compare_knees.py ... download`, the others do not):
 
     pip install pymeshlab ; Node.js with Playwright and Chromium for the page pictures
-    python tools/make_varus.py <folder> numbers      (then surfaces, xray, check, pictures; about 1 minute each at most)
+    python tools/make_varus.py <folder> numbers      (then surfaces, xray, check, target, pictures; about 1 minute each at most)
+    python tools/target_picture.py                   (picture 10, published targets)
 
 After a change to `knee_surfaces.glb`, run `surfaces` again. Do not round the numbers: that makes tiny triangles cross.
 

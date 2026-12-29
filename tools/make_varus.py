@@ -1,12 +1,13 @@
 """The varus deformity of the upper tibia: the numbers the simulator page needs, and the checks against the CT.
 
-Usage:  python tools/make_varus.py <work_dir> <step>      steps: numbers, surfaces, xray, check, pictures
+Usage:  python tools/make_varus.py <work_dir> <step>      steps: numbers, surfaces, xray, check, target, pictures
 
 numbers   -> data/varus.json   where the bend sits, landmarks, leg axis
 surfaces  -> data/knee_page.json  the same numbers as knee_surfaces.glb, as plain text (claude.ai pages cannot load .glb)
 xray      -> data/leg_xray.jpg front X-ray view of the leg, hip to ankle, from the ORIGINAL scan (needs the download, see PROGRESS.md)
 check     bends the CT itself with separate code and compares it with the surfaces that the page bends (app/bend.js)
-pictures  -> pictures/7..9     the bent surfaces on the bent CT
+target    opens a wedge in the bent leg with separate code and compares the leg axis with the plan that the page shows
+pictures  -> pictures/7..9, 11 the bent surfaces on the bent CT
 
 The bend: everything above TOP (growth plate scar) stays. Everything below BOTTOM (just above the tuberosity) turns inwards as one piece.
 Between the two the angle grows smoothly. The turn is in the front view only, round a line that runs from front to back.
@@ -25,6 +26,7 @@ import make_surfaces as ms                                      # noqa: E402
 ROOT = os.path.realpath(os.path.join(os.path.dirname(__file__), '..'))
 TOP, BOTTOM = -14.0, -46.0                                      # mm from the joint line
 START, MOST = 6.0, 12.0                                         # leg varus shown first, and the end of the slider, degrees
+AIM = dict(start_percent=62.5, least_percent=45.0, most_percent=75.0)   # target for the load line, % of the plateau from the medial edge
 XRAY = os.path.join(sk.DATA, 'leg_xray.jpg')
 BOX = dict(x=(-125.0, 115.0), z=(-425.0, 492.0), mm=0.5)        # the X-ray picture in the tibia frame
 
@@ -52,7 +54,7 @@ def numbers(work):
         origin_mm=f.k.tolist(), axes=f.R.tolist(),
         bend=dict(top_mm=TOP, bottom_mm=BOTTOM, note='top = growth plate scar (13.9 mm below the joint line at the centre of the tibia, read on the CT); '
                   'bottom = just above the most prominent point of the tuberosity (48 mm)'),
-        slider=dict(start_deg=START, most_deg=MOST),
+        slider=dict(start_deg=START, most_deg=MOST), target=AIM,
         points={n: rd(f.local(js[n])) for n in ('hip_centre', 'knee_centre', 'ankle_centre', 'medial_plateau_centre', 'lateral_plateau_centre')},
         edges={n: rd(P[n + '_edge_of_plateau']) for n in ('medial', 'lateral')},
         mpta_own_deg=s['measured_on_surfaces']['mpta_deg'],
@@ -303,6 +305,46 @@ def check(work):
             print(q)
 
 
+def target(work):
+    """The plan on the page (leg axis at a target) against a real opening: the leg below a cut is turned round a hinge until the
+    load line crosses at the target. The leg is bent with Unbend, the hinge and all angles are worked out here, not in bend.js."""
+    js = json.load(open(os.path.join(sk.DATA, 'varus.json')))
+    pt = {n: np.array(q)[[0, 2]] for n, q in js['points'].items()}
+    hip, own = pt['hip_centre'], pt['ankle_centre']
+    line = np.array([np.array(js['edges'][n])[[0, 2]] for n in ('medial', 'lateral')])
+    M, Q = pt['medial_plateau_centre'], pt['lateral_plateau_centre']
+    k = (M[1] - Q[1]) / (M[0] - Q[0])
+    line[:, 1] = M[1] + k * (line[:, 0] - M[0])
+
+    def cross(a):                                                                  # two lines cross: how far along the plateau
+        A = np.stack([line[1] - line[0], hip - a], 1)
+        return 100 * np.linalg.solve(A, hip - line[0])[0]
+    deg = lambda u, v: np.degrees(np.arctan2(u[0] * v[1] - u[1] * v[0], u @ v))
+    varus = lambda a: deg(-hip, a)                                                 # knee centre = 0, 0
+    worst, rows, wedge = np.zeros(4), 0, []
+    code = "const B=require(process.argv[2])(JSON.parse(require('fs').readFileSync(process.argv[1]))),o=[];for(const v of [2,4,6,8,10,12]){const n=B.measure(B.turnFor(v));for(let t=45;t<=75;t+=2.5)o.push([v,t,n.turn,n.percent,B.plan(n,t)])}console.log(JSON.stringify(o))"
+    said = json.loads(subprocess.run(['node', '-e', code, os.path.join(sk.DATA, 'varus.json'), os.path.join(ROOT, 'app', 'bend.js')], check=True, capture_output=True, text=True).stdout)
+    for v, t, turn, _, p in said:
+        x, z, _ = Unbend(turn).axis(TOP - own[1])
+        a = np.array([x, z])
+        for hinge in ((-30.0, -18.0), (-34.0, -14.0), (-22.0, -28.0)):             # near the lateral cortex; the real hinge is planned later
+            h, lo, hi = np.array(hinge), -0.2, 0.7
+            turned = lambda q: h + np.array([[np.cos(q), np.sin(q)], [-np.sin(q), np.cos(q)]]) @ (a - h)
+            for _ in range(60):
+                q = (lo + hi) / 2
+                lo, hi = (q, hi) if cross(turned(q)) < t else (lo, q)
+            b = turned(lo)
+            got = np.array([varus(b), js['mpta_own_deg'] - deg(own, b), cross(np.array(p['ankle'])), varus(a) - varus(b)])
+            worst = np.maximum(worst, np.abs(got - [p['varus'], p['mpta'], t, p['change']]))
+            rows += 1
+            if v == 6 and t == 62.5:
+                wedge.append(round(float(np.degrees(lo)), 2))
+            if v in (6, 12) and t in (50, 55, 62.5, 67.5, 75) and hinge[0] == -30:
+                print(f'varus {v:2d}, target {t:4.1f} %: page HKA {180 - p["varus"]:.2f}, MPTA {p["mpta"]:.2f}, turn {p["change"]:.2f} | wedge opened {np.degrees(lo):.2f} deg at the hinge: HKA {180 - got[0]:.2f}, MPTA {got[1]:.2f}')
+    print(f'6 deg, 62.5 %: wedge {wedge} deg for the three hinges')
+    print(f'{rows} openings (3 hinges). Largest difference: HKA {worst[0]:.3f} deg, MPTA {worst[1]:.3f} deg, load line {worst[2]:.4f} %, turn {worst[3]:.3f} deg')
+
+
 def pictures(work):
     import trimesh
     f, S = Frame(), page_surfaces()
@@ -316,6 +358,94 @@ def pictures(work):
     ms.outlines(work, B, f, os.path.join(out, '7_varus_outlines_on_bent_ct.jpg'), cuts, 4, title=head + ', SURFACES ON THE BENT CT', ct=BentCT(said['turn'], f))
     page_pictures(work, out)
     film(work, S, f, os.path.join(out, '9_varus_on_xray.jpg'))
+    target_film(work, os.path.join(out, '11_target_on_xray.jpg'))
+
+
+def target_film(work, path):
+    """The bent X-ray film with a wedge opened in it, here with separate code. Shows and measures where the load line then crosses.
+    The cut is only an example: the real hinge and cut are planned later. Then the marks drawn on the page are measured."""
+    from PIL import Image
+    pic, B, js = np.asarray(Image.open(XRAY).convert('L'), np.float32), BOX, json.load(open(os.path.join(sk.DATA, 'varus.json')))
+    pt = {n: np.array(q)[[0, 2]] for n, q in js['points'].items()}
+    H, M, Q = pt['hip_centre'], pt['medial_plateau_centre'], pt['lateral_plateau_centre']
+    k = (M[1] - Q[1]) / (M[0] - Q[0])
+    film_at = lambda q: ndi.map_coordinates(pic, [(B['z'][1] - q[..., 2]) / B['mm'] - 0.5, (q[..., 0] - B['x'][0]) / B['mm'] - 0.5], order=1, cval=0)
+    # the edges of the plateau, read on the film: steepest step in brightness 7 mm below the joint line
+    s = np.arange(-60, 60, 0.1)
+    g = np.gradient(ndi.gaussian_filter1d(film_at(np.stack([s, 0 * s, 0 * s - 7], -1)), 8))
+    side = lambda lo, hi, sign: s[(s > lo) & (s < hi)][(sign * g[(s > lo) & (s < hi)]).argmax()]
+    lat, med = side(-48, -30, 1), side(30, 48, -1)
+    print(f'edges of the plateau read on the film: {lat:.1f} and {med:.1f} mm (page uses {js["edges"]["lateral"][0]:.1f} and {js["edges"]["medial"][0]:.1f})')
+    code = "const B=require(process.argv[2])(JSON.parse(require('fs').readFileSync(process.argv[1])));console.log(B.turnFor(+process.argv[3])*180/Math.PI)"
+    turn = float(subprocess.run(['node', '-e', code, os.path.join(sk.DATA, 'varus.json'), os.path.join(ROOT, 'app', 'bend.js'), str(START)], check=True, capture_output=True, text=True).stdout)
+    U = Unbend(turn)
+    x, z, _ = U.axis(TOP - pt['ankle_centre'][1])
+    A, hinge, entry = np.array([x, z]), np.array([-30.0, -18.0]), np.array([33.0, -40.0])
+    rot = lambda q, a: (np.asarray(q) - hinge) @ np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]) + hinge     # a > 0: the lower part goes outwards
+    def cross(a):
+        d = (H[0] - a[0]) / (H[1] - a[1])
+        z = (M[1] + k * (a[0] - d * a[1] - M[0])) / (1 - k * d)
+        return np.array([a[0] + d * (z - a[1]), z])
+    share = lambda x: 100 * (med - x) / (med - lat)
+    below = lambda q: (q[..., 1] - hinge[1]) * (entry[0] - hinge[0]) - (entry[1] - hinge[1]) * (q[..., 0] - hinge[0]) < 0
+    cols, marks = [], []
+    for i, t in enumerate((None, 55, 62.5, 67.5)):
+        lo, hi = 0.0, 0.6 if t else 0.0
+        for _ in range(50):
+            q = (lo + hi) / 2
+            c = js['edges']['medial'][0] - (t or 0) / 100 * (js['edges']['medial'][0] - js['edges']['lateral'][0])
+            lo, hi = (q, hi) if cross(rot(A, q))[0] > c else (lo, q)
+        a, new = lo, rot(A, lo)
+        got = cross(new)
+        hka = 180 - np.degrees(np.arctan2(H[0], H[1]) + np.arctan2(new[0], -new[1]))
+        name = f'varus {START:.0f} deg, now' if t is None else f'wedge {np.degrees(a):.1f} deg'
+        print(f'{name}: load line crosses at {share(got[0]):.1f} % with the edges read on the film, HKA {hka:.1f}' + (f' (target {t})' if t else ''))
+        up = lambda p: (np.asarray(p, float) - H) @ np.array([[np.cos(w), np.sin(w)], [-np.sin(w), np.cos(w)]]) + H
+        w = np.arctan2(H[0] - new[0], H[1] - new[1])                               # the leg stands on its new load line
+        tiles, y0 = [], 0
+        for mm, (x0, x1), (z0, z1), old in ((0.6, (-117, 123), (485, -420), None), (0.25, (-50, 50), (42, -58), 1)):
+            n, h = round((x1 - x0) / mm), round((z0 - z1) / mm)
+            X, Z = np.meshgrid(x0 + (np.arange(n) + 0.5) * mm, z0 - (np.arange(h) + 0.5) * mm)
+            p = np.stack([X, Z], -1)
+            if old is None:                                                         # turned upright round the hip
+                p = (p - H) @ np.array([[np.cos(w), -np.sin(w)], [np.sin(w), np.cos(w)]]) + H
+            b = rot(p, -a)
+            low, top = below(b), ~below(p)
+            src = np.where(top[..., None], p, b)
+            q = np.stack([src[..., 0], 0 * X, src[..., 1]], -1)
+            im = film_at(np.where(q[..., 2:] > TOP, q, U(q))) * (low | top)          # above the bend nothing moves
+            im = np.repeat(np.clip(im, 0, 255).astype(np.uint8)[..., None], 3, 2)
+            im[:, -2:] = im[-2:] = 70
+            px = lambda q: [((up(q) if old is None else np.asarray(q))[j] - (x0, z0)[j]) / (mm, -mm)[j] + (400 * i, y0)[j] for j in (0, 1)]
+            E = [np.array([e, M[1] + k * (e - M[0])]) for e in (med, lat)]
+            marks += [('line', [px(E[0]), px(E[1])], (127, 212, 255), '')]
+            if old is None:
+                marks += [('line', [px(H), px(new)], ck.YEL, ''), ('dot', [px(H), px(new)], ck.WHI, ''), ('text', [(400 * i + 4, 30)], ck.WHI, name),
+                          ('text', [(400 * i + 4, 58)], ck.WHI, f'HKA {hka:.1f} deg'), ('text', [(400 * i + 4, h - 40)], ck.YEL, 'R lat'), ('text', [(400 * i + 300, h - 40)], ck.YEL, 'med')]
+            else:
+                e = [got + (H - got) * 40 / (H[1] - got[1]), got + (new - got) * 56 / (got[1] - new[1])]
+                marks += [('line', [px(e[0]), px(e[1])], ck.YEL, ''), ('text', [(400 * i + 4, y0 + 30)], ck.YEL, f'measured {share(got[0]):.1f} %' + (f', target {t} %' if t else ''))]
+                for r in range(0, 101, 10):
+                    c = E[0] + (E[1] - E[0]) * r / 100
+                    marks.append(('line', [px(c - [0, 1.5 + (r % 50 == 0)]), px(c + [0, 1.5 + (r % 50 == 0)])], (127, 212, 255), ''))
+            tiles.append(im)
+            y0 += h
+        cols.append(np.concatenate(tiles, 0))
+    s = ms.scan_json()
+    ck.finish(np.concatenate(cols, 1), 'RIGHT leg from the front: A WEDGE OPENED IN THE BENT X-RAY VIEW, TO TEST THE TARGET',
+              f"{s['patient_id']}. {s['licence']}, doi {s['doi']}. Yellow: load line, hip to ankle. Blue: plateau, 0 % medial, 100 % lateral, one mark each 10 %. Example cut, not the plan", '', '', 0.25, path, marks)
+    worst = np.zeros(3)
+    drawn = json.load(open(os.path.join(work, 'page', 'drawn.json')))
+    for v, t, d in drawn:
+        e, f, n, c = (np.array(d[q], float) for q in ('plateau', 'femur', 'planned', 'dot'))
+        e = e.reshape(2, 2)
+        u = e[1] - e[0]
+        along = 100 * (c - e[0]) @ u / (u @ u)
+        P, L = f[:2] - f[2:], n[2:] - f[2:]                                        # knee to hip, knee to planned ankle; the screen counts downwards
+        valgus = np.degrees(np.arctan2(P[0] * L[1] - P[1] * L[0], P @ L)) % 360
+        off = abs((c - n[:2])[0] * (n[3] - n[1]) - (c - n[:2])[1] * (n[2] - n[0])) / np.hypot(*(n[2:] - n[:2]))
+        worst = np.maximum(worst, [abs(along - t), abs(valgus - float(d['said'][3][:-1])), off])
+    print(f'marks drawn on the page, {len(drawn)} settings measured: target point off by at most {worst[0]:.2f} % of the plateau, HKA between the drawn lines and the number shown {worst[1]:.2f} deg, green line past the target point {worst[2]:.2f} screen points')
 
 
 def page_pictures(work, out):
@@ -397,7 +527,7 @@ def film(work, S, f, path):
     print(f'film panel of the page at 12 deg against the film bent here: shifted {s[1]:+.2f} mm sideways, {s[0]:+.2f} mm up-down; likeness {np.corrcoef(a.ravel(), b[:a.shape[0], :a.shape[1]].ravel())[0, 1]:.4f}')
 
 
-STEPS = dict(numbers=numbers, surfaces=surfaces, xray=xray, develop=develop, check=check, pictures=pictures)
+STEPS = dict(numbers=numbers, surfaces=surfaces, xray=xray, develop=develop, check=check, target=target, pictures=pictures)
 if __name__ == '__main__':
     os.makedirs(sys.argv[1], exist_ok=True)
     STEPS[sys.argv[2]](sys.argv[1])

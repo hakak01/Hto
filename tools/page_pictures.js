@@ -20,6 +20,15 @@ const srv = http.createServer((q, r) => {
   const shot = async (id, name) => { await p.waitForTimeout(350); await p.locator(id).screenshot({ path: `${out}/${name}.png` }); };
   for (const v of [6, 12]) { await set(v); for (const s of ['Front', 'Back', 'Medial', 'Lateral']) { await p.click('#v-' + s); await shot('#knee', `${s}${v}`); } }
   for (const v of [0.4, 6, 12]) { await set(v); await shot('#film', `leg${v}`); }
+  // the marks as they are drawn, in screen points, to be measured with separate code
+  const aim = v => p.$eval('#target', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v), drawn = [];
+  for (const z of ['zleg', 'zknee']) { await p.click('#' + z); for (const v of [2, 6, 12]) for (const t of [50, 55, 62.5, 67.5, 75]) {
+    await set(v); await aim(t); await p.waitForTimeout(60);
+    drawn.push([v, t, await p.evaluate(() => { const l = c => (document.querySelector(`#marks path[stroke="${c}"]`)?.getAttribute('d') || '').match(/-?[\d.]+/g)?.map(Number), c = document.querySelector('#marks circle[r="5"]');
+      return { plateau: l('#7fd4ff'), planned: l('#86f2ac'), now: l('#ffd84d'), femur: l('#fff'), dot: [+c.getAttribute('cx'), +c.getAttribute('cy')], said: ['hka', 'mpta', 'pct', 'hka2', 'mpta2', 'pct2', 'fix'].map(i => document.getElementById(i).textContent) }; })]);
+  } }
+  fs.writeFileSync(out + '/drawn.json', JSON.stringify(drawn));
+  await aim(62.5);
   await p.click('#zknee');
   for (const v of [0.4, 6, 12]) { await set(v); await shot('#film', `knee${v}`); }
   await p.addStyleTag({ content: '#marks,.film .tag{display:none!important}' });

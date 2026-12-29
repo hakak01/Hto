@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Varus knee simulator</title>
-<meta name="claude:search" content="A 3D right knee made from a CT scan, beside a hip-to-ankle X-ray view. A slider adds varus in the upper tibia only, and the bones, the load line and the MPTA change with it. Buttons turn the knee to the front, back, medial and lateral sides. First step of a high tibial osteotomy (HTO) planning simulator. Bone-coloured model on a surgical-drape blue ground.">
+<meta name="claude:search" content="A 3D right knee made from a CT scan, beside a hip-to-ankle X-ray view. A slider adds varus in the upper tibia only, and the bones, the load line and the MPTA change with it. A second slider sets the target for the load line, from 45 to 75% of the plateau, beside the published ranges, and shows the planned HKA angle, MPTA and correction. Buttons turn the knee to the front, back, medial and lateral sides. First step of a high tibial osteotomy (HTO) planning simulator. Bone-coloured model on a surgical-drape blue ground.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1a20);--ink:light-dark(#13242c,#e9f0f2);--soft:light-dark(#4d626c,#a3b6bf);--line:light-dark(#c9d5da,#31444e);--drape:light-dark(#2f6d86,#1d4759);--coral:light-dark(#d4432a,#ff7d63);--pencil:#ffd84d}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1a20);--ink:light-dark(#13242c,#e9f0f2);--soft:light-dark(#4d626c,#a3b6bf);--line:light-dark(#c9d5da,#31444e);--drape:light-dark(#2f6d86,#1d4759);--coral:light-dark(#d4432a,#ff7d63);--aim:light-dark(#127a3e,#86f2ac);--warn:light-dark(#96500a,#ffb454)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
@@ -26,30 +26,43 @@ main{display:grid;grid-template-columns:clamp(116px,24vw,250px) minmax(0,1fr);gr
 .film canvas,.film svg{height:calc(100% - 60px);bottom:auto}
 .zoom button{flex:1;background:#0009;color:#fff;border-color:#fff7;padding:0 4px;font-size:14px}
 .zoom button[aria-pressed=true]{background:#fff;color:#111}
-.panel{grid-area:panel;padding:14px max(16px,1.5vw) 20px;display:grid;gap:14px}
-.now{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.now label{font-weight:600}.now output{font:600 44px/1 "Barlow Semi Condensed",sans-serif;color:var(--coral)}
+.panel{grid-area:panel;padding:10px max(16px,1.5vw) 16px;display:grid;grid-auto-rows:max-content;gap:10px}
+.now{display:flex;align-items:center;gap:10px;min-height:44px}
+.now label{font-weight:600;line-height:1.2}.now output{font:600 38px/1 "Barlow Semi Condensed",sans-serif;color:var(--coral)}.now button{margin-left:auto}#aim{color:var(--aim)}
 .slide{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center}
-input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--coral);cursor:pointer}
+input[type=range]{--dot:var(--coral);appearance:none;-webkit-appearance:none;background:none;width:100%;height:44px;margin:0;cursor:pointer}
+#target{--dot:var(--aim)}
+::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
+::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border:0;border-radius:50%;background:var(--dot)}
+::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--dot)}
+.range{grid-column:2;position:relative;height:38px;margin:-8px 12px 0}
+.range span{position:absolute;height:18px;border-radius:3px;padding:0 5px;font:500 13px/18px "Barlow Semi Condensed",sans-serif;white-space:nowrap;background:var(--drape);color:#fff}
+.range .bad{top:20px;background:var(--warn)}.range b{position:absolute;top:20px;padding-right:6px;font:500 13px/18px "Barlow Semi Condensed",sans-serif;color:var(--soft);white-space:nowrap}
+.note{margin:0;font-size:14px;line-height:1.35;min-height:2.7em;color:var(--soft)}
 .ends{grid-column:2;display:flex;justify-content:space-between;color:var(--soft);font-size:14px;margin-top:-12px}
 button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:none;color:inherit;font:500 16px Barlow,"Segoe UI",sans-serif;cursor:pointer}
 button:hover{border-color:var(--ink)}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 :focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.four button{padding:0 2px}
-.row label{display:flex;align-items:center;gap:8px;min-height:44px;padding-right:10px;cursor:pointer}
+#parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
+.row label{display:flex;align-items:center;gap:8px;min-height:40px;line-height:1.2;cursor:pointer}
 .row input{width:20px;height:20px;accent-color:var(--ink);margin:0}
-dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 20px;margin:0;border-block:1px solid var(--line);padding-block:12px}
-dt{color:var(--soft);font-size:14px;line-height:1.3}dd{margin:0;font:600 26px/1.2 "Barlow Semi Condensed",sans-serif}
-dd small{display:block;font:400 14px/1.3 Barlow,sans-serif;color:var(--soft)}
-section{padding:26px max(16px,1.5vw) 40px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 36px}
+table{width:100%;border-collapse:collapse;border-block:1px solid var(--line)}
+th{font-weight:400;font-size:15px;line-height:1.2;color:var(--soft);text-align:left;padding:3px 0}thead th{font-size:14px;padding-top:6px}
+td{font:600 24px/1.2 "Barlow Semi Condensed",sans-serif;padding:3px 0 3px 10px;white-space:nowrap}td,thead th+th{text-align:right}td:last-child{color:var(--aim)}
+tr:last-child>*{padding-bottom:7px}td.none,.panel td.none{font:400 14px/1.2 Barlow,sans-serif;white-space:normal}
+section{padding:26px max(16px,1.5vw) 40px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 36px}
 h2{font-size:19px;line-height:1.2;margin:0 0 6px;font-weight:600}section p{margin:0 0 8px;max-width:62ch}
+.wide{grid-column:1/-1}.wide table{max-width:1000px}.wide th{font-weight:600;font-size:16px;color:var(--ink);padding:12px 0 4px}
+.wide td,.wide td:last-child{font:16px/1.4 Barlow,"Segoe UI",sans-serif;color:inherit;text-align:left;white-space:normal;vertical-align:top;padding:5px 24px 5px 0;border-top:1px solid var(--line)}.wide td:first-child{width:42%}
 a{color:inherit;overflow-wrap:anywhere}
 #wait{position:absolute;inset:0;display:grid;place-content:center;color:#fff;text-align:center;padding:16px;font-weight:500}
 @media(min-width:1000px){
  main{grid-template-columns:clamp(180px,17vw,260px) minmax(0,1fr) 350px;grid-template-areas:"film knee panel";height:calc(100vh - 58px);min-height:460px}
- .film,.knee{height:100%}.panel{align-content:start;overflow:auto}dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){dl{grid-template-columns:repeat(2,minmax(0,1fr))}section{grid-template-columns:minmax(0,1fr)}}
+ .film,.knee{height:100%}.panel{align-content:start;overflow:auto}}
+@media(max-width:760px){section{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.film,.knee{height:54vh;min-height:360px}}
 </style>
 </head>
@@ -63,21 +76,49 @@ a{color:inherit;overflow-wrap:anywhere}
   <span class="tag r">R</span><span class="tag ml" id="tl"></span><span class="tag mr" id="tr"></span><span class="tag bar"><i id="bar"></i>20 mm</span>
   <div id="wait" role="status">Loading the knee</div></div>
  <div class="panel">
-  <div class="now"><label for="varus">Leg varus</label><output id="big" for="varus">6.0°</output></div>
+  <div class="now"><label for="varus">Leg varus</label><output id="big" for="varus">6.0°</output><button id="own">Own leg</button></div>
   <div class="slide"><button id="less" aria-label="Half a degree less">−</button><input id="varus" type="range" min="0.4" max="12" step="0.1" value="6"><button id="more" aria-label="Half a degree more">+</button>
    <div class="ends"><span>0.4° own leg</span><span>12°</span></div></div>
-  <dl>
-   <div><dt>HKA angle</dt><dd id="hka"></dd></div>
-   <div><dt>MPTA</dt><dd><span id="mpta"></span><small>own leg 86.5°</small></dd></div>
-   <div><dt>Load line crosses the plateau at</dt><dd><span id="pct"></span><small id="pctn"></small></dd></div>
-   <div><dt>Bend inside the tibia</dt><dd><span id="turn"></span><small id="shift"></small></dd></div>
-  </dl>
-  <div class="row"><button id="own">Own leg, no bend</button></div>
+  <div class="now"><label for="target">Target for the load line</label><output id="aim" for="target">62.5%</output></div>
+  <div class="slide"><button id="tless" aria-label="Half a percent less">−</button><input id="target" type="range" min="45" max="75" step="0.5" value="62.5" aria-describedby="note"><button id="tmore" aria-label="Half a percent more">+</button>
+   <div class="ends"><span>45% medial</span><span>75% lateral</span></div>
+   <div class="range" id="range" aria-hidden="true"></div></div>
+  <p class="note" id="note"></p>
+  <table>
+   <thead><tr><th scope="col"></th><th scope="col">Now</th><th scope="col">Planned</th></tr></thead>
+   <tbody>
+    <tr><th scope="row">HKA angle</th><td id="hka"></td><td id="hka2"></td></tr>
+    <tr><th scope="row">MPTA</th><td id="mpta"></td><td id="mpta2"></td></tr>
+    <tr><th scope="row">Load line</th><td id="pct"></td><td id="pct2"></td></tr>
+    <tr><th scope="row">Correction needed</th><td></td><td id="fix"></td></tr>
+   </tbody>
+  </table>
   <div class="row four" id="views"></div>
   <div class="row" id="parts"></div>
  </div>
 </main>
 <section>
+ <div class="wide"><h2>Published targets for the load line</h2>
+  <p>Place on the plateau: 0% is the medial edge, 50% the middle, 100% the lateral edge. There is no agreed single target. Most studies are retrospective. The only randomised trial is in patients with a root tear of the medial meniscus.</p>
+  <table>
+   <tr><th colspan="2" scope="colgroup">Where the authors aim</th></tr>
+   <tr><td><a href="https://pubmed.ncbi.nlm.nih.gov/460834/">Fujisawa 1979, arthroscopy, 54 knees</a></td><td>65 to 70%: 30 to 40% of the way from the middle to the lateral edge</td></tr>
+   <tr><td><a href="https://pubmed.ncbi.nlm.nih.gov/3818700/">Hernigou 1987, 93 knees, 11.5 years</a></td><td>3 to 6° of valgus: best results, in 20 knees. This is 63 to 77% on this leg. All 5 knees above 6° got lateral arthritis</td></tr>
+   <tr><td><a href="https://pubmed.ncbi.nlm.nih.gov/1729010/">Dugdale 1992, planning method</a></td><td>62%, as reported in the 2022 review below</td></tr>
+   <tr><td><a href="https://doi.org/10.1016/j.knee.2017.12.006">Martay 2018, computer model, 3 healthy knees</a></td><td>55%</td></tr>
+   <tr><td><a href="https://cdn.ymaws.com/www.esska.org/resource/resmgr/docs/consensus_projects/osteotomy_consensus_summ2022.pdf">ESSKA consensus 2022</a></td><td>50 to 68%, no single point advised. MPTA to stay below 95°. Read in a web summary, not in the document itself</td></tr>
+   <tr><th colspan="2" scope="colgroup">What happened to patients</th></tr>
+   <tr><td><a href="https://doi.org/10.1007/s00264-023-05960-1">Lin 2024, randomised, 98 patients with root tear</a></td><td>No difference between 50 to 55% and 60 to 62.5% at 3 years</td></tr>
+   <tr><td><a href="https://doi.org/10.1007/s00167-017-4731-3">Hohloch 2018, 156 patients</a></td><td>Best scores in the 50 to 55% group</td></tr>
+   <tr><td><a href="https://doi.org/10.1177/03635465221102144">Lee 2022, 89 knees</a></td><td>Worse scores above 67%. Below 57% as good as 57 to 67%</td></tr>
+   <tr><td><a href="https://doi.org/10.1177/0363546519851096">Yoon 2019, 135 patients</a></td><td>Worse scores and more cartilage wear behind the kneecap above 66%</td></tr>
+   <tr><td><a href="https://doi.org/10.1007/s00402-026-06540-9">Itou 2026, 181 knees</a></td><td>Early arthritis: worse from 70%. Advanced arthritis: no effect of alignment</td></tr>
+   <tr><td><a href="https://doi.org/10.1177/23259671251336782">Jung 2025, 31 knees with grade 4 arthritis</a></td><td>Less pain at 62.5% and above</td></tr>
+  </table></div>
+ <div><h2>How the target works</h2>
+  <p>The green dashed line is the planned load line, from the hip centre through the target to the new place of the ankle. The tibia keeps its length. The 3D knee does not open yet: the cut is the next step.</p>
+  <p>The correction is the change of the HKA angle. The wedge has to open a little more, because the hinge is not at the knee centre. At 6° of varus and 62.5% the correction is 8.9°, and the wedge 9.2 to 9.6° for the three hinges tried.</p>
+  <p>Part of the varus on a standing film can come from lateral joint opening, about 1° for each mm (Dugdale 1992). Take it off the correction, or the leg is overcorrected. This lying CT has none added.</p></div>
  <div><h2>Where the varus sits</h2>
   <p>Only in the metaphysis of the tibia, from the growth plate scar (14 mm below the joint line, seen on this CT) to just above the tuberosity (46 mm). This is the coloured zone. The angle grows smoothly inside it.</p>
   <p>The joint surface and the femur do not change. Below the zone, the tibia turns to the medial side as one piece. The fibula and the arteries follow.</p></div>
@@ -89,7 +130,8 @@ a{color:inherit;overflow-wrap:anywhere}
   <p>Scan: VAREPOP-APOLLO, The Cancer Imaging Archive, <a href="https://doi.org/10.7937/ghkn-md15">doi 10.7937/ghkn-md15</a>, CC BY 4.0. Changed: surfaces and X-ray view made from the CT, varus added.</p>
   <p>Opening wedge HTO is for varus centred in the upper tibia: Hoellwarth et al., JBJS Essent Surg Tech 2026, <a href="https://doi.org/10.2106/JBJS.ST.24.00029">doi 10.2106/JBJS.ST.24.00029</a>.</p>
   <p>Standing and lying films in HTO: Na et al., Knee Surg Relat Res 2021, <a href="https://doi.org/10.1186/s43019-020-00076-x">doi 10.1186/s43019-020-00076-x</a>.</p>
-  <p>HKA, MPTA and the scar as a landmark: Schippers et al., Orthop J Sports Med 2024, <a href="https://doi.org/10.1177/23259671241252812">doi 10.1177/23259671241252812</a>. In their 100 leg films the MPTA was between 79° and 99°. Here it falls below 79° from about 8° of leg varus, because all the varus is in the tibia. Treat those settings as extreme cases.</p></div>
+  <p>HKA, MPTA and the scar as a landmark: Schippers et al., Orthop J Sports Med 2024, <a href="https://doi.org/10.1177/23259671241252812">doi 10.1177/23259671241252812</a>. In their 100 leg films the MPTA was between 79° and 99°. Here it falls below 79° from about 8° of leg varus, because all the varus is in the tibia. Treat those settings as extreme cases.</p>
+  <p>Review of targets and planning: How to achieve an optimal alignment in medial opening wedge HTO, Knee Surg Relat Res 2022, <a href="https://doi.org/10.1186/s43019-021-00130-2">doi 10.1186/s43019-021-00130-2</a>. The papers on targets were found through PubMed.</p></div>
 </section>
 <script src="app/three.min.js"></script>
 <script src="app/OrbitControls.js"></script>
@@ -100,7 +142,16 @@ const $ = id => document.getElementById(id), T = THREE;
 const wait = $('wait'), RAD = Math.PI / 180;
 const TINT = { tibia: '#ead9bb', fibula: '#d9c39a', femur: '#e4d6ba', patella: '#efe3c6', artery: '#c8231f' };
 const VIEWS = { Front: [0, -1, 0], Back: [0, 1, 0], Medial: [1, 0, 0], Lateral: [-1, 0, 0] };
-const PARTS = [['femur', 'Femur and kneecap', true], ['fibula', 'Fibula', true], ['artery', 'Artery', true], ['zone', 'Bend zone', true], ['ghost', 'Own straight bone', false]];
+const PARTS = [['femur', 'Femur, kneecap', true], ['fibula', 'Fibula', true], ['artery', 'Artery', true], ['zone', 'Bend zone', true], ['ghost', 'Straight bone', false]];
+const RANGES = [[50, 68, 'ESSKA 50–68', ''], [66.3, 75, 'worse scores above 66%', 'bad']];
+const NOTES = [                                                                // what the studies say, up to and including this target
+  [49.9, 'Undercorrected: the load stays on the medial side.'],
+  [55, 'Best scores at 50 to 55% in Hohloch 2018. No difference from 60 to 62.5% in the randomised trial (Lin 2024).'],
+  [59.9, 'Inside the ESSKA range, between the two groups of the randomised trial (Lin 2024).'],
+  [62.5, 'The classic target (Dugdale: 62%). No difference from 50 to 55% in the randomised trial (Lin 2024).'],
+  [66.3, 'Less pain in grade 4 arthritis (Jung 2025), but more cartilage wear behind the kneecap from about 62% (Yoon 2019).'],
+  [69.9, 'Fujisawa 1979 aimed here, at 65 to 70%. Newer studies found worse scores above 66 to 67% (Yoon 2019, Lee 2022).'],
+  [100, 'Overcorrected: worse results in early arthritis from 70% (Itou 2026).']];
 const boot = window.claude?.hot?.data ?? {};
 
 async function load(url, say) {
@@ -115,9 +166,10 @@ async function load(url, say) {
 }
 
 async function start(kept) {
-  const state = Object.assign({ varus: null, view: 'Front', zoom: 'leg' }, Object.fromEntries(PARTS.map(p => [p[0], p[2]])), kept || {});
+  const state = Object.assign({ varus: null, target: null, view: 'Front', zoom: 'leg' }, Object.fromEntries(PARTS.map(p => [p[0], p[2]])), kept || {});
   const cfg = JSON.parse(new TextDecoder().decode(await load('data/varus.json')));
   if (state.varus === null) state.varus = cfg.slider.start_deg;
+  if (state.target === null) state.target = cfg.target.start_percent;
   const bend = Bend(cfg), own = bend.measure(0).varus;
   window.claude?.hot?.snapshot?.(() => state);
 
@@ -178,7 +230,7 @@ async function start(kept) {
   pg.setAttribute('position', new T.BufferAttribute(pos, 3)); pg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); pg.setIndex(ix);
   const plate = new T.Mesh(pg, new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide })); plate.frustumCulled = false; film.add(plate);
 
-  let m = bend.measure(0), due = 0;
+  let m = bend.measure(0), goal = m, due = 0;                                  // the leg now, and the leg after the correction
   const draw = () => { if (!due) due = requestAnimationFrame(() => { due = 0; paint(); }); };
 
   /* the leg is turned so that the load line stands upright, as on a standing film */
@@ -198,10 +250,17 @@ async function start(kept) {
     for (const z of zs) for (const x of xs) { b.point(x, z, t); const p = upright(t); pos[i++] = p[0]; pos[i++] = p[1]; pos[i++] = 0; }
     pg.attributes.position.needsUpdate = true;
     const f1 = v => v.toFixed(1) + '°';
-    $('varus').value = state.varus; $('big').textContent = f1(m.varus); $('hka').textContent = f1(180 - m.varus);
-    $('mpta').textContent = f1(m.mpta); $('turn').textContent = f1(m.turn); $('shift').textContent = 'ankle moves ' + m.ankle[0].toFixed(0) + ' mm to the medial side';
-    $('pct').textContent = m.percent < 0 ? 'past the edge' : m.percent.toFixed(0) + '%';
-    $('pctn').textContent = m.percent < 0 ? (-m.percent * (cfg.edges.medial[0] - cfg.edges.lateral[0]) / 100).toFixed(0) + ' mm medial to the plateau' : 'from the medial edge (50% = middle)';
+    $('varus').value = state.varus; $('big').textContent = f1(m.varus); $('hka').textContent = f1(180 - m.varus); $('mpta').textContent = f1(m.mpta);
+    $('pct').textContent = m.percent < 0 ? (-m.percent * (cfg.edges.medial[0] - cfg.edges.lateral[0]) / 100).toFixed(0) + ' mm medial to the plateau' : m.percent.toFixed(0) + '%'; $('pct').className = m.percent < 0 ? 'none' : '';
+    plan();
+  }
+
+  function plan() {
+    goal = bend.plan(m, state.target);
+    const f1 = v => v.toFixed(1) + '°', none = goal.change <= 0, pc = state.target.toFixed(1) + '%';
+    $('target').value = state.target; $('aim').textContent = pc; $('note').textContent = NOTES.find(q => state.target <= q[0])[1];
+    $('hka2').textContent = none ? '' : f1(180 - goal.varus); $('mpta2').textContent = none ? '' : f1(goal.mpta); $('pct2').textContent = none ? '' : pc;
+    $('fix').textContent = none ? 'none, already past the target' : f1(goal.change); $('fix').className = none ? 'none' : '';
     draw();
   }
 
@@ -246,12 +305,17 @@ async function start(kept) {
     const E = ['medial', 'lateral'].map(n => { const q = P[n + '_plateau_centre'], s = cfg.edges[n][0] / q[0]; return upright([q[0] * s, q[2] * s]); });
     const dot = p => { const [x, y] = px(p); return `<circle cx="${x}" cy="${y}" r="4" fill="none" stroke="#fff" stroke-width="1.6"/>`; };
     $('marks').setAttribute('viewBox', `0 0 ${fw} ${fh}`);
-    const c = px(C);
+    const c = px(C), g = px(upright(goal.cross));
+    const aim = (goal.change > 0 ? ln(H, upright(goal.ankle), 'stroke="#86f2ac" stroke-width="2" stroke-dasharray="9 5"') + dot(upright(goal.ankle)) : '') +
+      `<circle cx="${g[0]}" cy="${g[1]}" r="5" fill="#86f2ac" stroke="#050607" stroke-width="1.5"/><text x="${Math.max(46, +g[0] - 9)}" y="${+g[1] - 12}" text-anchor="end" fill="#86f2ac" font-size="14" font-weight="600">target</text>`;
     $('marks').innerHTML = ln(H, K, 'stroke="#fff" stroke-opacity=".75" stroke-dasharray="5 4"') + ln(K, A, 'stroke="#fff" stroke-opacity=".75" stroke-dasharray="5 4"') +
-      ln(E[0], E[1], 'stroke="#7fd4ff" stroke-width="1.6"') + ln(H, A, 'stroke="#ffd84d" stroke-width="2"') + dot(H) + dot(K) + dot(A) +
+      ln(E[0], E[1], 'stroke="#7fd4ff" stroke-width="1.6"') + ln(H, A, 'stroke="#ffd84d" stroke-width="2"') + aim + dot(H) + dot(K) + dot(A) +
       `<circle cx="${c[0]}" cy="${c[1]}" r="3.5" fill="#ffd84d"/><g fill="#ffd84d" font-size="14" font-weight="600">${(fw < 180 ? ['load', 'line'] : ['load line']).map((t, i) => `<text x="${+c[0] + (+c[0] + 70 > fw && fw >= 180 ? -7 : 7)}" text-anchor="${+c[0] + 70 > fw && fw >= 180 ? 'end' : 'start'}" y="${+c[1] + 26 + 15 * i}">${t}</text>`).join('')}</g>`;
   }
 
+  const T0 = cfg.target.least_percent, T1 = cfg.target.most_percent, at = p => 100 * (p - T0) / (T1 - T0);
+  $('target').min = T0; $('target').max = T1;
+  $('range').innerHTML = RANGES.map(([a, b, t, c]) => `<span class="${c}" style="left:${at(a)}%;width:${at(b) - at(a)}%">${c ? '' : t}</span>${c ? `<b style="right:${100 - at(a)}%">${t}</b>` : ''}`).join('');
   $('views').innerHTML = Object.keys(VIEWS).map(n => `<button id="v-${n}">${n}</button>`).join('');
   $('parts').innerHTML = PARTS.map(([n, t]) => `<label><input type="checkbox" id="p-${n}">${t}</label>`).join('');
   for (const n in VIEWS) $('v-' + n).onclick = () => look(n);
@@ -259,6 +323,8 @@ async function start(kept) {
   const set = v => { state.varus = Math.min(cfg.slider.most_deg, Math.max(0.4, Math.round(v * 10) / 10)); shape(); };
   $('varus').oninput = ev => set(+ev.target.value);
   $('less').onclick = () => set(state.varus - 0.5); $('more').onclick = () => set(state.varus + 0.5); $('own').onclick = () => set(0.4);
+  const aimAt = v => { state.target = Math.min(T1, Math.max(T0, Math.round(v * 2) / 2)); plan(); };
+  $('target').oninput = ev => aimAt(+ev.target.value); $('tless').onclick = () => aimAt(state.target - 0.5); $('tmore').onclick = () => aimAt(state.target + 0.5);
   $('zleg').onclick = () => { state.zoom = 'leg'; show(); }; $('zknee').onclick = () => { state.zoom = 'knee'; show(); };
   ctl.addEventListener('change', () => { if (state.view) { const d = VIEWS[state.view], v = cam.position.clone().sub(ctl.target).normalize(); if (v.dot(new T.Vector3(...d)) < 0.9995) { state.view = ''; show(); } } draw(); });
   const fit = new ResizeObserver(draw); fit.observe($('knee')); fit.observe($('film'));
