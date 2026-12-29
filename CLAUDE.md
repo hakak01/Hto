@@ -24,6 +24,6 @@ The user is a surgeon with no coding experience. Use simple English. ACCURACY co
 - `data/knee_surfaces.glb`, `data/surfaces.json`: the 3D bones and artery, and the landmarks on them.
 - `index.html`, `app/bend.js`, `data/varus.json`: the simulator page with its six sliders (varus, target, start height, hinge height, hinge width, wedge), the bending rule and its numbers.
 - `app/cut.js`, `data/plan.json`, `tools/make_cut.py`: the plan of the cut, the opening of the wedge, and their checks.
-- `carm.html`, `js/`, `data/carm.json`, `data/carm_ct.bin.gz`, `tools/make_carm.py`: the C-arm images from the CT, and their checks. `lib/three/` is three.js r176 for this page.
+- `carm.html`, `js/`, `data/carm.json`, `data/carm_ct.bin.gz`, `data/leg_skin.glb`, `tools/make_carm.py`, `tools/carm_page.js`: the moving C-arm with X-rays from the CT, and their checks. `lib/three/` is three.js r176 for this page.
 - `pictures/`: check pictures of the surfaces. Make them again after any change to the surfaces.
 - `CREDITS.md`: where the scans come from and their licences.

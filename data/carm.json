@@ -1,8 +1,8 @@
 {
- "note": "C-arm page. Made by tools/make_carm.py from knee_full_resolution.nii.gz: same voxels, same place, 256 grey steps",
+ "note": "C-arm page. Made by tools/make_carm.py from knee_full_resolution.nii.gz: same voxels, same place, 256 grey steps, contrast taken out of the arteries",
  "side": "RIGHT",
  "file": "carm_ct.bin.gz",
- "megabytes": 3.9,
+ "megabytes": 3.8,
  "ct": {
   "dims": [
    172,

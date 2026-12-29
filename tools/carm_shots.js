@@ -1,7 +1,8 @@
 /* Takes X-rays with the real page (carm.html) for the checks in make_carm.py.
    node tools/carm_shots.js <folder> jobs.json
-   Each job: { name, varus, gap, orbit, tilt, wig, up, head, med, beads: [[patient mm], ...] or null, png: true, cyl: [{a, b, r}] (knee frame, mm) }.
-   Writes <name>.f32 (512 x 512, sum of the X-ray weakening), <name>.json (tube, detector, times) and, if asked, <name>.png (the picture on the screen). */
+   Each job: { name, varus, gap, orbit, tilt, wig, up, head, med, mag, room: true, beads: [[patient mm], ...] or null, png: true, cyl: [{a, b, r}] (knee frame, mm) }.
+   Writes <name>.f32 (512 x 512, sum of the X-ray weakening), <name>.json (tube, detector, times) and, if asked, <name>.png (the picture on the screen),
+   <name>.room.json (what the page shows: bones and skin in the room, knee frame mm; the C-arm model; the lines of the plan, in space and on the picture). */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '..'), [, , out, list] = process.argv, jobs = JSON.parse(fs.readFileSync(path.join(out, list)));
 const type = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
@@ -29,13 +30,23 @@ srv.listen(0, async () => {
       }
       const t0 = performance.now(); let t1 = t0;
       if (!leg.state || leg.state.varus !== j.varus || leg.state.gap !== j.gap) { leg.set(j.varus, j.gap); t1 = performance.now(); while (!leg.tick()); }
-      carm.set({ orbit: j.orbit, tilt: j.tilt || 0, wig: j.wig || 0, up: j.up || 0, head: j.head || 0, med: j.med || 0 });
+      carm.set({ orbit: j.orbit, tilt: j.tilt || 0, wig: j.wig || 0, up: j.up || 0, head: j.head || 0, med: j.med || 0 }); carm.mag = j.mag || 1;
       const g = beam(), v = carm.screen();
       drr.shoot(v, g, { cyl: (j.cyl || []).map(c => ({ a: V(c.a), b: V(c.b), r: c.r })) }, { label: carm.viewName(), angles: carm.angleText() }); while (drr.busy) drr.tick();
       const t2 = performance.now(), q = new Uint8Array(drr.Lv[v].buffer), m = new Uint8Array(drr.Mv[v].buffer), pack = q => { let s = ''; for (let i = 0; i < q.length; i += 32768) s += String.fromCharCode(...q.subarray(i, i + 32768)); return btoa(s); };
-      return { L: pack(q), M: j.cyl ? pack(m) : null, png: j.png ? drr.canvases[v].toDataURL() : null, about: { ...j, src: g.src.toArray(), det: g.det.toArray(), U: g.U.toArray(), V: g.V.toArray(), depth: leg.cut.depth, angle: leg.state.angle, plan_ms: t1 - t0, all_ms: t2 - t0, varus_after: leg.state.leg.varus } };
+      let room = null;
+      if (j.room) {
+        const { body, scene, onFilm } = window.carmPage, up = new THREE.Vector3(0, 1, 0); body.update(true); scene.updateMatrixWorld(true);
+        const knee = p => p.sub(new THREE.Vector3(0, 1, 0)).multiplyScalar(1000), f32 = a => pack(new Uint8Array(new Float32Array(a).buffer)), pts = m => { const a = m.geometry.attributes.position, o = []; for (let i = 0; i < a.count; i++) o.push(...knee(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld)).toArray()); return f32(o); };
+        const T = body.part, on = body.sawn.visible ? { tibia: body.sawn } : { tibia: T.tibia.mesh }, meshes = { ...on, fibula: T.fibula.mesh, femur: T.femur.mesh, patella: T.patella.mesh, skin: T.skin.mesh };
+        const flip = p => new THREE.Vector3(p[0], -p[1], -p[2]), M = carm.c.matrixWorld, at = y => knee(new THREE.Vector3(0, y, 0).applyMatrix4(M)).toArray();
+        const film = list => list.map(e => e.map(p => onFilm(flip(p), g)));
+        room = { meshes: Object.fromEntries(Object.entries(meshes).map(([n, m]) => [n, pts(m)])), tube: at(-0.62), detector: at(0.38), cut: body.plan.cut.map(e => e.map(p => flip(p).toArray())), hinge: body.plan.hinge.map(e => e.map(p => flip(p).toArray())), start: flip(body.plan.E).toArray(), cutFilm: film(body.plan.cut), hingeFilm: film(body.plan.hinge) };
+      }
+      return { room, L: pack(q), M: j.cyl ? pack(m) : null, png: j.png ? drr.canvases[v].toDataURL() : null, about: { ...j, src: g.src.toArray(), det: g.det.toArray(), U: g.U.toArray(), V: g.V.toArray(), depth: leg.cut.depth, angle: leg.state.angle, plan_ms: t1 - t0, all_ms: t2 - t0, varus_after: leg.state.leg.varus } };
     }, j);
     fs.writeFileSync(`${out}/${j.name}.f32`, Buffer.from(got.L, 'base64')); fs.writeFileSync(`${out}/${j.name}.json`, JSON.stringify(got.about));
+    if (got.room) fs.writeFileSync(`${out}/${j.name}.room.json`, JSON.stringify(got.room));
     if (got.M) fs.writeFileSync(`${out}/${j.name}.metal.f32`, Buffer.from(got.M, 'base64'));
     if (got.png) fs.writeFileSync(`${out}/${j.name}.png`, Buffer.from(got.png.split(',')[1], 'base64'));
   }

@@ -187,20 +187,27 @@ Checks with separate code (`python tools/make_cut.py <folder> check`, `places`, 
 
 Limits: no stress, no hinge fracture, no plate. The bone bridge beside the hinge bends by a simple rule. The small piece of the tuberosity block beyond the hinge slides along the front cut. The fibula turns with the shaft and slides down by 0.9 mm (6 deg) to 1.7 mm (12 deg, 75 %), more with a wide hinge (3 mm at 20 mm), so that its head does not enter the plateau; that is a guess. The artery bends evenly beside the cut, also a guess. In the X-ray view the gap is plain soft tissue grey and the front cut is not drawn. The distance is to the contrast, not to the artery wall or the vein.
 
-## C-arm images: pictures done, movement not yet
+## C-arm images: done
 
-The page is `carm.html`: AP, oblique 45 deg and lateral, with sliders for the varus and the open wedge. The X-ray is calculated from the CT, never drawn from the 3D surfaces. `index.html` was not changed.
+The page is `carm.html`. It shows the leg and a C-arm in the room, and the X-ray screen with an R marker. The X-ray is calculated from the CT, never drawn from the 3D surfaces. `index.html` was not changed.
+
+- Buttons: AP, Lateral, Zoom (1, 1.5, 2 times), X-ray, Live, Show plan. "Show plan" is OFF at the start.
+- Sliders: orbit, tilt, wig-wag, up-down, head-foot, side to side, varus, open wedge.
+- Moving the C-arm does not change the X-ray, as in theatre. The page then says "Old picture" until X-ray is pressed. With Live the picture follows. AP, Lateral, Zoom, and a new varus or wedge take a picture by themselves. A new varus closes the wedge.
+- "Show plan" draws the saw line (pink) and the hinge (yellow) on the X-ray and on the 3D bone. The place of the cut is the usual one of `data/plan.json`; the sliders for start and hinge are only on `index.html`.
 
 | File | What it is |
 |---|---|
 | `carm.html`, `js/carm-page.js` | The page |
-| `js/leg-ct.js` | Bends and opens the CT with the rules of `app/bend.js` and `app/cut.js` (0.8 mm voxels) |
+| `js/leg-3d.js` | The leg in the room: bones and skin, bent and opened with the rules of `app/bend.js` and `app/cut.js`, and the lines of the plan |
+| `js/leg-ct.js` | Bends and opens the CT with the same rules (0.8 mm voxels) |
 | `js/drr.js`, `js/carm.js` | X-ray from the CT, and the C-arm. From `hakak01/Distal-femur`, without the nail. The metal cylinders are kept for the guide pins of step 5 |
 | `lib/three/` | three.js r176, the same as in Distal-femur, so that the page can go into the headset |
-| `data/carm_ct.bin.gz`, `data/carm.json` | The CT for the page (3.9 MB, same voxels, 256 grey steps, table and other leg taken out), and the C-arm positions |
-| `tools/make_carm.py`, `tools/carm_shots.js` | Make the CT file, run all checks, make pictures 18 to 26 |
+| `data/carm_ct.bin.gz`, `data/carm.json` | The CT for the page (3.8 MB, same voxels, 256 grey steps, without the table, the other leg and the artery contrast), and the C-arm positions |
+| `data/leg_skin.glb` | The skin, from mid-thigh to the ankle, from the 2 mm leg. Only to look at |
+| `tools/make_carm.py`, `tools/carm_shots.js`, `tools/carm_page.js` | Make the files, run all checks, test the page, make pictures 18 to 31 |
 
-Axes of this page: x to the patient's left, y to the front, z to the foot, zero at the joint line. It is half a turn of the tibia axes, not a mirror.
+Axes of this page: x to the patient's left, y to the front, z to the foot, zero at the joint line. It is half a turn of the tibia axes, not a mirror. The front of the knee is up (patient on the back).
 
 **The AP and Lateral buttons and the published criteria**
 
@@ -209,36 +216,55 @@ Axes of this page: x to the patient's left, y to the front, z to the foot, zero 
 | Lateral | orbit 95.5, wig-wag -6.5 | back and lower edges of both condyles on top of each other, less than 5 mm apart (Bixby 2023, doi 10.1177/23259671231164670) | 0.3 and 0.1 mm |
 | AP | orbit -2 | patella in the middle between the condyles, the usual sign (Ajuwon 2015, doi 10.1007/s11420-014-9419-3, abstract) | 0.1 mm from the middle |
 
-**The two signs of a true AP do not agree on this knee.** Khalifa 2021 (doi 10.2147/ORR.S320372) also wants the medial half of the fibular head behind the tibia. That needs orbit 12, and then the patella is 10.5 mm lateral. The user has to choose:
+**The two signs of a true AP do not agree on this knee.** Khalifa 2021 (doi 10.2147/ORR.S320372) also wants the medial half of the fibular head behind the tibia. That needs orbit 12. **The user chose orbit -2.**
 
 | Orbit | Patella from the middle | Fibular head covered | Remark |
 |---|---|---|---|
-| -2 (now) | 0.1 mm | 22 % | 2 deg from the front view used for all planning so far |
+| -2 (chosen) | 0.1 mm | 22 % | 2 deg from the front view used for all planning so far |
 | 5.5 | 5.5 mm lateral (7 %) | 35 % | 90 deg to the true lateral |
 | 12 | 10.5 mm lateral (12 %) | 49 % | Ajuwon 2015: the patella lies 13 % lateral on average |
 
-Checks (`edge` = steepest fall in brightness; the other side of each check is separate Python code):
+**The contrast was taken out of the arteries** (user's decision; picture 27). It was replaced by blood (45 HU):
 
 | Check | Result |
 |---|---|
-| Page against an X-ray calculated from the original CT file, own leg (picture 20) | AP mean 0.19, 95 % 0.50 mm; lateral 0.20, 0.55 mm. C-arm position the same |
+| Middle value inside the arteries | 606 HU before, 45 HU after |
+| Bone | no voxel changed inside a bone or within 1 mm of it |
+| Left over | 7.7 % of the artery voxels are over 130 HU: calcium in the wall. It was kept, as a real X-ray shows it too. Contrast and calcium were told apart by a limit (690 HU), so a little of each can be wrong |
+
+Checks of the X-ray, all made again without the contrast (`edge` = steepest fall in brightness; the other side of each check is separate Python code):
+
+| Check | Result |
+|---|---|
+| Page against an X-ray calculated from the original CT file, own leg (picture 20) | mean 0.21, 95 % 0.60 mm, AP and lateral. The original still has the contrast; with it on both sides it was 0.19 and 0.50 (AP), 0.20 and 0.55 (lateral) |
 | Bone edges against the 3D surfaces, AP / lateral / oblique (picture 21): varus 0.4 | mean 0.22 / 0.26 / 0.19 mm, 95 % 0.55 / 0.60 / 0.50 mm |
-| varus 6, closed | 0.22 / 0.25 / 0.21, 95 % 0.50 / 0.55 / 0.50 |
-| varus 6, open 9.0 mm | 0.24 / 0.27 / 0.20, 95 % 0.60 / 0.55 / 0.50 |
-| varus 12, open 15.4 mm | 0.25 / 0.26 / 0.21, 95 % 0.60 / 0.60 / 0.55 |
+| varus 6, closed | 0.22 / 0.25 / 0.20, 95 % 0.50 / 0.55 / 0.50 |
+| varus 6, open 9.0 mm | 0.24 / 0.26 / 0.20, 95 % 0.60 / 0.55 / 0.50 |
+| varus 12, open 15.4 mm | 0.25 / 0.26 / 0.20, 95 % 0.60 / 0.60 / 0.55 |
 | Ten landmarks (picture 22), own leg; varus 6 open 9.0 mm | mean 0.05 and 0.07 mm, largest 0.16 mm on one picture; 0.15 and 0.19 mm in space |
-| Artery (picture 26), 8 points at varus 0.4; 6 open 9.0; 12 open 15.4 mm | largest error 0.12 mm |
+| Place of the artery (picture 26), 8 points at varus 0.4; 6 open 9.0; 12 open 15.4 mm | largest error 0.12 mm |
 | C-arm turned 10 deg each way (picture 24) | landmarks within 0.16 mm of the formula, all in the right direction |
 | Still a RIGHT knee (picture 25) | turn with determinant +1.000; fibula 24 mm to the patient's right of the tibia and 37 mm behind it |
 | Lost by the smaller CT file | edges move 0.02 mm on average, 95 % 0.05 mm; smoothing of the screen picture 0.05 mm, 95 % 0.15 mm |
-| Time for a new shape and X-ray, on a test computer without a graphics card | 0.7 to 0.9 s closed, 2.4 to 4.7 s open; only a new view 0.3 s. **Not measured on a phone or a Quest.** The page shows its own time |
+
+Checks of the moving page:
+
+| Check | Result |
+|---|---|
+| C-arm moved 30 mm up, down, head, foot, medial, lateral, and zoom 1.5 and 2, in AP and lateral (picture 29) | landmarks within 0.16 mm of the formula, all in the right direction |
+| C-arm model in the room against the place used for the X-ray | tube and detector 0.00 mm |
+| Bones in the room against the bones of `index.html`, four settings | 0.00 mm. No bone point outside the skin |
+| "Show plan" on the X-ray (picture 28) against the plan read on the bent CT | saw line within 0.16 mm of the cut planes, hinge line within 0.16 mm and 0.0 deg. Start point 0.05 mm across; 0.5 to 1.1 mm along the bone from front to back, where the medial edge is flat and has no sharp highest point |
+| Leg from the front, back, medial and lateral side (picture 30) | fibula lateral, wedge opens medially |
+| Every button and slider on a phone, a small phone, a phone held sideways and a computer (picture 31) | all work, the whole C-arm is in view in AP and lateral, no error |
+| Time for a new shape and X-ray, on a test computer without a graphics card | about 1 to 2 s closed, 3 to 5 s open. **Not measured on a real phone or a Quest.** The page shows its own time |
 
 How to read the edge check:
 
-- On any X-ray the visible edge of a round bone lies a little inside its true outline. Against the plain 3D outline the difference is 0.5 to 0.7 mm on average (95 % 1.0 to 1.45 mm), always inwards. So the check uses an X-ray made from the 3D surfaces as the ruler, which has the same effect.
-- Only 54 to 74 % of the outline could be measured. Elsewhere the edge is too faint, or two edges cross. The kneecap (mean 0.3, 95 % 0.8 to 1.0 mm) and the edges of the cut at the medial side (0.5 to 1 mm) are the least exact.
+- On any X-ray the visible edge of a round bone lies a little inside its true outline. Against the plain 3D outline the difference is 0.5 to 0.7 mm on average (95 % 1.0 to 1.5 mm), always inwards. So the check uses an X-ray made from the 3D surfaces as the ruler, which has the same effect.
+- Only 54 to 74 % of the outline could be measured. Elsewhere the edge is too faint, or two edges cross. The kneecap (mean 0.3, 95 % 0.8 to 1.2 mm) and the edges of the cut at the medial side (0.5 to 1 mm) are the least exact.
 
-Limits: the grey of the bone is a simple rule from the CT numbers, not real X-ray physics. The gap is filled with plain soft tissue, and the soft parts beside the cut bend by a guess. The CT has contrast in the artery, so the X-ray shows it faintly; in theatre it would not be seen. No tilt along the plateau slope was added to the AP.
+Limits: the grey of the bone is a simple rule from the CT numbers, not real X-ray physics. The gap is filled with plain soft tissue, and the soft parts beside the cut bend by a guess. No tilt along the plateau slope was added to the AP. The leg in the room has no foot, because the saved scan ends 60 mm below the ankle.
 
 Bixby and Khalifa were read in full, Ajuwon only as an abstract, all through PubMed.
 
@@ -246,10 +272,8 @@ Bixby and Khalifa were read in full, Ajuwon only as an abstract, all through Pub
 
 The whole plan with its nine steps is in `SPEC.md`. The order is:
 
-0. **The user looks at the C-arm pictures** and chooses the AP position (table above) and whether the artery contrast is taken out of the X-ray
-1. **Step 3: C-arm images**, second half: the C-arm moves (orbit, tilt, wig-wag, up-down, head-foot, side to side), with a leg and C-arm model, and a "Show plan" button that is OFF at the start
-2. **Step 4:** match the real rod and the cardboard box in the headset
-3. **Step 5:** guide pins and hinge check. Version 1 is ready after this step
+1. **Step 4:** match the real rod (fixed to the controller) and the cardboard box filled with rice in the headset. Reuse the code of `hakak01/Distal-femur`
+2. **Step 5:** guide pins and hinge check. Version 1 is ready after this step
 
 ## Later
 
@@ -288,7 +312,9 @@ The cut (no download needed, each step about a minute):
 The C-arm images (no download needed, each step about a minute; the checks can run side by side):
 
     pip install numba
-    python tools/make_carm.py <folder> volume        (then shots, the checks, pictures; the list is at the top of the file)
+    python tools/make_carm.py <folder> volume        (then skin, shots, the checks; the list is at the top of the file)
+    node tools/carm_page.js <folder> phone           (then small, sideways, computer, sides: tests every button and slider)
+    python tools/make_carm.py <folder> pictures
 
 After a change to `knee_surfaces.glb`, run `surfaces` again, then `volume` of `make_carm.py`. Do not round the numbers: that makes tiny triangles cross.
 

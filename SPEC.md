@@ -10,7 +10,7 @@
 |---|---|---|
 | 1 | Choose the knee CT | done |
 | 2 | 3D bones, artery and landmarks | done |
-| 3 | C-arm images | partly (AP, oblique and lateral from the CT are ready and checked in `carm.html`; moving the C-arm is not) |
+| 3 | C-arm images | done (`carm.html`: the C-arm moves, X-rays from the CT, "Show plan" button) |
 | 4 | Match a real rod (fixed to the controller) and a cardboard box filled with rice in the headset. Reuse the code of `hakak01/Distal-femur` | not started |
 | 5 | Guide pins and hinge check. **VERSION 1 IS READY AFTER THIS STEP** | not started |
 | 6 | Flat cut and tuberosity cut made by hand, with the distance to the artery | partly (the plan is shown) |
@@ -24,3 +24,6 @@
 - The score is **safe, borderline or unsafe**, not exact mm.
 - Left out: saw feel, MCL release, bleeding, screw feel, and tracking of bare hands.
 - Never for use in a real operation.
+- The AP button stays at orbit -2: the patella is in the middle between the condyles.
+- No artery contrast on the X-ray. (Calcium in the artery wall was kept, because a real X-ray shows it too.)
+- "Show plan" is off at the start, so that the user learns to read the X-ray.

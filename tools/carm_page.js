@@ -1,0 +1,45 @@
+/* Test of the page carm.html as a user sees it: every button and slider, on phones and a computer.
+   node tools/carm_page.js <folder> phone|small|sideways|computer|sides      prints what was tested, saves screenshots page_*.png in the folder */
+const { chromium, devices } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const root = path.join(__dirname, '..'), [, , out, which] = process.argv, type = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
+const phone = devices['Pixel 7'], SIZE = { phone, small: { ...phone, viewport: { width: 360, height: 640 } }, sideways: { ...phone, viewport: { width: 839, height: 412 } }, computer: { viewport: { width: 1280, height: 800 } }, sides: { viewport: { width: 900, height: 900 } } }[which];
+const srv = http.createServer((q, r) => fs.readFile(path.join(root, decodeURIComponent(q.url.split('?')[0])), (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': type[path.extname(q.url)] || 'application/octet-stream', 'content-length': b.length }); r.end(b); }));
+let bad = 0; const say = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'FAULT'} ${which}: ${what}`); };
+srv.listen(0, async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await (await b.newContext(SIZE)).newPage(), faults = [];
+  p.on('pageerror', e => faults.push(e.message)); p.on('console', m => m.type() === 'error' && faults.push(m.text())); p.on('response', r => r.status() >= 400 && !r.url().includes('favicon') && faults.push(r.status() + ' ' + r.url()));
+  await p.goto(`http://localhost:${srv.address().port}/carm.html`); await p.waitForSelector('body[data-ready]', { timeout: 60000 });
+  const idle = () => p.waitForFunction(() => carmPage.idle, null, { timeout: 60000 });
+  const set = async (id, v) => { await p.evaluate(([i, q]) => { const e = document.getElementById(i); e.value = q; e.dispatchEvent(new Event('input')); }, [id, v]); await p.waitForTimeout(230); await idle(); };
+  const click = async id => { await p.click('#' + id); await idle(); }, text = id => p.textContent('#' + id), shot = async n => { await p.waitForTimeout(400); await p.screenshot({ path: `${out}/page_${which}_${n}.png` }); };
+  // the X-ray has random grain, so pictures are compared by the mean grey of blocks of 10 x 10 pixels. Without the words and the clock
+  const film = () => p.evaluate(() => { const d = document.getElementById('film').getContext('2d').getImageData(60, 90, 390, 370).data, o = new Array(39 * 37).fill(0); for (let y = 0; y < 370; y++) for (let x = 0; x < 390; x++) o[(y / 10 | 0) * 39 + (x / 10 | 0)] += d[4 * (y * 390 + x)] / 100; return o; });
+  const differ = (a, b) => a.reduce((t, v, i) => t + Math.abs(v - b[i]), 0) / a.length, NEW = 0.8, g = v => v.toFixed(2);          // in grey steps of 256
+  const plain = () => p.evaluate(() => Array.from(carmPage.drr.Lv[carmPage.carm.screen()])), most = (a, b) => a.reduce((t, v, i) => Math.max(t, Math.abs(v - b[i])), 0);          // the calculated X-ray before the grain is added
+  const drawn = () => p.evaluate(() => document.getElementById('lines').getContext('2d').getImageData(0, 0, 1024, 1024).data.some(v => v)), arm = () => p.evaluate(() => { const { orbit, tilt, wig, up, head, med } = carmPage.carm.state; return [orbit, tilt, wig, up, head, med].map(v => +v.toFixed(2)).join(' '); });
+  const inView = () => p.evaluate(() => { const { carm, cam, THREE } = carmPage; let n = 0, out = 0; cam.updateMatrixWorld(); carm.c.traverse(m => { if (!m.isMesh) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { const v = new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).project(cam); n++; if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1) out++; } }); return Math.round(1000 * out / n) / 10; });       // % of the arch, tube and detector that is outside the room view
+  if (which === 'sides') {                                             // the leg alone, from four sides
+    await p.evaluate(() => { document.getElementById('view').style.cssText = 'position:fixed;inset:0;z-index:9'; document.getElementById('room').style.height = '900px'; });
+    for (const [n, v, g] of [['own', 0.4, 0], ['open', 12, 15.4]]) {
+      await set('varus', v); await set('gap', g); if (n === 'open') await p.evaluate(() => document.getElementById('plan').click());
+      await p.evaluate(() => { carmPage.carm.root.visible = false; });
+      for (const [s, x, y, z] of [['front', 0, 2.1, 0.06], ['back', 0, -0.1, 0.06], ['medial', 1.1, 1, 0.06], ['lateral', -1.1, 1, 0.06]]) { await p.evaluate(q => { const { cam, turn } = carmPage; turn.target.set(0, 1, 0.05); cam.position.set(...q); turn.update(); }, [x, y, z]); await shot(`${n}_${s}`); }
+    }
+  } else {
+    say(!await drawn() && await p.getAttribute('#plan', 'aria-pressed') === 'false', 'the plan is off at the start'); say(await arm() === '-2 0 0 0 0 0', 'starts in AP'); { const c = await inView(); say(c === 0, `AP: ${c} % of the C-arm is outside the room view`); } await shot('1_start');
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), small = await p.evaluate(() => [...document.querySelectorAll('button')].filter(e => e.offsetParent && (e.offsetWidth < 40 || e.offsetHeight < 40 || e.scrollWidth > e.clientWidth + 1)).map(e => e.id)); say(wide <= 0 && !small.length, `nothing wider than the screen, all buttons at least 40 pixels ${small}`);
+    const before = await film(), clean = await plain(); await click('shoot'); console.log(`      two pictures of one view differ by ${g(differ(await film(), before))} grey steps (grain only), without grain by ${most(await plain(), clean)}`); const kept = await film(); await set('orbit', 30); say(differ(await film(), kept) === 0 && await text('note') === 'Old picture', 'moving the C-arm keeps the picture and says "Old picture"'); await shot('2_moved');
+    await click('shoot'); { const d = differ(await film(), before); say(d > NEW && await text('note') === '', `X-ray takes a new picture (differs by ${g(d)} grey steps)`); }
+    await click('live'); let h = await film(), n = 0; for (const v of [35, 40, 45]) { await set('orbit', v); const q = await film(); n += differ(q, h) > NEW; h = q; } say(n === 3, 'Live: the picture follows the slider'); await set('head', 20); await shot('3_live'); await click('live');
+    await click('LAT'); say(await arm() === '95.5 0 -6.5 0 0 0', 'Lateral goes to the true lateral'); { const c = await inView(); say(c === 0, `Lateral: ${c} % of the C-arm is outside the room view`); } await click('AP'); { const d = most(await plain(), clean); say(await arm() === '-2 0 0 0 0 0' && d < 1e-3, `AP comes back to the same picture as at the start (largest difference without grain ${d})`); }
+    const z = []; for (let i = 0; i < 3; i++) { await click('zoom'); z.push(await text('zoom')); } say(z.join() === 'Zoom 1.5×,Zoom 2×,Zoom 1×' && most(await plain(), clean) < 1e-3, 'Zoom 1.5, 2 and back to 1, same picture again');
+    await set('gap', 9); { const d = differ(await film(), before); say(d > NEW, `open wedge 9 mm: new picture by itself (differs by ${g(d)}). ${await text('time')}`); } const open = await film(); await click('plan'); say(await drawn() && differ(await film(), open) === 0, 'Show plan draws the lines and does not touch the X-ray'); await shot('4_plan_ap');
+    await click('LAT'); await shot('5_plan_lateral'); await click('plan'); say(!await drawn(), 'Hide plan takes the lines away');
+    await set('varus', 12); say(await text('gap-v') === 'closed', `a new varus closes the wedge. ${await text('time')}`);
+    for (const [k, a, c] of [['orbit', '-15', '110'], ['tilt', '-35', '35'], ['wig', '-35', '35'], ['up', '-120', '120'], ['head', '-150', '150'], ['med', '-120', '120']]) { const r = await p.evaluate(([i, x, y]) => { const e = document.getElementById(i), go = v => { e.value = v; e.dispatchEvent(new Event('input')); return String(carmPage.carm.state[i]); }; return [go(x), go(y)]; }, [k, a, c]); say(r[0] === a && r[1] === c, `${k} from ${r[0]} to ${r[1]}`); }
+    await click('AP'); await p.click('#orbit-more'); say((await arm()).startsWith('-1 '), 'the + button moves one step');
+    const eye = () => p.evaluate(() => carmPage.cam.position.toArray().map(v => v.toFixed(3)).join()), e0 = await eye(), r = await p.locator('#room').boundingBox(); await p.mouse.move(r.x + r.width / 2, r.y + 50); await p.mouse.down(); await p.mouse.move(r.x + r.width / 2 + 90, r.y + 60, { steps: 4 }); await p.mouse.up(); const e1 = await eye(); await p.click('#reset'); say(e1 !== e0 && await eye() === e0, 'dragging turns the room, Reset view brings it back');
+    await p.evaluate(() => scrollTo(0, 9999)); await shot('6_bottom');
+  }
+  say(!faults.length, `no error on the page ${faults}`); console.log(which, bad ? bad + ' faults' : 'all ok'); await b.close(); srv.close(); process.exit(bad ? 1 : 0);
+});

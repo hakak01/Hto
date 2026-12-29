@@ -1,0 +1,73 @@
+// The leg in the room: bones and skin, bent into varus and with the wedge open, exactly as the CT in js/leg-ct.js.
+// The rules are those of app/bend.js and app/cut.js. Points are kept in the tibia frame (x medial, y backwards, z up), mm;
+// the group turns them half round into the frame of the room (x to the patient's left, y to the front, z to the foot).
+import * as THREE from 'three';
+
+const attr = (a, k) => new THREE.BufferAttribute(a, k);
+const flat = p => p.map(q => new THREE.Vector2(q[0], q[1]));
+const triangulate = (outline, holes) => THREE.ShapeUtils.triangulateShape(flat(outline), holes.map(flat));
+
+export class Leg3D {
+  /** leg: a LegCT; bones: the scene of data/knee_surfaces.glb; skin: the scene of data/leg_skin.glb (both in patient mm) */
+  constructor(leg, bones, skin) {
+    this.leg = leg; this.root = new THREE.Group(); this.root.rotation.x = Math.PI; this.part = {};
+    const bone = new THREE.MeshStandardMaterial({ color: 0xead9bb, roughness: 0.7 });
+    this.skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c0a4, roughness: 0.9, transparent: true, opacity: 0.42, depthWrite: false });
+    const find = (scene, name) => { let m = null; scene.traverse(o => { if (o.isMesh && (!name || o.name === name || o.parent.name === name)) m ??= o; }); return m; };
+    for (const n of ['tibia', 'fibula', 'femur', 'patella', 'skin']) {
+      const g = find(n === 'skin' ? skin : bones, n === 'skin' ? '' : n).geometry, at = g.attributes.position.array, own = new Float32Array(at.length);
+      for (let i = 0; i < at.length; i += 3) { const k = leg.toKnee([at[i], at[i + 1], at[i + 2]]); own[i] = k[0]; own[i + 1] = -k[1]; own[i + 2] = -k[2]; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', attr(own.slice(), 3)); geo.setIndex(g.index); geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, n === 'skin' ? this.skinMat : bone); mesh.frustumCulled = false; if (n === 'skin') mesh.renderOrder = 2;
+      this.root.add(mesh);
+      this.part[n] = { mesh, own, normal: geo.attributes.normal.array.slice(), bent: new Float32Array(at.length), bentN: new Float32Array(at.length), weight: new Float32Array(at.length / 3).fill(1) };
+    }
+    this.sawn = new THREE.Mesh(new THREE.BufferGeometry(), bone);
+    this.faces = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0xc98f78, roughness: 0.9 }));
+    const line = c => new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: c, depthTest: false }));
+    this.cutLine = line(0xff4fc3); this.hingeLine = line(0xffd400);
+    for (const m of [this.sawn, this.faces, this.cutLine, this.hingeLine]) { m.frustumCulled = false; this.root.add(m); }
+    this.cutLine.renderOrder = this.hingeLine.renderOrder = 3; this.cutLine.visible = this.hingeLine.visible = false;
+    this.varus = null; this.split = null;
+  }
+
+  /** the shape that the CT has now. plan: also work out the lines of the cut */
+  update(plan) {
+    const { leg, part } = this, { bend, saw } = leg, { varus, angle, turn } = leg.state, g = leg.cut;
+    if (this.varus !== varus) {
+      for (const n of ['tibia', 'fibula', 'skin']) { const p = part[n]; bend.surface(turn, p.own, p.bent, p.normal, p.bentN); }
+      this.varus = varus; this.split = null;
+    }
+    if (!this.split && (angle || plan)) {                                          // the sawing takes a moment, so only when it is needed
+      const p = part.tibia; this.split = saw.split(p.bent, p.mesh.geometry.index.array, [[p.bentN, 3]], g, triangulate);
+      const fresh = (m, pos, nor, idx) => { m.geometry.dispose(); const q = m.geometry = new THREE.BufferGeometry(); q.setAttribute('position', attr(Float32Array.from(pos), 3)); q.setAttribute('normal', attr(Float32Array.from(nor), 3)); q.setIndex(attr(Uint32Array.from(idx), 1)); };
+      fresh(this.sawn, this.split.pos, this.split.extra[0], this.split.index); fresh(this.faces, this.split.cap.pos, this.split.cap.normal, this.split.cap.index);
+    }
+    const put = (m, from, weight, nFrom, down = 0) => {
+      const a = m.geometry.attributes, p = a.position.array; saw.move(g, angle, from, weight, p, nFrom, a.normal.array);
+      if (down) for (let i = 2; i < p.length; i += 3) p[i] -= down;
+      a.position.needsUpdate = a.normal.needsUpdate = true;
+    };
+    const s = part.skin; for (let i = 0; i < s.weight.length; i++) s.weight[i] = saw.soft(g, s.bent[3 * i], s.bent[3 * i + 1], s.bent[3 * i + 2]);
+    put(s.mesh, s.bent, s.weight, s.bentN); put(part.fibula.mesh, part.fibula.bent, part.fibula.weight, part.fibula.bentN, saw.slide(g, angle));
+    const open = !!angle; part.tibia.mesh.visible = !open; this.sawn.visible = this.faces.visible = open;
+    if (open) { put(this.sawn, this.split.pos, this.split.weight, this.split.extra[0]); put(this.faces, this.split.cap.pos, this.split.cap.weight, this.split.cap.normal); }
+    else put(part.tibia.mesh, part.tibia.bent, part.tibia.weight, part.tibia.bentN);
+    this.plan = this.split ? this.lines(g, angle) : null;
+  }
+
+  /** The plan as line pieces, tibia frame: the saw line on the bone (upper piece, and lower piece when open) and the hinge line */
+  lines(g, angle) {
+    const { saw } = this.leg, up = this.split.line, cut = up.map(q => q), H = g.H;
+    if (angle) for (const [a, b] of up) {
+      const w = q => saw.lower(g, ...q, true), v = [a, b].map(q => saw.move(g, angle, q, [w(q)], []));
+      cut.push(v);
+    }
+    const out = { cut, hinge: [[g.hinge[0], g.hinge[1]]], H, E: g.E };
+    const set = (m, list) => { m.geometry.dispose(); m.geometry = new THREE.BufferGeometry().setAttribute('position', attr(new Float32Array(list.flat(2)), 3)); };
+    set(this.cutLine, cut); set(this.hingeLine, out.hinge);
+    return out;
+  }
+
+  showPlan(on) { this.cutLine.visible = this.hingeLine.visible = on && !!this.plan; }
+}

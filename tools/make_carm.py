@@ -1,11 +1,14 @@
 """The C-arm images: the CT file for the page (carm.html), and the checks.
 
-Usage:  python tools/make_carm.py <work_dir> <step>      steps in this order: volume, shots, check_a, check_b own|v6|v6o|v12o, check_c own|v6o, check_artery own|v6o|v12o,
-                check_d ap|lat, check_e, check_right, check_loss, pictures   (see PROGRESS.md; the checks can run side by side)
+Usage:  python tools/make_carm.py <work_dir> <step>      steps in this order: volume, skin, shots, check_contrast, check_a, check_b own|v6|v6o|v12o, check_c own|v6o, check_artery own|v6o|v12o,
+                check_d ap|lat, check_e, check_right, check_loss, check_moves, check_room, then tools/carm_page.js, pictures
+                (see PROGRESS.md; the checks can run side by side)
 
 volume    -> data/carm_ct.bin.gz, data/carm.json   the knee file for the phone and the headset, made from data/knee_full_resolution.nii.gz
              Same voxels, same place, nothing stretched. Only smaller: 256 grey steps instead of 16 bit, and the table and the other leg set to air.
+             The contrast is taken out of the arteries: it becomes blood (45 HU). Calcium in the wall stays, and no bone is touched.
              Also a map of the distance to the tibia and to the fibula (1.6 mm), so that the page knows which voxel moves with which bone.
+skin      -> data/leg_skin.glb   the skin of the leg for the room view of the page, from data/leg_2mm.nii.gz
 
 Axes. Tibia frame of this project: x to the medial side, y backwards, z up. Knee frame of the C-arm page (as in Distal-femur):
 x to the patient's left (medial on this right knee), y to the front, z to the foot. knee = (x, -y, -z): half a turn round x, never a mirror.
@@ -27,17 +30,46 @@ HU0, HU_STEP = -1000, 14                                        # one grey step 
 FAR, SDF_STEP = 6.35, 0.05                                      # the distance maps stop at 6.35 mm
 
 
-def only_leg(v):
-    """The leg with its skin. Leaves out the table, the sheet and the edge of the other leg."""
-    body = ndi.binary_opening(v > -300, np.ones((1, 9, 9)))
+def only_leg(v, thin=9, edge=25, grow=True):
+    """The leg with its skin. Leaves out the table, the sheet and the edge of the other leg. thin, edge: in voxels of 0.8 mm. grow: 2 voxels of air round it"""
+    body = ndi.binary_opening(v > -300, np.ones((1, thin, thin)))
     for q in body:                                              # the calves touch: cut at the narrowest column near the medial edge of the file
         if q[:, -1].any():
-            high = q.sum(0)[-25:]
-            q[:, q.shape[1] - 25 + int(high.argmin()):] = False
+            high = q.sum(0)[-edge:]
+            q[:, q.shape[1] - edge + int(high.argmin()):] = False
     lab, n = ndi.label(body)
     body = lab == 1 + int(np.argmax(ndi.sum(body, lab, range(1, n + 1))))
     body = np.stack([ndi.binary_fill_holes(q) for q in body])
-    return ndi.binary_dilation(body, np.ones((3, 5, 5)))
+    return ndi.binary_dilation(body, np.ones((3, 5, 5))) if grow else body
+
+
+BLOOD, CONTRAST_TOP, CALCIUM = 45, 690, 1500                    # HU: blood without contrast; the contrast is 540 to 660 here (90 % of the lumen); from here on it is all calcium
+
+
+def no_contrast(v, o, s, leg):
+    """The CT as if no contrast had been given: the contrast in the arteries becomes plain blood. Bone is not touched.
+    The calcium in the artery wall stays, because it is seen on a real X-ray too. Between 690 and 1500 HU a voxel holds both: it goes down step by step."""
+    S, n = ms.load_surfaces(), np.array(v.shape[::-1])
+    bone, artery = np.zeros(v.shape, bool), None
+    for k in ('tibia', 'fibula', 'femur', 'patella', 'artery'):
+        m = inside(S[k].vertices, S[k].faces, o, s, n)
+        if k == 'artery':
+            artery = m
+        else:
+            bone |= m
+    for part in (slice(0, 12), slice(-14, None)):               # the shafts go on a little beyond the ends of the 3D bones
+        lab, k = ndi.label((v[part] > 150) & (ndi.binary_dilation(artery[part], iterations=4) == 0))
+        size = ndi.sum(np.ones_like(lab), lab, range(1, k + 1))
+        bone[part] |= np.isin(lab, 1 + np.flatnonzero(size > 1000))
+        bone[part] = np.stack([ndi.binary_fill_holes(q) for q in bone[part]])
+    db, da = (ndi.distance_transform_edt(~q, sampling=s[::-1]).astype(np.float32) for q in (bone, artery))
+    near = (da < 2.5) & (db > 1)                                # the large arteries with their blurred rim
+    lab, k = ndi.label(leg & ~near & (v > 150) & (db > 2), np.ones((3, 3, 3)))       # the small branches
+    size = ndi.sum(np.ones_like(lab), lab, range(1, k + 1))
+    zone = near | (ndi.binary_dilation(np.isin(lab, 1 + np.flatnonzero(size >= 4)), iterations=2) & (db > 1))
+    x = v.astype(np.float32)
+    new = np.where(x > CONTRAST_TOP, np.minimum(x, BLOOD + (x - CONTRAST_TOP) * (CALCIUM - BLOOD) / (CALCIUM - CONTRAST_TOP)), np.minimum(x, BLOOD))
+    return np.where(zone & leg, new, x), dict(bone=bone, artery=artery, zone=zone & leg, db=db)
 
 
 def inside(v, f, first, step, n):
@@ -82,16 +114,34 @@ def distance(t, first, step, n):
     return np.clip(out, -FAR, FAR)
 
 
-def volume(work):
+def near_grid(shape, o, s):
+    return s * 2, tuple(int(np.ceil(q / 2)) for q in shape), o + s / 2
+
+
+def near_maps():
+    v, o, s = sk.read(os.path.join(sk.DATA, sk.KNEE_FILE))
+    S, (step2, n2, first2) = ms.load_surfaces(), near_grid(v.shape, o, s)
+    return many(distance, [(S[n], first2, step2, n2) for n in ('tibia', 'fibula')])
+
+
+def without():
+    """The knee file without contrast: values, corner, voxel size, leg mask, and the parts."""
     v, o, s = sk.read(os.path.join(sk.DATA, sk.KNEE_FILE))
     leg = only_leg(v)
-    f, S = mv.Frame(), ms.load_surfaces()
-    u = np.clip(np.round((v.astype(np.float32) - HU0) / HU_STEP), 0, 255).astype(np.uint8)
+    return (v, o, s, leg, *no_contrast(v, o, s, leg))
+
+
+def volume(work):
+    with __import__('concurrent.futures', fromlist=['x']).ProcessPoolExecutor(1) as ex:                    # beside the distance maps
+        clean = ex.submit(without)
+        maps = near_maps()
+        v, o, s, leg, x, z = clean.result()
+    f = mv.Frame()
+    print('contrast taken out of %d voxels, %.1f cm3; voxels inside a bone that changed: %d' % (z['zone'].sum(), z['zone'].sum() * np.prod(s) / 1000, ((x != v) & z['bone']).sum()))
+    u = np.clip(np.round((x - HU0) / HU_STEP), 0, 255).astype(np.uint8)
     u[~leg] = 0
     print('voxels', v.shape[::-1], 'brightest', v.max(), 'HU; voxels above the last grey step', int((v > HU0 + 255 * HU_STEP).sum()))
-    step2, n2 = s * 2, tuple(int(np.ceil(q / 2)) for q in v.shape)
-    first2 = o + s / 2
-    maps = many(distance, [(S[n], first2, step2, n2) for n in ('tibia', 'fibula')])
+    step2, n2, first2 = near_grid(v.shape, o, s)
     m = np.stack([np.round(q / SDF_STEP) + 128 for q in maps], -1).clip(0, 255).astype(np.uint8)
     along = lambda a, ax: np.diff(a, axis=ax, prepend=np.zeros_like(np.take(a, [0], ax)))        # each value minus the one before: packs better
     raw = along(u, 2).tobytes() + along(m, 2).tobytes()
@@ -100,7 +150,7 @@ def volume(work):
     z, y, x = np.nonzero(leg[::4, ::4, ::4])
     p = f.local(o + np.stack([x, y, z], 1) * 4 * s)
     js = dict(
-        note='C-arm page. Made by tools/make_carm.py from knee_full_resolution.nii.gz: same voxels, same place, 256 grey steps',
+        note='C-arm page. Made by tools/make_carm.py from knee_full_resolution.nii.gz: same voxels, same place, 256 grey steps, contrast taken out of the arteries',
         side='RIGHT', file=os.path.basename(FILE), megabytes=round(os.path.getsize(FILE) / 1e6, 1),
         ct=dict(dims=list(v.shape[::-1]), spacing=np.round(s, 6).tolist(), first=np.round(o, 5).tolist(), hu_first=HU0, hu_step=HU_STEP, axes='x, y, z = patient left, back, head (DICOM LPS)'),
         near=dict(dims=list(n2[::-1]), spacing=np.round(step2, 6).tolist(), first=np.round(first2, 5).tolist(), zero=128, step_mm=SDF_STEP, names=['tibia', 'fibula']),
@@ -111,6 +161,31 @@ def volume(work):
     js['c_arm'] = old.get('c_arm', {})
     json.dump(js, open(NOTES, 'w'), indent=1)
     print(json.dumps(js, indent=0))
+
+
+def skin(work):
+    """The skin of the leg for the room, from mid-thigh to the heel, from data/leg_2mm.nii.gz -> data/leg_skin.glb (patient mm). Only to look at: the X-ray does not use it."""
+    import trimesh
+    import fast_simplification
+    from skimage.measure import marching_cubes
+    v, o, s = sk.read(os.path.join(sk.DATA, sk.LEG_FILE))
+    k = int((953.565 + 300 - o[2]) / s[2])
+    m = np.pad(only_leg(v[:k], 5, 10, False), 1).astype(np.float32)
+    p, f, _, _ = marching_cubes(ndi.gaussian_filter(m, 0.7), 0.5)
+    p = (p[:, ::-1] - 1) * s + o
+    p, f = fast_simplification.simplify(p.astype(np.float32), f[:, ::-1].astype(np.int32), target_count=14000)
+    t = trimesh.Trimesh(p, f, process=True)
+    t = max(t.split(only_watertight=False), key=lambda q: len(q.faces))
+    if t.volume < 0:
+        t.invert()
+    t.export(os.path.join(sk.DATA, 'leg_skin.glb'))
+    print('skin: %d triangles, closed %s, volume %.0f cm3, %.2f MB' % (len(t.faces), t.is_watertight, t.volume / 1000, os.path.getsize(os.path.join(sk.DATA, 'leg_skin.glb')) / 1e6))
+    w, a, b = sk.read(os.path.join(sk.DATA, sk.KNEE_FILE))       # against the skin edge in the full resolution knee file
+    q = t.vertices[(t.vertices[:, 2] > a[2] + 10) & (t.vertices[:, 2] < a[2] + b[2] * len(w) - 10)]
+    full = only_leg(w, grow=False)
+    d = ndi.distance_transform_edt(~full, sampling=b[::-1]) - ndi.distance_transform_edt(full, sampling=b[::-1])
+    d = ndi.map_coordinates(d.astype(np.float32), ((q - a) / b)[:, ::-1].T, order=1, mode='nearest')
+    print('against the skin in the full resolution knee file: mean %.2f, 95 %% under %.2f mm (%d points)' % (np.abs(d).mean(), np.percentile(np.abs(d), 95), len(d)))
 
 
 # ---------------------------------------------------------------- X-ray with separate code, from the original knee file
@@ -742,6 +817,109 @@ def check_e(work):
     fig.savefig(os.path.join(work, 'e_sheet.png'), dpi=75)
 
 
+def check_moves(work):
+    """The three straight movements and the zoom: four landmarks (beads) on the page X-ray against separate formulas, and the way they must go."""
+    P, names = positions(), ['kneecap_bottom', 'fibula_tip', 'tibial_tuberosity', 'medial_edge_of_plateau']
+    pts = [landmark(n) for n in names]
+    beads = lambda i: [[q.tolist(), k == i] for k, q in enumerate(pts)]
+    turns = [(v, w, dict(m)) for v in ('ap', 'lat') for w, m in (('start', {}), ('up 30', dict(up=30)), ('down 30', dict(up=-30)), ('head 30', dict(head=30)), ('foot 30', dict(head=-30)), ('medial 30', dict(med=30)), ('lateral 30', dict(med=-30)), ('zoom 1.5', dict(mag=1.5)), ('zoom 2', dict(mag=2)))]
+    shoot(work, [job(f'm_{i}_{k}', 'own', P[v], beads=beads(i), **m) for i in range(-1, 4) for k, (v, _, m) in enumerate(turns)] + [job(f'm_{k}', 'own', P[v], png=True, **m) for k, (v, _, m) in enumerate(turns)], 'm.json')
+    worst, base, got = 0, {}, []
+    for k, (v, w, m) in enumerate(turns):
+        b = Beam(*P[v], centre=np.array(CENTRE) + [m.get('med', 0), m.get('up', 0), -m.get('head', 0)])
+        want = (b.pixel(to_knee(np.array(pts))) - N / 2 + 0.5) * m.get('mag', 1) + N / 2 - 0.5
+        seen = np.hypot(*(want - N / 2 + 0.5).T) < N / 2 - 6
+        g = np.array([bead_at(film(work, f'm_{i}_{k}')[0], film(work, f'm_-1_{k}')[0]) if seen[i] else [np.nan] * 2 for i in range(4)])
+        got.append(g)
+        e = np.linalg.norm(g - want, axis=1)[seen] * PIX / m.get('mag', 1)
+        worst = max(worst, e.max())
+        base.setdefault(v, g)
+        d = (g - base[v]) * PIX * [1, -1]
+        print(f'  {v:3s} {w:10s}: largest error {e.max():.2f} mm; the tuberosity goes %+.1f mm right, %+.1f mm up on the picture' % tuple(d[2]) if seen[2] else f'  {v:3s} {w:10s}: largest error {e.max():.2f} mm')
+    print('largest error of all: %.2f mm' % worst)
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(2, 9, figsize=(27, 6.9))
+    for q, k in zip(ax.flat, range(18)):
+        v, w, m = turns[k]
+        q.imshow(plt.imread(os.path.join(work, f'm_{k}.png')))
+        for i, col in enumerate(('#ffd000', '#00a6ff', '#00c853', '#ff3b3b')):
+            q.plot(*zip(base[v][i], got[k][i]), '-', color=col, lw=2)
+            q.plot(*got[k][i], 'o', color=col, ms=7, mec='k')
+        q.set_title(f'{v.upper()}, ' + (w if 'zoom' in w or w == 'start' else 'C-arm ' + w + ' mm'), fontsize=12)
+        q.axis('off')
+    fig.suptitle('The C-arm moved in a straight line, and the zoom. Dot: landmark now; line: from its first place. Yellow kneecap, blue fibula tip, green tuberosity, red medial edge of the plateau', fontsize=14)
+    fig.subplots_adjust(0.003, 0.005, 0.997, 0.87, 0.03, 0.12)
+    fig.savefig(os.path.join(work, 'm_sheet.png'), dpi=70)
+
+
+def check_room(work):
+    """What the page shows in the room and as "plan": the bones against index.html, the C-arm model against the X-ray, the plan lines against the plan read on the bent CT."""
+    import base64
+    import trimesh
+    import make_cut as mc
+    from scipy.spatial import cKDTree
+    P, rule = positions(), json.load(open(os.path.join(sk.DATA, 'plan.json')))
+    shoot(work, [job(f'r_{s}_{v}', s, P[v], room=True, png=True) for s in SETTINGS for v in ('ap', 'lat')], 'r.json')
+    fig = None
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(2, 4, figsize=(20, 11.2))
+    S = mv.page_surfaces()
+    for c, s in enumerate(SETTINGS):
+        R = {v: json.load(open(os.path.join(work, f'r_{s}_{v}.room.json'))) for v in ('ap', 'lat')}
+        pts = {n: np.frombuffer(base64.b64decode(q), np.float32).reshape(-1, 3) for n, q in R['ap']['meshes'].items()}
+        want, said = bones(work, s)
+        far = {n: cKDTree(np.asarray(want[n][0])).query(pts[n])[0].max() for n in want}
+        skin = trimesh.Trimesh(pts['skin'], trimesh.load(os.path.join(sk.DATA, 'leg_skin.glb'), force='mesh', process=False).faces, process=False)
+        q = np.concatenate([pts[n] for n in want])
+        i = cKDTree(skin.triangles_center).query(q, k=6)[1]                          # outside the skin: in front of all six nearest triangles
+        h = np.einsum('nkj,nkj->nk', q[:, None] - skin.triangles_center[i], skin.face_normals[i]).min(1)
+        v, gap = SETTINGS[s]
+        f = mv.Frame()
+        _, told = mv.page_bend(S, f, work, v)
+        plan = mc.Plan(mv.BentCT(told['turn'], f), f, rule)                         # the plan read on the bent CT with separate code
+        flip = np.array([1, -1, -1])
+        line, hinge = np.array(R['ap']['cut']) * flip, np.array(R['ap']['hinge'][0]) * flip
+        n = len(line) if not gap else len(line) // 2
+        up, low = line[:n].reshape(-1, 3), line[n:].reshape(-1, 3)
+        off = lambda q: np.minimum(abs((q - plan.H) @ plan.n), abs((q - plan.B) @ plan.p))
+        ang = 2 * np.arcsin(gap / 2 / plan.depth) if gap else 0
+        axis = hinge[1] - hinge[0]
+        axis /= np.linalg.norm(axis)
+        foot = np.linalg.norm(np.cross(hinge - plan.H, plan.a), axis=1).max()
+        print(f'{NAMES[s]}: bones in the room against index.html, largest distance ' + ', '.join(f'{k} {d:.3f}' for k, d in far.items()) + f' mm; bone points outside the skin: {(h > 0).sum()} of {len(h)}')
+        dE = np.array(R['ap']['start']) * flip - plan.E
+        print(f'   plan: start point against the one read on the CT, %.2f mm medial, %.2f backwards, %.2f up;' % tuple(dE) + f' hinge line {foot:.2f} mm, {np.degrees(np.arccos(min(1, abs(axis @ plan.a)))):.2f} deg; saw line to the two cut planes mean {off(up).mean():.2f}, largest {off(up).max():.2f} mm')
+        if gap:
+            back = plan.turned(low, -ang)                                            # the lower line, turned back with separate code, must lie on the upper one
+            d = cKDTree(up).query(back)[0]
+            main = (back - plan.H) @ plan.m > 1
+            print(f'   open: lower saw line turned back against the upper one, mean {d[main].mean():.2f}, largest {d[main].max():.2f} mm')
+        for r, w in enumerate(('ap', 'lat')):
+            b, q = Beam(*P[w]), R[w]
+            L, D = np.array(q['tube']), np.array(q['detector'])
+            p3 = np.concatenate([np.array(q['cut']).reshape(-1, 3), np.array(q['hinge']).reshape(-1, 3)])
+            p2 = np.concatenate([np.array(q['cutFilm']).reshape(-1, 2), np.array(q['hingeFilm']).reshape(-1, 2)]) * N - 0.5
+            e = np.linalg.norm(b.pixel(p3) - p2, axis=1).max() * PIX
+            print(f'   {w}: C-arm model, tube {np.linalg.norm(L - b.src):.4f} mm and detector {np.linalg.norm(D - b.src - SID * b.d):.4f} mm from the place used for the X-ray; plan lines on the picture against separate formulas, largest {e:.4f} mm')
+            x = ax[r, c]
+            x.imshow(plt.imread(os.path.join(work, f'r_{s}_{w}.png')))
+            for g in np.array(q['cutFilm']) * N - 0.5:
+                x.plot(*g.T, '-', color='#ff3cb4', lw=1)
+            x.plot(*(np.array(q['hingeFilm'][0]) * N - 0.5).T, '-', color='#ffd400', lw=2.5)
+            e2, h2 = b.pixel(np.array([plan.E, plan.H]) * flip)
+            x.plot(*e2, 'x', color='#00e5ff', ms=9, mew=2)
+            x.plot(*h2, 'x', color='#00e5ff', ms=9, mew=2)
+            x.set_title(f'{NAMES[s]}, {w.upper()}', fontsize=12)
+            x.axis('off')
+    fig.suptitle('Lines of "Show plan" (pink: saw line on the bone, yellow: hinge). Blue crosses: start point and middle of the hinge line, read on the bent CT with separate code', fontsize=14)
+    fig.subplots_adjust(0.003, 0.005, 0.997, 0.92, 0.02, 0.07)
+    fig.savefig(os.path.join(work, 'plan_sheet.png'), dpi=75)
+
+
 def check_right(work):
     """Is it still a RIGHT knee? The turn from the CT to the page is a true turn (determinant +1), and the bones lie as in a right knee."""
     import nibabel as nib
@@ -852,6 +1030,49 @@ def pictures(work):
     sheet('24_carm_turned_10_degrees.jpg', [['e_sheet']])
     sheet('26_carm_artery.jpg', [['art_own'], ['art_v12o']], 1300)
     sheet('25_carm_right_knee.jpg', [['right']])
+    sheet('27_carm_contrast_out.jpg', [['contrast']])
+    sheet('28_carm_plan_lines.jpg', [['plan_sheet']])
+    sheet('29_carm_moved_and_zoom.jpg', [['m_sheet']], 1900)
+    W = ('front', 'back', 'medial', 'lateral')
+    sheet('30_carm_leg_four_sides.jpg', [[f'page_sides_{q}_{w}' for w in W] for q in ('own', 'open')], 1800, [f'RIGHT leg. {q}. From the front, back, medial and lateral side' for q in ('Varus 0.4, closed', 'Varus 12, open 15.4 mm, with the plan')])
+    sheet('31_carm_page_on_phone.jpg', [[f'page_phone_{q}' for q in ('1_start', '2_moved', '3_live', '4_plan_ap', '5_plan_lateral')]], 2000)
+
+
+def check_contrast(work):
+    """Is the contrast out, and only the contrast? Numbers and a picture, on the CT and on the X-ray (separate code, own leg)."""
+    v, o, s, leg, x, z = without()
+    core, soft = ndi.binary_erosion(z['artery']), leg & (z['db'] > 2)
+    print('inside the arteries: middle value %.0f HU before, %.0f after; %.1f %% is calcium (over 130 HU after)' % (np.median(v[core]), np.median(x[core]), 100 * (x[core] > 130).mean()))
+    print('voxels over 150 HU more than 2 mm from bone: %d before, %d after; voxels inside a bone that changed: %d; within 1 mm of a bone: %d' % ((v[soft] > 150).sum(), (x[soft] > 150).sum(), (x != v)[z['bone']].sum(), (x != v)[(z['db'] > 0) & (z['db'] <= 1)].sum()))
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    P, new = positions(), x.transpose(2, 1, 0).astype(np.float32)
+    fig, ax = plt.subplots(2, 4, figsize=(20, 10.4))
+    for r, (a, t) in enumerate(((v, 'before'), (x, 'after'))):
+        for c, below in enumerate((5, 45)):
+            k = int(round((953.565 - below - o[2]) / s[2]))
+            ax[r, c].imshow(a[k], cmap='gray', vmin=-150, vmax=700)
+            ax[r, c].set_title(f'CT {below} mm below the joint line, {t}')
+            ax[r, c].text(6, 14, 'R', color='#ffb000', fontsize=18, weight='bold')
+    yy, xx = np.mgrid[:N, :N]
+    for c, w in enumerate(('ap', 'lat')):
+        b = Beam(*P[w])
+        A, B = own_xray(b), own_xray(b, change=lambda a, _: new)
+        for r, q in enumerate((A, B)):
+            ax[r, 2 + c].imshow(-(q - 0.7 * ndi.gaussian_filter(q, 25)), cmap='gray')
+            ax[r, 2 + c].set_title(f'{w.upper()} X-ray (contrast made stronger), {("before", "after")[r]}')
+            ax[r, 2 + c].text(18, 40, 'R', color='#c60', fontsize=18, weight='bold')
+        near = (A > 1.2) & (np.hypot(xx - N / 2, yy - N / 2) < N / 2 - 8)
+        p, n = bright_edges(A, near)
+        (d0, s0, o0, k0), (d1, _, _, k1) = steepest(A, p, n, 1.5), steepest(B, p, n, 1.5)
+        k = k0 & k1 & (o0 < 0.8)
+        d = d1[k] - d0[k]
+        print(f'  {w} X-ray: the darkest place of the artery loses {(A - B).max():.2f} of {A.flat[(A - B).argmax()]:.2f}; edges move mean {np.abs(d).mean():.3f}, 95 % {np.percentile(np.abs(d), 95):.3f} mm ({k.sum()} points)')
+    for q in ax.flat:
+        q.axis('off')
+    fig.tight_layout()
+    fig.savefig(os.path.join(work, 'contrast.png'), dpi=75)
 
 
 if __name__ == '__main__':
