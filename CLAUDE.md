@@ -20,4 +20,6 @@ The user is a surgeon with no coding experience. Use simple English. ACCURACY co
 
 - `PROGRESS.md`: what is done, what comes next, known faults. Read it first.
 - `data/scan.json`: the chosen knee, its place in space, joint line, landmarks and measurements.
+- `data/knee_surfaces.glb`, `data/surfaces.json`: the 3D bones and artery, and the landmarks on them.
+- `pictures/`: check pictures of the surfaces. Make them again after any change to the surfaces.
 - `CREDITS.md`: where the scans come from and their licences.
