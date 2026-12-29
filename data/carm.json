@@ -1,0 +1,104 @@
+{
+ "note": "C-arm page. Made by tools/make_carm.py from knee_full_resolution.nii.gz: same voxels, same place, 256 grey steps",
+ "side": "RIGHT",
+ "file": "carm_ct.bin.gz",
+ "megabytes": 3.9,
+ "ct": {
+  "dims": [
+   172,
+   197,
+   455
+  ],
+  "spacing": [
+   0.782,
+   0.782,
+   0.8
+  ],
+  "first": [
+   -118.1134,
+   -38.5252,
+   747.0
+  ],
+  "hu_first": -1000,
+  "hu_step": 14,
+  "axes": "x, y, z = patient left, back, head (DICOM LPS)"
+ },
+ "near": {
+  "dims": [
+   86,
+   99,
+   228
+  ],
+  "spacing": [
+   1.564,
+   1.564,
+   1.6
+  ],
+  "first": [
+   -117.7224,
+   -38.1342,
+   747.4
+  ],
+  "zero": 128,
+  "step_mm": 0.05,
+  "names": [
+   "tibia",
+   "fibula"
+  ]
+ },
+ "knee_frame": {
+  "axes": "x to the patient left (medial), y to the front, z to the foot; origin at the middle of the joint line",
+  "from_tibia_frame": [
+   [
+    1,
+    0,
+    0
+   ],
+   [
+    0,
+    -1,
+    0
+   ],
+   [
+    0,
+    0,
+    -1
+   ]
+  ]
+ },
+ "leg_box_tibia_mm": [
+  [
+   -68.3,
+   -63.5,
+   -212.7
+  ],
+  [
+   63.8,
+   71.6,
+   161.2
+  ]
+ ],
+ "gap_hu": 40,
+ "bone_rim_mm": 1.5,
+ "c_arm": {
+  "note": "Positions of the C-arm, degrees. Centre of the beam: knee frame, mm. See \"C-arm images\" in PROGRESS.md for the published criteria",
+  "beam_centre_mm": [
+   0,
+   0,
+   25
+  ],
+  "source_to_detector_mm": 1000,
+  "source_to_centre_mm": 620,
+  "detector_diameter_mm": 300,
+  "AP": {
+   "orbit": -2,
+   "tilt": 0,
+   "wig": 0
+  },
+  "LAT": {
+   "orbit": 95.5,
+   "tilt": 0,
+   "wig": -6.5
+  }
+ }
+}

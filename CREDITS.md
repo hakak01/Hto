@@ -9,7 +9,7 @@ The CT scans are public, with patient names removed. They come from the NCI Imag
 - DOI: https://doi.org/10.7937/ghkn-md15
 - Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 - Cite as: The Research for Precision Oncology Program and the Applied Proteogenomics Organizational Learning and Outcomes (APOLLO) Research Network (2024). VA Research Precision Oncology Program - APOLLO (VAREPOP-APOLLO). The Cancer Imaging Archive. https://doi.org/10.7937/ghkn-md15
-- Changes made: the right knee was cut out of the scan (its CT values are not changed), the right leg was averaged down to 2 mm, and 3D surfaces, landmarks and pictures were made from the knee (`data/knee_surfaces.glb`, `data/knee_page.json`, `data/surfaces.json`, `pictures/`). An X-ray view of the right leg was made from the scan (`data/leg_xray.jpg`). In the simulator page (`index.html`) and in pictures 7 to 9 and 11 to 15, varus was added in the upper tibia, and on the page and in pictures 11 and 13 to 15 the bone was cut and a wedge opened: these shapes are not the patient's own.
+- Changes made: the right knee was cut out of the scan (its CT values are not changed), the right leg was averaged down to 2 mm, and 3D surfaces, landmarks and pictures were made from the knee (`data/knee_surfaces.glb`, `data/knee_page.json`, `data/surfaces.json`, `pictures/`). An X-ray view of the right leg was made from the scan (`data/leg_xray.jpg`). In the simulator page (`index.html`) and in pictures 7 to 9 and 11 to 15, varus was added in the upper tibia, and on the page and in pictures 11 and 13 to 15 the bone was cut and a wedge opened: these shapes are not the patient's own. For the C-arm page (`carm.html`, `data/carm_ct.bin.gz`) the knee was saved again with 256 grey steps, and the table and the other leg were taken out. The X-rays on that page and in pictures 18 to 26 are calculated from it, with varus and an open wedge added where the picture says so.
 
 ## Scan B: used only for comparison
 
@@ -26,6 +26,8 @@ The CT scans are public, with patient names removed. They come from the NCI Imag
 
 The DOIs and licences were read from the IDC index (version 26). The wording of the two "Cite as" lines came from a web search, because the DOI website could not be opened. Check it on the DOI pages before a formal publication.
 
-## Software used in the page
+## Software used in the pages
 
-three.js 0.147.0 (`app/three.min.js`, `app/OrbitControls.js`), MIT licence, see `app/three.LICENSE.txt`. Not changed.
+`index.html`: three.js 0.147.0 (`app/three.min.js`, `app/OrbitControls.js`), MIT licence, see `app/three.LICENSE.txt`. Not changed.
+
+`carm.html`: three.js r176 (`lib/three/`), MIT licence, see `lib/three/LICENSE`. Not changed. `js/drr.js` and `js/carm.js` come from the user's own project `hakak01/Distal-femur` and were changed.

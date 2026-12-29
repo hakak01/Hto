@@ -1,0 +1,43 @@
+/* Takes X-rays with the real page (carm.html) for the checks in make_carm.py.
+   node tools/carm_shots.js <folder> jobs.json
+   Each job: { name, varus, gap, orbit, tilt, wig, up, head, med, beads: [[patient mm], ...] or null, png: true, cyl: [{a, b, r}] (knee frame, mm) }.
+   Writes <name>.f32 (512 x 512, sum of the X-ray weakening), <name>.json (tube, detector, times) and, if asked, <name>.png (the picture on the screen). */
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const root = path.resolve(__dirname, '..'), [, , out, list] = process.argv, jobs = JSON.parse(fs.readFileSync(path.join(out, list)));
+const type = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
+const srv = http.createServer((q, r) => fs.readFile(path.join(root, decodeURIComponent(q.url.split('?')[0])), (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': type[path.extname(q.url)] || 'application/octet-stream', 'content-length': b.length }); r.end(b); }));
+srv.listen(0, async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 600, height: 900 } });
+  p.on('pageerror', e => { console.error(e.message); process.exit(1); });
+  await p.goto(`http://localhost:${srv.address().port}/carm.html`); await p.waitForSelector('body[data-ready]', { timeout: 60000 });
+  for (const j of jobs) {
+    const got = await p.evaluate(j => {
+      const { leg, drr, carm, beam, THREE } = window.carmPage, A = leg.notes.ct, V = a => new THREE.Vector3(...a);
+      window.plain ??= leg.voxels.slice();
+      const beads = JSON.stringify(j.beads || null);
+      if (window.beads !== beads) {                                             // small dense beads, put into the real CT before it is bent
+        leg.voxels.set(window.plain); window.beads = beads;
+        const step = hu => (hu - A.hu_first) / A.hu_step, near = (c, f) => {
+          const i = c.map((v, k) => Math.round((v - A.first[k]) / A.spacing[k]));
+          for (let z = -4; z <= 4; z++) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
+            const q = [i[0] + x, i[1] + y, i[2] + z], d = Math.hypot(...q.map((v, k) => A.first[k] + v * A.spacing[k] - c[k])), at = q[0] + A.dims[0] * (q[1] + A.dims[1] * q[2]);
+            leg.voxels[at] = f(d, leg.voxels[at]);
+          }
+        };
+        for (const [c, on] of j.beads || []) near(c, (d, v) => d < 2.6 ? step(200 + (on ? 2300 * Math.exp(-d * d / (2 * 0.7 * 0.7)) : 0)) : v);
+        leg.hu.needsUpdate = true; leg.state = null;
+      }
+      const t0 = performance.now(); let t1 = t0;
+      if (!leg.state || leg.state.varus !== j.varus || leg.state.gap !== j.gap) { leg.set(j.varus, j.gap); t1 = performance.now(); while (!leg.tick()); }
+      carm.set({ orbit: j.orbit, tilt: j.tilt || 0, wig: j.wig || 0, up: j.up || 0, head: j.head || 0, med: j.med || 0 });
+      const g = beam(), v = carm.screen();
+      drr.shoot(v, g, { cyl: (j.cyl || []).map(c => ({ a: V(c.a), b: V(c.b), r: c.r })) }, { label: carm.viewName(), angles: carm.angleText() }); while (drr.busy) drr.tick();
+      const t2 = performance.now(), q = new Uint8Array(drr.Lv[v].buffer), m = new Uint8Array(drr.Mv[v].buffer), pack = q => { let s = ''; for (let i = 0; i < q.length; i += 32768) s += String.fromCharCode(...q.subarray(i, i + 32768)); return btoa(s); };
+      return { L: pack(q), M: j.cyl ? pack(m) : null, png: j.png ? drr.canvases[v].toDataURL() : null, about: { ...j, src: g.src.toArray(), det: g.det.toArray(), U: g.U.toArray(), V: g.V.toArray(), depth: leg.cut.depth, angle: leg.state.angle, plan_ms: t1 - t0, all_ms: t2 - t0, varus_after: leg.state.leg.varus } };
+    }, j);
+    fs.writeFileSync(`${out}/${j.name}.f32`, Buffer.from(got.L, 'base64')); fs.writeFileSync(`${out}/${j.name}.json`, JSON.stringify(got.about));
+    if (got.M) fs.writeFileSync(`${out}/${j.name}.metal.f32`, Buffer.from(got.M, 'base64'));
+    if (got.png) fs.writeFileSync(`${out}/${j.name}.png`, Buffer.from(got.png.split(',')[1], 'base64'));
+  }
+  await b.close(); srv.close();
+});

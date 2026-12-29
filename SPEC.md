@@ -10,7 +10,7 @@
 |---|---|---|
 | 1 | Choose the knee CT | done |
 | 2 | 3D bones, artery and landmarks | done |
-| 3 | C-arm images | partly (front view only) |
+| 3 | C-arm images | partly (AP, oblique and lateral from the CT are ready and checked in `carm.html`; moving the C-arm is not) |
 | 4 | Match a real rod (fixed to the controller) and a cardboard box filled with rice in the headset. Reuse the code of `hakak01/Distal-femur` | not started |
 | 5 | Guide pins and hinge check. **VERSION 1 IS READY AFTER THIS STEP** | not started |
 | 6 | Flat cut and tuberosity cut made by hand, with the distance to the artery | partly (the plan is shown) |
