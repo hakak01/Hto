@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Varus knee simulator</title>
-<meta name="claude:search" content="A simulator for planning a medial opening wedge high tibial osteotomy (HTO). A 3D right knee made from a CT scan, beside a hip-to-ankle X-ray view. Three sliders: varus in the upper tibia, target for the load line from 45 to 75% of the plateau, and the opening of the wedge in mm. Shows start point, hinge, two-plane cut, saw depth, distance to the artery, wedge angle, gap, HKA angle and MPTA, now and planned, with published sources. Buttons turn the knee to the front, back, medial and lateral sides. Bone-coloured model on a surgical-drape blue ground.">
+<meta name="claude:search" content="A simulator for planning a medial opening wedge high tibial osteotomy (HTO). A 3D right knee made from a CT scan, beside a hip-to-ankle X-ray view. Six sliders: varus in the upper tibia, target for the load line from 45 to 75% of the plateau, start height, hinge height, hinge width, and the opening of the wedge in mm. Shows start point, hinge, two-plane cut, saw depth, distance to the artery, wedge angle, gap, HKA angle and MPTA, now and planned, with published sources. Buttons turn the knee to the front, back, medial and lateral sides. Bone-coloured model on a surgical-drape blue ground.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&display=swap">
 <style>
@@ -29,21 +29,23 @@ main{display:grid;grid-template-columns:clamp(116px,24vw,250px) minmax(0,1fr);gr
 .panel{grid-area:panel;padding:10px max(16px,1.5vw) 16px;display:grid;grid-auto-rows:max-content;gap:10px}
 .tools{grid-area:tools;padding:10px max(16px,1.5vw) 0}
 .now{display:flex;align-items:center;gap:10px;min-height:44px}
-.now label{font-weight:600;line-height:1.2}.now output{font:600 34px/1 "Barlow Semi Condensed",sans-serif;color:var(--coral);white-space:nowrap}.now button{white-space:nowrap;flex:none}.now label[for=open]{flex:0 1 84px}#gap{font-size:30px}.now button{margin-left:auto}#aim{color:var(--aim)}#gap{color:var(--cut)}
+.now label{font-weight:600;line-height:1.2}.now output{font:600 34px/1 "Barlow Semi Condensed",sans-serif;color:var(--coral);white-space:nowrap}.now button{white-space:nowrap;flex:none}#gap{font-size:30px}.now button{margin-left:auto}#aim{color:var(--aim)}#gap{color:var(--cut)}
 .slide{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center}
-input[type=range]{--dot:var(--coral);appearance:none;-webkit-appearance:none;background:none;width:100%;height:44px;margin:0;cursor:pointer}
-#target{--dot:var(--aim)}#open{--dot:var(--cut)}input[type=range]:disabled{opacity:.35}
+input[type=range]{appearance:none;-webkit-appearance:none;background:none;width:100%;height:44px;margin:0;cursor:pointer}
+#target{--dot:var(--aim)}#open,.place{--dot:var(--cut)}input[type=range]:disabled{opacity:.35}
 ::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
 ::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
-::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border:0;border-radius:50%;background:var(--dot)}
-::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--dot)}
+::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border:0;border-radius:50%;background:var(--dot,var(--coral))}
+::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--dot,var(--coral))}
+.now label,.panel tbody th{white-space:nowrap}#cutnote:empty{display:none}.place{display:grid;gap:4px}.place .slide{grid-template-columns:134px 38px minmax(0,1fr) 38px;gap:6px}#places{display:grid;gap:3px}#cutnote{min-height:0}.place .slide button{padding:0}
+.place .slide label{font-weight:600;line-height:1.2}.place output{display:block;font-weight:400;font-size:14px;color:var(--soft);white-space:nowrap}.place output b{font:600 17px "Barlow Semi Condensed",sans-serif;color:var(--cut)}
 .range{grid-column:2;position:relative;height:38px;margin:-8px 12px 0}
 .range span{position:absolute;height:18px;border-radius:3px;padding:0 5px;font:500 13px/18px "Barlow Semi Condensed",sans-serif;white-space:nowrap;background:var(--drape);color:#fff}
 .range .bad{top:20px;background:var(--warn)}.range b{position:absolute;top:20px;padding-right:6px;font:500 13px/18px "Barlow Semi Condensed",sans-serif;color:var(--soft);white-space:nowrap}
 .note{margin:0;font-size:14px;line-height:1.35;min-height:2.7em;color:var(--soft)}.note b{color:var(--warn);font-weight:600}
 .ends{grid-column:2;display:flex;justify-content:space-between;color:var(--soft);font-size:14px;margin-top:-12px}
 button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:none;color:inherit;font:500 16px Barlow,"Segoe UI",sans-serif;cursor:pointer}
-button:hover{border-color:var(--ink)}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:default;border-color:var(--line)}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 :focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.four button{padding:0 2px}
@@ -66,7 +68,7 @@ a{color:inherit;overflow-wrap:anywhere}
  .tools{grid-area:knee;align-self:end;justify-self:start;padding:0 0 10px 12px;width:min(320px,calc(100% - 90px));color:#fff;z-index:1;pointer-events:none}.tools>*>*{pointer-events:auto;width:fit-content}.four{gap:6px}.four button{width:auto;background:#0f2c38b0;border-color:#fff7;font-size:15px}.four button[aria-pressed=true]{background:#fff;color:#111;border-color:#fff}
  .tools{left:0}.tools .row label{min-height:32px;font-size:15px;text-shadow:0 0 4px #0009}#parts{margin-top:6px}.tools input{width:18px;height:18px;accent-color:#13242c}}
 @media(min-width:1000px) and (max-height:920px){
- .panel{gap:5px}.panel .now{min-height:38px}.panel .now output{font-size:30px}.panel button,.panel input[type=range]{min-height:36px;height:36px}.panel td{font-size:20px;padding-block:2px}.panel th{padding-block:2px}.panel .note{line-height:1.25;min-height:2.5em}}
+ .panel{gap:5px}.panel .now{min-height:38px}.panel .now output{font-size:30px}.panel button,.panel input[type=range]{min-height:36px;height:36px}.panel td{font-size:20px;padding-block:2px}.panel th{padding-block:2px}.panel .note{line-height:1.25;min-height:2.5em}.panel #cutnote{min-height:0}.panel{padding-bottom:0}.panel table{position:sticky;bottom:0;background:var(--bg);border-bottom:0}}
 @media(max-width:760px){section{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.film,.knee{height:54vh;min-height:360px}}
 </style>
@@ -89,10 +91,11 @@ a{color:inherit;overflow-wrap:anywhere}
    <div class="ends"><span>45% medial</span><span>75% lateral</span></div>
    <div class="range" id="range" aria-hidden="true"></div></div>
   <p class="note" id="note"></p>
-  <div class="now"><label for="open">Open the wedge</label><output id="gap" for="open">0.0 mm</output><button id="go">To plan</button></div>
+  <div class="place" role="group" aria-labelledby="where"><div class="now"><span id="where"><b>Place of the cut</b></span><button id="usual">Usual place</button></div><div id="places"></div>
+   <p class="note" id="placenote"></p><p class="note" id="cutnote"></p></div>
+  <div class="now"><label for="open">Open wedge</label><output id="gap" for="open">0.0 mm</output><button id="go">To plan</button></div>
   <div class="slide"><button id="oless" aria-label="Half a millimetre less">−</button><input id="open" type="range" min="0" max="1000" step="1" value="0" aria-describedby="cutnote"><button id="omore" aria-label="Half a millimetre more">+</button>
    <div class="ends"><span>closed</span><span id="most"></span></div></div>
-  <p class="note" id="cutnote"></p>
   <table>
    <thead><tr><th scope="col"></th><th scope="col">Now</th><th scope="col">Planned</th></tr></thead>
    <tbody>
@@ -109,17 +112,18 @@ a{color:inherit;overflow-wrap:anywhere}
 </main>
 <section>
  <div class="wide"><h2>The plan of the cut</h2>
-  <p>A two-plane (biplanar) medial opening wedge. The places are found again on the bent bone for each setting. The numbers here are for 6° of varus. The surgeon decides: these are common published values, not advice for a patient.</p>
+  <p>A two-plane (biplanar) medial opening wedge. The places are found again on the bent bone for each setting. The numbers here are for 6° of varus and the usual place. Start height, hinge height and hinge width can be changed with the sliders. The surgeon decides: these are common published values, not advice for a patient.</p>
   <table>
-   <tr><td>Start: medial cortex, 40 mm below the medial joint surface</td><td>Usually about 40 mm (<a href="https://doi.org/10.22038/ABJS.2025.81222.3703">Vaziri 2025, technique</a>). Two computer studies used 35 mm (<a href="https://doi.org/10.1186/s12891-022-05283-z">Nejima 2022</a>, <a href="https://doi.org/10.1007/s00167-019-05439-w">Kang 2020</a>)</td></tr>
-   <tr><td>Hinge height: at the tip of the fibular head, 17 mm below the lateral joint surface</td><td>Upper level of the proximal tibiofibular joint (<a href="https://doi.org/10.1002/ksa.12273">ESSKA consensus 2024</a>, read in the abstract). Breaks into the joint were linked to a hinge less than 13 mm below it (<a href="https://doi.org/10.1007/s00167-023-07544-3">Yoshida 2023</a>)</td></tr>
-   <tr><td>Hinge width: 10 mm of bone left, to the lateral cortex in the front view</td><td>13% of the plateau width (<a href="https://doi.org/10.1002/jeo2.70042">Osmani 2024, computer model</a>). 5 to 10 mm (Vaziri 2025)</td></tr>
+   <tr><td>Start: medial cortex, 40 mm below the medial joint surface. Slider: 30 to 50 mm</td><td>Usually about 40 mm (<a href="https://doi.org/10.22038/ABJS.2025.81222.3703">Vaziri 2025, technique</a>). Two computer studies used 35 mm (<a href="https://doi.org/10.1186/s12891-022-05283-z">Nejima 2022</a>, <a href="https://doi.org/10.1007/s00167-019-05439-w">Kang 2020</a>). A higher start brings the front cut closer to the joint</td></tr>
+   <tr><td>Hinge height: at the tip of the fibular head, 17 mm below the lateral joint surface. Slider: 10 to 25 mm</td><td>Upper level of the proximal tibiofibular joint (<a href="https://doi.org/10.1002/ksa.12273">ESSKA consensus 2024</a>, read in the abstract). Breaks into the joint were linked to a hinge less than 13 mm below it (<a href="https://doi.org/10.1007/s00167-023-07544-3">Yoshida 2023</a>). About 15 mm in women and 20 mm in men was best in <a href="https://doi.org/10.1016/j.arthro.2022.07.018">Morita 2023</a> (abstract)</td></tr>
+   <tr><td>Hinge width: 10 mm of bone left, to the lateral cortex in the front view. Slider: 5 to 20 mm</td><td>13% of the plateau width (<a href="https://doi.org/10.1002/jeo2.70042">Osmani 2024, computer model</a>). There a wider hinge was more stable, but broke into the joint more often. 5 to 10 mm (Vaziri 2025)</td></tr>
    <tr><td>Direction: parallel to the medial slope (8°), hinge line straight from front to back</td><td>Then the wedge hardly changes the slope: measured here 8.3° before and 8.0° after (<a href="https://doi.org/10.1016/j.arthro.2015.01.009">Moon 2015</a>, Nejima 2022)</td></tr>
-   <tr><td>Front cut: 10 mm of bone stays on the tuberosity, 120° to the first cut</td><td>Usual: 100 to 110°, at least 10 to 15 mm (Vaziri 2025). <b>On this knee 110° would come out at the joint line.</b> At 120° it comes out 8 mm below it. Nejima 2022 tested 110° and 120°</td></tr>
+   <tr><td>Front cut: 10 mm of bone stays on the tuberosity, 120° to the first cut</td><td>Usual: 100 to 110°, at least 10 to 15 mm (Vaziri 2025). <b>On this knee 110° would come out only 2 mm below the joint line.</b> At 120° it comes out 8 mm below it, but a block of 15 mm again only 2 mm. Nejima 2022 tested 110° and 120°</td></tr>
+   <tr><td>Front cut, lateral end: it runs in the direction of the first cut and comes out on the lateral side, 2 mm beyond the hinge line</td><td>A cut in the true front view would leave the bone in front, before the hinge. Nejima 2022 saw this in 97% of knees: 9 mm of front cortex was still whole (15 mm at 120°), which can tilt the hinge and lower the slope. This page turns the front cut by 16° (lateral end further back). <b>Nejima advises not to turn it on purpose</b>, because the gap behind the tuberosity gets wider and the hinge may break. Their way: front cut in the front view, then the rest of the front cortex cut on its own</td></tr>
    <tr><td>Gap: warning above 11 mm at the start point</td><td>Lateral hinge fracture was more likely above 11 mm: sensitivity 78%, specificity 74% (<a href="https://doi.org/10.1177/23259671211035372">Lee 2021, CT after surgery</a>)</td></tr>
    <tr><td>Artery: 13 mm behind the cut, knee straight</td><td>Mean 10.8 mm, range 6.9 to 16.5 mm (<a href="https://doi.org/10.1186/s43019-022-00154-2">Mori 2022</a>). Here it is the distance to the contrast in the artery. The wall and the vein lie closer, so they need protection behind the bone</td></tr>
   </table>
-  <p>How the wedge opens: the part below the cut turns as one piece round the hinge. Only the bone bridge beside the hinge bends. The page does not work out stress, does not break the hinge and shows no plate. The fibula turns with the shaft and slides down by about 1 mm, so that its head does not press into the plateau; how it really moves is not known from this CT. In the X-ray view the gap is filled with plain soft tissue grey, and the front cut is not drawn.</p></div>
+  <p>How the wedge opens: the part below the cut turns as one piece round the hinge. Only the bone bridge beside the hinge bends. The small piece of the tuberosity block beyond the hinge slides along the front cut. The page does not work out stress, does not break the hinge and shows no plate. The fibula turns with the shaft and slides down by about 1 mm (about 3 mm with a hinge of 20 mm), so that its head does not press into the plateau; how it really moves is not known from this CT. In the X-ray view the gap is filled with plain soft tissue grey, and the front cut is not drawn.</p></div>
  <div class="wide"><h2>Published targets for the load line</h2>
   <p>Place on the plateau: 0% is the medial edge, 50% the middle, 100% the lateral edge. There is no agreed single target. Most studies are retrospective. The only randomised trial is in patients with a root tear of the medial meniscus.</p>
   <table>
@@ -189,11 +193,17 @@ async function load(url, say) {
 }
 
 async function start(kept) {
-  const state = Object.assign({ varus: null, target: null, open: 0, view: 'Front', zoom: 'leg' }, Object.fromEntries(PARTS.map(p => [p[0], p[2]])), kept || {});
+  const state = Object.assign({ varus: null, target: null, open: 0, view: 'Front', zoom: 'leg', start: null, high: null, wide: null }, Object.fromEntries(PARTS.map(p => [p[0], p[2]])), kept || {});
   const cfg = JSON.parse(new TextDecoder().decode(await load('data/varus.json')));
   if (state.varus === null) state.varus = cfg.slider.start_deg;
   if (state.target === null) state.target = cfg.target.start_percent;
   const rule = JSON.parse(new TextDecoder().decode(await load('data/plan.json')));
+  const PLACES = [                                                             // the places that the surgeon can change: short name, label, words behind the value, where it is kept in "rule", ends of the slider
+    ['start', 'Start height', 'below joint', 'start_below_medial_joint_mm', rule.slider.start, 'mm below the medial joint surface'],
+    ['high', 'Hinge height', 'below joint', 'hinge_below_lateral_joint_mm', rule.slider.hinge_height, 'mm below the lateral joint surface'],
+    ['wide', 'Hinge width', 'to cortex', 'hinge_width_mm', rule.slider.hinge_width, 'mm of bone between the hinge and the lateral cortex']];
+  const USUAL = Object.fromEntries(PLACES.map(q => [q[0], rule[q[3]]]));
+  for (const n in USUAL) if (state[n] === null) state[n] = USUAL[n];
   const bend = Bend(cfg), saw = Cut(rule, bend);
   window.claude?.hot?.snapshot?.(() => state);
 
@@ -290,24 +300,34 @@ async function start(kept) {
 
   const f1 = v => v.toFixed(1) + '°', mm = v => v.toFixed(1) + ' mm';
 
-  /* a new varus: the bone is whole again, and the plan is worked out on its new shape */
+  /* a new varus: the bone gets its new shape */
   function shape() {
     const turn = bend.turnFor(state.varus), b = bend.make(turn), t = [];
     before = bend.measure(turn);
     for (const n of ['tibia', 'fibula', 'artery']) { const u = mesh[n].userData; bend.surface(turn, u.base, u.bent, u.normal, u.bentN); }
     { const a = mesh.tibia.geometry.attributes, u = mesh.tibia.userData; a.position.array.set(u.bent); a.normal.array.set(u.bentN); a.position.needsUpdate = a.normal.needsUpdate = true; }
-    cut = saw.plane(mesh.tibia.userData.bent, near); parts = null;
     let i = 0;
-    for (const z of zs) for (const x of xs) { b.point(x, z, t); flat[3 * i] = t[0]; flat[3 * i + 2] = t[1]; above[i++] = (t[0] - cut.H[0]) * cut.n[0] - cut.H[1] * cut.n[1] + (t[1] - cut.H[2]) * cut.n[2]; }
-    for (const q of plates) q.geometry.attributes.above.needsUpdate = true;
+    for (const z of zs) for (const x of xs) { b.point(x, z, t); flat[i] = t[0]; flat[i + 2] = t[1]; i += 3; }
     $('varus').value = state.varus; $('big').textContent = f1(before.varus);
+    place();
+  }
+
+  /* a new varus, start height or hinge: the bone is whole again, and the plan is worked out anew */
+  function place() {
+    for (const [n, , words, key, , full] of PLACES) {
+      rule[key] = state[n]; $(n).value = state[n]; $(n).setAttribute('aria-valuetext', state[n] + ' ' + full); $(n + '-v').innerHTML = `<b>${state[n]} mm</b> ${words}`;
+    }
+    $('usual').disabled = PLACES.every(q => state[q[0]] === USUAL[q[0]]);
+    cut = saw.plane(mesh.tibia.userData.bent, near); parts = null;
+    for (let i = 0; i < above.length; i++) above[i] = (flat[3 * i] - cut.H[0]) * cut.n[0] - cut.H[1] * cut.n[1] + (flat[3 * i + 2] - cut.H[2]) * cut.n[2];
+    for (const q of plates) q.geometry.attributes.above.needsUpdate = true;
     clearTimeout(clock); clock = setTimeout(halve, 160);                       // the sawing takes a moment: wait until the slider rests
     plan();
   }
 
   function halve() {
     clearTimeout(clock); if (parts) return;
-    const u = mesh.tibia.userData, tri = p => T.ShapeUtils.triangulateShape(p.map(q => new T.Vector2(q[0], q[1])), []);
+    const u = mesh.tibia.userData, flat2 = p => p.map(q => new T.Vector2(q[0], q[1])), tri = (p, holes) => T.ShapeUtils.triangulateShape(flat2(p), holes.map(flat2));
     parts = saw.split(u.bent, whole, [[u.bentN, 3], [u.plain, 3], [u.zone, 3]], cut, tri);
     parts.artery = saw.nearest(parts.line, mesh.artery.userData.bent);
     const fresh = (q, pos, nor, idx, col) => {
@@ -317,7 +337,7 @@ async function start(kept) {
     fresh(sawn, parts.pos, parts.extra[0], parts.index, parts.extra[state.zone ? 2 : 1]); fresh(faces, parts.cap.pos, parts.cap.normal, parts.cap.index);
     const one = new T.Object3D(); line.count = Math.min(4000, parts.line.length);
     parts.line.slice(0, 4000).forEach(([a, b], i) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (l > 1e-6) between(one, a, b); else one.scale.set(0, 0, 0); one.updateMatrix(); line.setMatrixAt(i, one.matrix); }); line.instanceMatrix.needsUpdate = true;
-    between(hinge, along(cut.hinge[0], cut.a, -9), along(cut.hinge[1], cut.a, 9)); between(wire, cut.H, along(cut.E, cut.m, 30));
+    between(hinge, cut.hinge[0], along(cut.hinge[1], cut.a, 9)); between(wire, cut.H, along(cut.E, cut.m, 30));
     open(); show();
   }
 
@@ -333,10 +353,10 @@ async function start(kept) {
     open();
   }
 
-  /* the wedge opens: state.open is the share of the planned gap, 0 to 1 */
+  /* the wedge opens: state.open is the share of the planned gap, 0 to 1. Until the bone is sawn, the 3D view shows it closed; numbers and X-ray view are up to date */
   function open() {
-    if (state.open && full && !parts) return halve();                          // the bone has to be sawn first
     const share = full ? state.open : 0, most = saw.gap(cut, full, cut.E), gap = share * most, r = most ? most / (2 * Math.sin(full / 2)) : 1, angle = 2 * Math.asin(gap / (2 * r));
+    const bone = parts ? angle : 0;
     m = saw.leg(cut, angle, before);
     mesh.tibia.visible = !parts; sawn.visible = !!parts; faces.visible = !!parts && angle > 0;
     if (parts) {
@@ -345,9 +365,9 @@ async function start(kept) {
       for (const q of [a, c]) q.position.needsUpdate = q.normal.needsUpdate = true;
     }
     for (const n of ['fibula', 'artery']) {
-      const u = mesh[n].userData, a = mesh[n].geometry.attributes, p = a.position.array, k = u.weight = u.weight || new Float32Array(u.base.length / 3).fill(1), down = n === 'fibula' ? saw.slide(cut, angle) : 0;
+      const u = mesh[n].userData, a = mesh[n].geometry.attributes, p = a.position.array, k = u.weight = u.weight || new Float32Array(u.base.length / 3).fill(1), down = n === 'fibula' ? saw.slide(cut, bone) : 0;
       if (n === 'artery') for (let i = 0; i < k.length; i++) k[i] = saw.soft(cut, u.bent[3 * i], u.bent[3 * i + 1], u.bent[3 * i + 2]);
-      saw.move(cut, angle, u.bent, k, p, u.bentN, a.normal.array); if (down) for (let i = 2; i < p.length; i += 3) p[i] -= down;
+      saw.move(cut, bone, u.bent, k, p, u.bentN, a.normal.array); if (down) for (let i = 2; i < p.length; i += 3) p[i] -= down;
       a.position.needsUpdate = a.normal.needsUpdate = true;
     }
     const q = [0, 0, 0], w = [0], from = [0, 0, 0];
@@ -358,18 +378,23 @@ async function start(kept) {
     });
     { const p = hole.geometry.attributes.position, far = along(cut.E, cut.m, 0.6), low = saw.move(cut, angle, far, [1], []); hole.visible = angle > 0;
       [cut.H, far, low].forEach((v, i) => { const u = upright([v[0], v[2]]); p.array[3 * i] = u[0]; p.array[3 * i + 1] = u[1]; }); p.needsUpdate = true; }
-    const none = !full, wide = cfg.edges.medial[0] - cfg.edges.lateral[0], art = parts ? parts.artery.mm.toFixed(0) : '…';
+    const none = !full, wide = cfg.edges.medial[0] - cfg.edges.lateral[0];
     $('hka').textContent = f1(180 - m.varus); $('mpta').textContent = f1(m.mpta);
     $('pct').textContent = m.percent < 0 ? (-m.percent * wide / 100).toFixed(0) + ' mm medial to the plateau' : m.percent.toFixed(1) + '%'; $('pct').className = m.percent < 0 ? 'none' : '';
     $('open').value = 1000 * share; $('open').setAttribute('aria-valuetext', mm(gap)); $('gap').textContent = mm(gap); $('go').textContent = share < 1 ? 'To plan' : 'Close';
     $('fix1').textContent = none ? '' : f1(before.varus - m.varus); $('wa').textContent = none ? '' : f1(angle / RAD);
-    $('gf').textContent = none || !parts ? '' : mm(saw.gap(cut, angle, cut.corner[0])); $('gf2').textContent = none || !parts ? '' : mm(saw.gap(cut, full, cut.corner[0]));
-    $('cutnote').innerHTML = `Saw depth ${cut.depth.toFixed(0)} mm. Artery ${art} mm from the cut.` + (most > rule.gap_warning_mm ? ` <b>Gap above ${rule.gap_warning_mm} mm: the hinge breaks more often (Lee 2021).</b>` : '');
+    $('gf').textContent = none ? '' : mm(saw.gap(cut, angle, cut.corner[0])); $('gf2').textContent = none ? '' : mm(saw.gap(cut, full, cut.corner[0]));
+    $('cutnote').innerHTML = most > rule.gap_warning_mm ? `<b>Gap above ${rule.gap_warning_mm} mm: the hinge breaks more often (Lee 2021).</b>` : '';
+    if (parts) {
+      const top = -cut.exit, out = `Front cut turned ${cut.turn.toFixed(0)}°, exit ${top < 0.5 ? 'at the joint' : top.toFixed(0) + ' mm below joint'}`;
+      $('placenote').innerHTML = `Saw depth ${cut.depth.toFixed(0)} mm. Artery ${parts.artery.mm.toFixed(0)} mm from the cut. ` + (top < rule.front_exit_warning_mm ? `<b>${out}: too close.</b>` : out + '.') +
+        (state.high < rule.hinge_height_warning_mm ? ` <b>Hinge height under ${rule.hinge_height_warning_mm} mm: more breaks into the joint (Yoshida 2023).</b>` : '');
+    }
     marks3d(angle); draw();
   }
 
   function marks3d(angle) {
-    line.visible = wire.visible = state.cut && !!parts && !angle; hinge.visible = state.cut && !!parts;
+    line.visible = hinge.visible = state.cut && !!parts; wire.visible = line.visible && !angle;       // the saw line stays on the upper piece
   }
 
   function show() {
@@ -430,6 +455,12 @@ async function start(kept) {
   $('range').innerHTML = RANGES.map(([a, b, t, c]) => `<span class="${c}" style="left:${at(a)}%;width:${at(b) - at(a)}%">${c ? '' : t}</span>${c ? `<b style="right:${100 - at(a)}%">${t}</b>` : ''}`).join('');
   $('views').innerHTML = Object.keys(VIEWS).map(n => `<button id="v-${n}">${n}</button>`).join('');
   $('parts').innerHTML = PARTS.map(([n, t]) => `<label><input type="checkbox" id="p-${n}">${t}</label>`).join('');
+  $('places').innerHTML = PLACES.map(([n, label, , , [a, b]]) => `<div class="slide"><label for="${n}">${label}<output id="${n}-v" for="${n}"></output></label><button id="${n}-less" aria-label="${label}, 1 mm less">−</button><input id="${n}" type="range" min="${a}" max="${b}" step="1"><button id="${n}-more" aria-label="${label}, 1 mm more">+</button></div>`).join('');
+  for (const [n, , , , [a, b]] of PLACES) {
+    const to = v => { state[n] = Math.min(b, Math.max(a, Math.round(v))); place(); };
+    $(n).oninput = ev => to(+ev.target.value); $(n + '-less').onclick = () => to(state[n] - 1); $(n + '-more').onclick = () => to(state[n] + 1);
+  }
+  $('usual').onclick = () => { Object.assign(state, USUAL); place(); };
   for (const n in VIEWS) $('v-' + n).onclick = () => look(n);
   for (const [n] of PARTS) $('p-' + n).onchange = ev => { state[n] = ev.target.checked; show(); };
   const set = v => { state.varus = Math.min(cfg.slider.most_deg, Math.max(0.4, Math.round(v * 10) / 10)); state.open = 0; shape(); };
@@ -437,7 +468,7 @@ async function start(kept) {
   $('less').onclick = () => set(state.varus - 0.5); $('more').onclick = () => set(state.varus + 0.5); $('own').onclick = () => set(0.4);
   const aimAt = v => { state.target = Math.min(T1, Math.max(T0, Math.round(v * 2) / 2)); plan(); };
   $('target').oninput = ev => aimAt(+ev.target.value); $('tless').onclick = () => aimAt(state.target - 0.5); $('tmore').onclick = () => aimAt(state.target + 0.5);
-  const widen = q => { state.open = Math.min(1, Math.max(0, q)); open(); }, half = () => 0.5 / saw.gap(cut, full, cut.E);
+  const widen = q => { state.open = Math.min(1, Math.max(0, q)); if (parts) open(); else halve(); }, half = () => 0.5 / saw.gap(cut, full, cut.E);
   $('open').oninput = ev => widen(ev.target.value / 1000); $('oless').onclick = () => widen(state.open - half()); $('omore').onclick = () => widen(state.open + half()); $('go').onclick = () => widen(state.open < 1 ? 1 : 0);
   $('zleg').onclick = () => { state.zoom = 'leg'; show(); }; $('zknee').onclick = () => { state.zoom = 'knee'; show(); };
   ctl.addEventListener('change', () => { if (state.view) { const d = VIEWS[state.view], v = cam.position.clone().sub(ctl.target).normalize(); if (v.dot(new T.Vector3(...d)) < 0.9995) { state.view = ''; show(); } } draw(); });

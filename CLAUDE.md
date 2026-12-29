@@ -21,7 +21,7 @@ The user is a surgeon with no coding experience. Use simple English. ACCURACY co
 - `PROGRESS.md`: what is done, what comes next, known faults. Read it first.
 - `data/scan.json`: the chosen knee, its place in space, joint line, landmarks and measurements.
 - `data/knee_surfaces.glb`, `data/surfaces.json`: the 3D bones and artery, and the landmarks on them.
-- `index.html`, `app/bend.js`, `data/varus.json`: the simulator page with its three sliders (varus, target, wedge), the bending rule and its numbers.
+- `index.html`, `app/bend.js`, `data/varus.json`: the simulator page with its six sliders (varus, target, start height, hinge height, hinge width, wedge), the bending rule and its numbers.
 - `app/cut.js`, `data/plan.json`, `tools/make_cut.py`: the plan of the cut, the opening of the wedge, and their checks.
 - `pictures/`: check pictures of the surfaces. Make them again after any change to the surfaces.
 - `CREDITS.md`: where the scans come from and their licences.

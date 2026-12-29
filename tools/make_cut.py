@@ -1,11 +1,13 @@
 """The plan of the cut for a medial opening wedge osteotomy (HTO), and the checks against the CT.
 
-Usage:  python tools/make_cut.py <work_dir> <step>      steps: numbers, check, pictures, page   (each under a minute)
+Usage:  python tools/make_cut.py <work_dir> <step>      steps: numbers, check, places, pictures, page   (each about a minute)
 
 numbers   -> data/plan.json    the rules for the cut (entry, hinge, front cut, warnings), from this knee and from published papers
 check     cuts and opens the CT itself with separate code and compares it with the bone that the page cuts (app/cut.js)
+places    the same check with other start heights and hinges (the three sliders "Place of the cut")
 pictures  -> pictures/12, 13    the plan and the open wedge on the CT
 page      -> pictures/14, 15    the page from the four sides and its X-ray view, with the drawn lines measured
+sliders   -> pictures/16        the page with other start heights and hinges, from the four sides
 
 The leg is first bent into varus (app/bend.js, tools/make_varus.py). All places are found again on the bent bone for each setting.
 """
@@ -32,14 +34,16 @@ def numbers(work):
     out = dict(
         note='Rules for the cut. Tibia frame, mm, on the bent bone. The sources are on the page (index.html, "The plan of the cut") and in PROGRESS.md',
         medial_joint_z_mm=v['points']['medial_plateau_centre'][2],
+        lateral_joint_z_mm=v['points']['lateral_plateau_centre'][2],
         start_below_medial_joint_mm=40.0,
-        hinge_z_mm=L['fibula_tip']['tibia_frame_mm'][2],
+        hinge_below_lateral_joint_mm=round(v['points']['lateral_plateau_centre'][2] - L['fibula_tip']['tibia_frame_mm'][2]),      # tip of the fibular head
+        hinge_width_mm=round(0.13 * M['plateau_width_mm']),
+        slider=dict(start=[30, 50], hinge_height=[10, 25], hinge_width=[5, 20]),
         fibula_tip_x_mm=L['fibula_tip']['tibia_frame_mm'][0],
-        hinge_width_mm=round(0.13 * M['plateau_width_mm'], 1),
         slope_deg=M['medial_slope_deg'],
         tuberosity_x_mm=L['tibial_tuberosity']['tibia_frame_mm'][0],
         flange_mm=10.0, ascending_deg=120.0,
-        gap_warning_mm=11.0,
+        gap_warning_mm=11.0, hinge_height_warning_mm=13.3, front_exit_warning_mm=5.0,
         bridge_deg=80.0, soft_mm=[20.0, -30.0])
     json.dump(out, open(PLAN, 'w'), indent=1)
     print(json.dumps(out, indent=1))
@@ -49,7 +53,7 @@ def numbers(work):
 NODE = """const fs=require('fs'),[,root,dir,varus,target,part,over]=process.argv,B=require(root+'/app/bend.js'),C=require(root+'/app/cut.js'),T=require(root+'/app/three.min.js');
 const cfg=JSON.parse(fs.readFileSync(root+'/data/varus.json')),rule=Object.assign(JSON.parse(fs.readFileSync(root+'/data/plan.json')),JSON.parse(over)),b=B(cfg),c=C(rule,b);
 const get=(n,K)=>{const q=fs.readFileSync(dir+'/'+n);return new K(q.buffer.slice(q.byteOffset,q.byteOffset+q.byteLength))},put=(n,a)=>fs.writeFileSync(dir+'/'+n,Float64Array.from(a));
-const t=b.turnFor(+varus),now=b.measure(t),tri=q=>T.ShapeUtils.triangulateShape(q.map(p=>new T.Vector2(...p)),[]),bent={},nb={};
+const t=b.turnFor(+varus),now=b.measure(t),v2=q=>q.map(p=>new T.Vector2(...p)),tri=(q,h)=>T.ShapeUtils.triangulateShape(v2(q),h.map(v2)),bent={},nb={};
 for(const n of ['tibia','fibula','artery']){const p=get(n+'.p',Float64Array),m=get(n+'.n',Float64Array);bent[n]=new Float64Array(p.length);nb[n]=new Float64Array(p.length);b.surface(t,p,bent[n],m,nb[n])}
 const f=get('tibia.f',Uint32Array),t0=performance.now(),g=c.plane(bent.tibia,f),t1=performance.now(),s=c.split(bent.tibia,f,[[nb.tibia,3]],g,tri),t2=performance.now();
 const full=c.wedge(g,now,+target),q=full*+part,after=c.leg(g,q,now),N=[];
@@ -97,6 +101,8 @@ def tibia_solid(q, first=''):
 unit = ck.unit
 smooth = lambda u: np.clip(u, 0, 1) ** 2 * (3 - 2 * np.clip(u, 0, 1))
 TARGETS = ((0.4, 62.5), (6, 50), (6, 62.5), (12, 62.5), (12, 75))
+KEYS = ('start_below_medial_joint_mm', 'hinge_below_lateral_joint_mm', 'hinge_width_mm')
+PLACES = ((6, 62.5, 30, 25, 5), (6, 62.5, 35, 13, 15), (6, 62.5, 45, 21, 5), (6, 62.5, 50, 25, 20), (12, 62.5, 35, 21, 10), (12, 62.5, 45, 10, 5), (12, 62.5, 50, 17, 10), (6, 62.5, 40, 10, 20))
 
 
 def edge(ct, f, start, way, far, step=0.05, smear=8):
@@ -113,7 +119,7 @@ class Plan:
 
     def __init__(self, ct, f, rule):
         self.rule, s = rule, np.radians(rule['slope_deg'])
-        zE, zH = rule['medial_joint_z_mm'] - rule['start_below_medial_joint_mm'], rule['hinge_z_mm']
+        zE, zH = rule['medial_joint_z_mm'] - rule['start_below_medial_joint_mm'], rule['lateral_joint_z_mm'] - rule['hinge_below_lateral_joint_mm']
         y = np.arange(-14, 12, 0.25)
         x = 12 + edge(ct, f, np.stack([0 * y + 12, y, 0 * y + zE], 1), [1, 0, 0], 20)
         i = np.argmax(ndi.median_filter(x, 5))
@@ -132,7 +138,16 @@ class Plan:
         self.B = self.front + rule['flange_mm'] * self.a
         t = np.radians(rule['ascending_deg'])
         self.u = np.cos(t) * self.a + np.sin(t) * np.array([0, np.sin(s), np.cos(s)])
-        self.p = np.array([0, self.u[2], -self.u[1]])                       # square to the front cut, backwards
+        self.p = unit(np.cross(self.u, self.m))                              # square to the front cut, which runs in the direction of the first cut
+        self.p = self.p * np.sign(self.p[1])                                 # backwards
+
+    def front_end(self, ct, f):
+        """Where the corner between the two cuts meets the lateral or front cortex, on the CT, and how far beyond the hinge line."""
+        p = self.B + self.m * ((self.H - self.B) @ self.m + 14)                # inside the bone, 14 mm before the hinge line
+        r = np.arange(0, 36, 0.05)
+        h = ndi.gaussian_filter1d(np.maximum(ct(f.world(p - self.m * r[:, None])), 0), 8)
+        r = r[np.flatnonzero((h[:-1] > 170) & (h[1:] <= 170))[-1]]             # the last fall from bone to soft tissue: the cortex is thin here
+        return p - self.m * r, r - 14
 
     def upper(self, q):
         return ((q - self.H) @ self.n > 0) & ((q - self.B) @ self.p > 0)
@@ -154,7 +169,10 @@ class Plan:
         was, R = np.interp(now, after, phi), np.hypot(x, z)
         bridge = self.H + (-R * np.cos(was))[..., None] * self.m + (-R * np.sin(was))[..., None] * self.n + y[..., None] * self.a
         low = np.where(((now < np.pi) & (was < np.pi / 2))[..., None], bridge, back)
-        up, lo = self.upper(q) | ((z > 0) & (x < 0)), ~self.upper(low) & ~((z > 0) & (x < 0))
+        t = np.tan(angle)                                                    # the tuberosity block beyond the hinge slides along the front cut
+        beyond = (z > 0) & (x < z * t)
+        low = np.where(beyond[..., None], self.H + (x - z * t)[..., None] * self.m + (z / np.cos(angle))[..., None] * self.n + y[..., None] * self.a, low)
+        up, lo = self.upper(q), ~self.upper(low)
         return np.where(up[..., None], q, low), np.where(up, 1, np.where(lo, 2, 0))
 
 
@@ -192,35 +210,70 @@ def leg_after(js, plan, ankle, angle):
     return varus, 100 * (e['medial'][0] - x) / (e['medial'][0] - e['lateral'][0]), a
 
 
-def cap_overlap(q):
+def cap_overlap(q, g):
     from shapely import polygons, area, union_all
     t = q['c0.p'][q['c.f'][q['c.w'][q['c.f'][:, 0]] == 0]]
     nn = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
     out = 0.0
-    for k in (nn[:, 2] < -0.8 * np.linalg.norm(nn, axis=1), nn[:, 2] >= -0.8 * np.linalg.norm(nn, axis=1)):      # first cut, front cut
+    first = -(nn @ g['n']) > 0.95 * np.linalg.norm(nn, axis=1)
+    for k in (first, ~first):                                                # first cut, front cut
         a = t[k][0][0]
         w = nn[k][np.linalg.norm(nn[k], axis=1).argmax()]
         w = w / np.linalg.norm(w)
-        e = np.cross(w, [1, 0, 0]) / np.linalg.norm(np.cross(w, [1, 0, 0]))
+        e = unit(np.cross(w, g['m']))
         P = polygons(np.stack([(t[k] - a) @ np.cross(e, w), (t[k] - a) @ e], -1))
         out += area(P).sum() - union_all(P, grid_size=1e-7).area
     return abs(out)
 
 
-def check_one(work, varus, target):
+def deepest(s, k):
+    """How far an edge really goes through another triangle (mm), for the triangles k. pymeshlab also marks flat neighbours that only touch."""
+    V, F, worst = s.vertices, np.asarray(s.faces), 0.0
+    lo, hi = s.triangles.min(1), s.triangles.max(1)
+
+    def through(a, b, t):
+        p = V[t]
+        n = np.cross(p[1] - p[0], p[2] - p[0])
+        size = np.linalg.norm(n)
+        if size < 1e-12:
+            return 0
+        n /= size
+        u, v = (a - p[0]) @ n, (b - p[0]) @ n
+        if u * v >= 0:
+            return 0
+        x = a + (b - a) * u / (u - v)                                        # here the edge meets the plane of the triangle
+        side = min(np.cross(p[(i + 1) % 3] - p[i], x - p[i]) @ n / max(np.linalg.norm(p[(i + 1) % 3] - p[i]), 1e-12) for i in range(3))
+        return max(0, min(abs(u), abs(v), side))
+
+    for i in k:
+        for j in np.flatnonzero((lo <= hi[i]).all(1) & (hi >= lo[i]).all(1)):
+            for A, B in ((F[i], F[j]), (F[j], F[i])):
+                for a, b in ((A[0], A[1]), (A[1], A[2]), (A[2], A[0])):
+                    if i != j and a not in B and b not in B:
+                        worst = max(worst, through(V[a], V[b], B))
+    return worst
+
+
+def check_one(work, varus, target, *place):
     import manifold3d as md
     import pymeshlab
     import trimesh
     f, S = mv.Frame(), mv.page_surfaces()
     js, rule = (json.load(open(os.path.join(sk.DATA, n))) for n in ('varus.json', 'plan.json'))
-    q, said = page_cut(S, f, work, varus, target)
-    g, say = said['g'], [f'==== varus {varus} deg, target {target} %']
+    over = dict(zip(KEYS, place))
+    rule.update(over)
+    q, said = page_cut(S, f, work, varus, target, **over)
+    g, say = said['g'], [f'==== varus {varus} deg, target {target} %, start {rule[KEYS[0]]:g}, hinge height {rule[KEYS[1]]:g}, hinge width {rule[KEYS[2]]:g} mm']
     turn = said['now']['turn']
     bent, U = mv.BentCT(turn, f), mv.Unbend(turn)
     P = Plan(bent, f, rule)
     d = lambda a, b: float(np.linalg.norm(np.asarray(a) - b))
     say.append(f'plan, page against bent CT: start point {np.round(g["E"], 1)} / {np.round(P.E, 1)} (sideways {abs(g["E"][0] - P.E[0]):.2f} mm), hinge {np.round(g["H"], 1)} / {np.round(P.H, 1)} ({d(g["H"], P.H):.2f} mm),'
                f' saw depth {g["depth"]:.1f} / {P.depth:.1f}, front cut starts {np.abs((g["B"] - P.B) @ P.p):.2f} mm apart, cuts tilted {np.degrees(np.arccos(min(1, g["n"] @ P.n))):.2f} deg apart')
+    F1, F2 = P.front_end(bent, f)
+    line = np.cross(P.p, [0, 0, 1])                                          # the front cut in a level section
+    turned = np.degrees(np.arcsin(-line[1] * np.sign(line[0]) / np.linalg.norm(line)))
+    say.append(f'where the front cut comes out on the lateral side, page {np.round(g["corner"][1], 1)}, bent CT {np.round(F1, 1)} ({d(g["corner"][1], F1):.2f} mm apart); beyond the hinge line by {-g["short"]:.1f} / {F2:.1f} mm; highest point {-g["exit"]:.1f} mm below the joint line; turned from the front view by {g["turn"]:.1f} / {turned:.1f} deg')
     x, z, _ = U.axis(mv.TOP - js['points']['ankle_centre'][2])
     ankle, hip = np.array([x, js['points']['ankle_centre'][1], z]), np.array(js['points']['hip_centre'])
     lo, hi = 0.0, 0.7
@@ -260,14 +313,14 @@ def check_one(work, varus, target):
         k, more = c.current_mesh().face_selection_array(), ''
         if name == 'tibia':                                                  # the test gives false alarms between triangles of one flat face: those are tested by area
             flat = np.isin(np.arange(len(k)), np.flatnonzero(cKDTree(q['c.p'][q['c.f']].mean(1)).query(m.triangles_center)[0] < 1e-3))
-            k, more = k & ~flat, f'; cut faces: triangles lie over each other on {cap_overlap(q):.4f} mm2'
-        say.append(f'{name:6s} closed {m.is_watertight}, triangles that cross {int(k.sum())}{more}')
+            k, more = k & ~flat, f'; cut faces: triangles lie over each other on {cap_overlap(q, g):.4f} mm2'
+        say.append(f'{name:6s} closed {m.is_watertight}, triangles marked as crossing {int(k.sum())}, deepest real crossing {deepest(m, np.flatnonzero(k)):.4f} mm{more}')
     for a, b in (('tibia', 'fibula'), ('tibia', 'femur'), ('tibia', 'artery'), ('fibula', 'artery')):
         say.append(f'{a} and {b}: overlap {(sol[a] ^ sol[b]).volume():.2f} mm3, narrowest gap {sol[a].min_gap(sol[b], 4):.2f} mm')
     say.append(f'bone volume, closed -> open: {B["tibia"][0].volume / 1000:.1f} -> {solid.volume / 1000:.1f} cm3')
     # the artery behind the cut, on the bent CT
     start = P.H + np.arange(1, P.depth - 6, 0.5)[:, None] * P.m
-    border = start + edge(bent, f, start, P.a, 32)[:, None] * P.a
+    border = start + ndi.median_filter(edge(bent, f, start, P.a, 32), 7)[:, None] * P.a      # the median drops single points that jump to the artery
     c = np.array(np.meshgrid(np.arange(-35, 30, 0.5), np.arange(5, 60, 0.5), np.arange(-60, -5, 0.5), indexing='ij')).reshape(3, -1).T
     c = c[bent(f.world(c)) > 190]
     t = cKDTree(B['artery'][0].vertices)
@@ -278,11 +331,15 @@ def check_one(work, varus, target):
     return '\n'.join(say)
 
 
-def check(work):
+def check(work, settings=TARGETS):
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(4) as ex:
-        for q in ex.map(check_one, [work] * len(TARGETS), *zip(*TARGETS)):
+        for q in ex.map(check_one, [work] * len(settings), *zip(*settings)):
             print(q, flush=True)
+
+
+def places(work):
+    check(work, PLACES)
 
 
 def cut_scene(work, varus=6.0, target=62.5):
@@ -434,7 +491,25 @@ def page(work):
               [('text', [(n[i] + 60, 26)], ck.WHI, t) for i, t in enumerate(('varus 6 deg', 'open 9.0 mm', 'varus 6 deg', 'open 9.0 mm', 'varus 12, open 15.4'))])
 
 
-STEPS = dict(numbers=numbers, check=check, pictures=pictures, page=page)
+def sliders(work):
+    """Picture 16: the page with the three sliders "Place of the cut" at other places."""
+    from PIL import Image
+    d = os.path.join(work, 'page')
+    os.makedirs(d, exist_ok=True)
+    subprocess.run(['node', os.path.join(mv.ROOT, 'tools', 'page_pictures.js'), d, 'places'], check=True)
+    js, SIDES, rows, marks = ms.scan_json(), ('Front', 'Back', 'Medial', 'Lateral'), [], []
+    for r, (q, say) in enumerate(json.load(open(d + '/places.json'))):
+        a = [Image.open(f'{d}/place{s}{q[0]}_{q[1]}_{q[2]}.png').convert('RGB') for s in SIDES]
+        w, h = a[0].size
+        y0, y1, mm = int(h * 0.36), int(h * 0.66), 2 * max(182, 68 * h / w) / h
+        rows.append(np.concatenate([np.asarray(i.crop((w // 2 - 290, y0, w // 2 + 290, y1))) for i in a], 1))
+        marks += [('text', [(580 * i + 6, r * (y1 - y0) + 22)], ck.YEL, f'R, {s.lower()}' + (f'. Start {q[0]}, hinge height {q[1]}, width {q[2]} mm' if i == 0 else '')) for i, s in enumerate(SIDES)]
+        print(q, say)
+    ck.finish(np.concatenate(rows, 0), 'RIGHT knee, varus 6 deg, wedge open as planned: OTHER START HEIGHTS AND HINGES, as the simulator page shows them', f"{js['patient_id']}. {js['licence']}, doi {js['doi']}. First row: the usual place", '', '', mm,
+              os.path.join(mv.ROOT, 'pictures', '16_other_places.jpg'), marks)
+
+
+STEPS = dict(sliders=sliders, numbers=numbers, check=check, places=places, pictures=pictures, page=page)
 if __name__ == '__main__':
     os.makedirs(sys.argv[1], exist_ok=True)
     STEPS[sys.argv[2]](sys.argv[1])

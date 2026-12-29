@@ -1,15 +1,32 @@
 {
  "note": "Rules for the cut. Tibia frame, mm, on the bent bone. The sources are on the page (index.html, \"The plan of the cut\") and in PROGRESS.md",
  "medial_joint_z_mm": -1.3,
+ "lateral_joint_z_mm": 1.3,
  "start_below_medial_joint_mm": 40.0,
- "hinge_z_mm": -16.0,
+ "hinge_below_lateral_joint_mm": 17,
+ "hinge_width_mm": 10,
+ "slider": {
+  "start": [
+   30,
+   50
+  ],
+  "hinge_height": [
+   10,
+   25
+  ],
+  "hinge_width": [
+   5,
+   20
+  ]
+ },
  "fibula_tip_x_mm": -32.6,
- "hinge_width_mm": 10.2,
  "slope_deg": 8.1,
  "tuberosity_x_mm": -8.1,
  "flange_mm": 10.0,
  "ascending_deg": 120.0,
  "gap_warning_mm": 11.0,
+ "hinge_height_warning_mm": 13.3,
+ "front_exit_warning_mm": 5.0,
  "bridge_deg": 80.0,
  "soft_mm": [
   20.0,

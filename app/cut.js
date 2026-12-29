@@ -6,7 +6,9 @@
    split()   saws the surface of the bone in two and closes the cut faces
    wedge()   the opening angle that brings the load line to a target
    move()    turns points round the hinge. Each point has a weight: 0 stays with the plateau, 1 turns with the shaft.
-             Only the bone bridge beside the hinge lies between, so it bends and does not break. */
+             Only the bone bridge beside the hinge lies between, so it bends and does not break.
+             2 is the piece of the tuberosity block that lies beyond the hinge: it slides along the front cut and does not lift.
+   The rules are read again at every call of plane(), so the page can change the start height and the hinge. */
 (function (root) {
   const RAD = Math.PI / 180;
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -29,17 +31,18 @@
     }
 
     function plane(pos, idx) {
-      const zE = plan.medial_joint_z_mm - plan.start_below_medial_joint_mm, zH = plan.hinge_z_mm;
+      const zE = plan.medial_joint_z_mm - plan.start_below_medial_joint_mm, zH = plan.lateral_joint_z_mm - plan.hinge_below_lateral_joint_mm;
       let E = [-1e9, 0, 0], lateral = 1e9;
       crossings(pos, idx, (x, y, z) => z - zE, (x, y, z) => { if (x > E[0]) E = [x, y, z]; });        // the most medial point at the entry level
       crossings(pos, idx, (x, y, z) => z - zH, x => { if (x < lateral) lateral = x; });               // the lateral cortex at the hinge level, front view
       const H = [lateral + plan.hinge_width_mm, 0, zH], a = [0, Math.cos(s), -Math.sin(s)];           // a: hinge line, backwards, sloped like the medial plateau
       let n = unit(cross(sub(H, E), a)); if (n[2] < 0) n = n.map(q => -q);                            // n: up, square to the cut
       let m = cross(a, n); if (m[0] < 0) m = m.map(q => -q);                                          // m: along the cut, to the medial side
-      /* the front cut: starts "flange" mm behind the front cortex at the tuberosity, and rises at "ascending" deg to the first cut */
+      /* the front cut: starts "flange" mm behind the front cortex at the tuberosity, rises at "ascending" deg to the first cut (seen from the side),
+         and runs in the same direction as the first cut (m), from the medial to the lateral cortex */
       const g = { E, H, a, n, m, lateral, depth: dot(sub(E, H), m), tilt: Math.atan2(-m[2], m[0]) / RAD };
       let front = null, back = null;
-      const near = [];                                                         // outline of the cut near the tuberosity line, both sides of x = tuberosity
+      const near = [], rim = [];                                               // rim: outline of the first cut, piece by piece. near: outline of the cut near the tuberosity line, both sides of x = tuberosity
       for (let t = 0; t < idx.length; t += 3) {
         const c = [];
         for (let k = 0; k < 3; k++) {
@@ -47,23 +50,33 @@
           const u = dot(sub(p, E), n), v = dot(sub(q, E), n);
           if ((u > 0) !== (v > 0)) c.push(add(p, sub(q, p), u / (u - v)));
         }
+        if (c.length === 2) rim.push(c);
         if (c.length === 2 && (c[0][0] > plan.tuberosity_x_mm) !== (c[1][0] > plan.tuberosity_x_mm)) near.push(add(c[0], sub(c[1], c[0]), (plan.tuberosity_x_mm - c[0][0]) / (c[1][0] - c[0][0])));
       }
       for (const p of near) { if (!front || p[1] < front[1]) front = p; if (!back || p[1] > back[1]) back = p; }
       const t = plan.ascending_deg * RAD, u = [0, 1, 2].map(i => Math.cos(t) * a[i] + Math.sin(t) * [0, Math.sin(s), Math.cos(s)][i]);
-      g.front = front; g.back = back; g.B = add(front, a, plan.flange_mm); g.u = u; g.p = [0, u[2], -u[1]];   // p: square to the front cut, backwards
+      g.front = front; g.back = back; g.B = add(front, a, plan.flange_mm); g.u = u;
+      g.p = unit(cross(m, u)); if (g.p[1] < 0) g.p = g.p.map(q => -q);         // p: square to the front cut, backwards
+      const flat = cross(g.p, [0, 0, 1]); g.turn = Math.atan2(-flat[1], flat[0]) / RAD; if (Math.abs(g.turn) > 90) g.turn -= 180 * Math.sign(g.turn);      // how far the front cut is turned from the true front view, in a level section; above 0: its lateral end lies further back
+      const k = -dot(sub(g.B, H), m); g.Q = add(g.B, m, k);                    // Q: where the corner between the two cuts passes the hinge line
+      const far = q => dot(sub(q, g.B), g.p), tips = rim.filter(([v, w]) => (far(v) > 0) !== (far(w) > 0)).map(([v, w]) => add(v, sub(w, v), far(v) / (far(v) - far(w)))).sort((v, w) => dot(w, m) - dot(v, m));
+      g.corner = [tips[0], tips[tips.length - 1]];                             // medial and lateral end of the corner between the two cuts
+      g.short = dot(sub(g.corner[1], H), m);                                   // above 0: the front cut comes out this far before the hinge, and the first cut goes on to the hinge; below 0: it comes out beyond the hinge
       return g;
     }
 
-    /* how much a point of the lower piece turns with it: 1, but less in the bridge beside the hinge */
-    function lower(g, x, y, z) {
+    /* how much a point of the lower piece turns with it: 1, but less in the bridge beside the hinge.
+       Beyond the hinge and above the first cut only the tuberosity block belongs to the lower piece: 2 */
+    function lower(g, x, y, z, block) {
       const r = [x - g.H[0], y - g.H[1], z - g.H[2]], mc = dot(r, g.m), nc = dot(r, g.n);
       if (mc > 0) return 1;
+      if (block && nc > 0) return 2;
       const down = Math.atan2(-nc, -mc);                                       // 0 along the cut beyond the hinge, 90 deg straight below it
       return smooth(down / fan);
     }
 
-    /* pos: points of the closed bone; extra: other values per point ([array, numbers per point]). Returns new arrays. */
+    /* pos: points of the closed bone; extra: other values per point ([array, numbers per point]);
+       triangulate(outline, holes): fills a flat shape, points as [x, y]. Returns new arrays. */
     function split(pos, idx, extra, g, triangulate) {
       const P = Array.from(pos), X = extra.map(([q]) => Array.from(q)), flag = [], mark = { T: 1, H: 2, A: 4 };
       let F = Array.from(idx);
@@ -108,21 +121,19 @@
       const put = (i, low) => {
         let k = copy[low].get(i);
         if (k === undefined) {
-          k = out.weight.length; copy[low].set(i, k); out.pos.push(...at(i)); out.weight.push(low ? lower(g, ...at(i)) : 0);
+          k = out.weight.length; copy[low].set(i, k); out.pos.push(...at(i)); out.weight.push(low ? lower(g, ...at(i), true) : 0);
           X.forEach((q, e) => { const w = extra[e][1]; for (let c = 0; c < w; c++) out.extra[e].push(q[w * i + c]); });
         }
         return k;
       };
-      let bridge = 0, exit = -1e9;
+      let exit = -1e9;
       for (let t = 0; t < calm.length; t += 3) {
         const w = where[calm[t]], up = (w & 3) === 1 && (w >> 4 & 3) === 1;
-        if ((w & 3) === 1 && !up && (w >> 2 & 3) === 2) bridge++;
         for (let k = 0; k < 3; k++) out.index.push(put(calm[t + k], up ? 0 : 1)); out.upper.push(up ? 1 : 0);
       }
       for (let t = 0; t < F.length; t += 3) {
         const v = [F[t], F[t + 1], F[t + 2]], p = v.map(at), c = [0, 1, 2].map(k => (p[0][k] + p[1][k] + p[2][k]) / 3);
         const T = side(c, g.E, g.n) > 0, up = T && side(c, g.B, g.p) > 0;
-        if (T && !up && side(c, g.H, g.m) < 0) bridge++;                       // the front cut must not reach the bridge
         out.index.push(...v.map(i => put(i, up ? 0 : 1))); out.upper.push(up ? 1 : 0);
         if (up) for (let k = 0; k < 3; k++) {
           const i = v[k], j = v[(k + 1) % 3], both = flag[i] & flag[j], h = p[k].map((q, e) => (q + p[(k + 1) % 3][e]) / 2);
@@ -130,13 +141,19 @@
           else if (both & mark.T && side(h, g.H, g.m) > 0) chainT.push([i, j]);
         }
       }
+      const Q = P.length / 3; P.push(...g.Q); flag.push(7);
+      const past = g.short < 0;
       /* the cut faces: the outline on the bone, closed along the hinge line and along the corner between the two cuts */
       function close(chain, ends) {
         const count = new Map(); for (const [i, j] of chain) { count.set(i, (count.get(i) || 0) + 1); count.set(j, (count.get(j) || 0) + 1); }
         const loose = [...count].filter(q => q[1] % 2).map(q => q[0]), more = [];
         for (const [bit, dir] of ends) {
-          const q = loose.filter(i => flag[i] & bit).sort((i, j) => dot(at(i), dir) - dot(at(j), dir));
-          for (let i = 0; i + 1 < q.length; i += 2) more.push([q[i], q[i + 1]]);
+          const by = i => dot(at(i), dir), q = loose.filter(i => flag[i] & bit);
+          if (q.length % 2) q.push(Q);                                         // the front cut runs past the hinge: the first cut ends at Q, inside the bone
+          q.sort((i, j) => by(i) - by(j));
+          for (let i = 0; i + 1 < q.length; i += 2) {
+            if (q[i] !== Q && q[i + 1] !== Q && past && by(q[i]) < by(Q) && by(Q) < by(q[i + 1])) more.push([q[i], Q], [Q, q[i + 1]]); else more.push([q[i], q[i + 1]]);
+          }
         }
         const next = new Map(), all = chain.concat(more), link = (i, e) => next.has(i) ? next.get(i).push(e) : next.set(i, [e]);
         all.forEach(([i, j], e) => { link(i, e); link(j, e); });
@@ -151,27 +168,36 @@
       }
       function face(loops, e1, e2, n) {                                        // n: outwards from the upper piece; the lower piece gets the other side
         let area = 0;
-        for (const loop of loops) {
-          const p = loop.map(at), flat = p.map(q => [dot(q, e1), dot(q, e2)]);
+        const all2 = loops.map(l => l.map(at).map(q => [dot(q, e1), dot(q, e2)])), size = f => Math.abs(f.reduce((a, q, i) => { const r = f[(i + 1) % f.length]; return a + q[0] * r[1] - q[1] * r[0]; }, 0));
+        const within = (q, f) => f.reduce((odd, a, i) => { const b = f[(i + 1) % f.length]; return (a[1] > q[1]) !== (b[1] > q[1]) && q[0] < a[0] + (q[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) ? !odd : odd; }, false);
+        const home = all2.map((f, i) => all2.findIndex((h, k) => k !== i && size(h) > size(f) && within(f[0], h)));      // a pit in the bone surface leaves a small hole in the cut face
+        for (let l = 0; l < loops.length; l++) {
+          if (home[l] >= 0) continue;
+          const rings = [l, ...home.map((h, i) => h === l ? i : -1).filter(i => i >= 0)], p = rings.flatMap(r => loops[r].map(at)), flat = rings.map(r => all2[r]);
           for (const low of [0, 1]) {
             const k0 = out.cap.weight.length, nn = low ? n.map(q => -q) : n;
-            for (const q of p) { out.cap.pos.push(...q); out.cap.normal.push(...nn); out.cap.weight.push(low); }
-            for (const f of triangulate(flat)) {
-              const w = dot(cross(sub(p[f[1]], p[f[0]]), sub(p[f[2]], p[f[0]])), nn);
-              if (!low) area += Math.abs(w) / 2;
-              out.cap.index.push(...(w > 0 ? f : [f[0], f[2], f[1]]).map(q => k0 + q));
-            }
+            for (const q of p) { out.cap.pos.push(...q); out.cap.normal.push(...nn); out.cap.weight.push(low ? lower(g, ...q, true) : 0); }
+            const F = triangulate(flat[0], flat.slice(1)), used = new Set(F.flat());
+            const spin = q => q.reduce((a, f) => a + dot(cross(sub(p[f[1]], p[f[0]]), sub(p[f[2]], p[f[0]])), nn), 0), all = spin(F);
+            if (!low) area += Math.abs(all) / 2;
+            for (const f of F) out.cap.index.push(...(all > 0 ? f : [f[0], f[2], f[1]]).map(q => k0 + q));       // one direction for all: a nearly flat triangle cannot tell its own
+            let from = 0;
+            flat.forEach((ring, r) => {                                          // points on a straight line are left out by "triangulate": flat triangles close the edge
+              const N = ring.length, id = i => from + i % N, along = (spin(ring.map((_, i) => [id(0), id(i), id(i + 1)])) > 0) === !r;       // a hole runs the other way round
+              for (let i = 0; i < N; i++) if (used.has(id(i))) for (let j = i + 1; !used.has(id(j)); j++) out.cap.index.push(...(along ? [id(i), id(j), id(j + 1)] : [id(i), id(j + 1), id(j)]).map(q => k0 + q));
+              from += N;
+            });
           }
         }
         return area;
       }
-      const loopT = close(chainT, [[mark.H, g.a], [mark.A, [1, 0, 0]]]), loopA = close(chainA, [[mark.T, [1, 0, 0]]]);
-      out.area = [face(loopT, g.m, g.a, g.n.map(q => -q)), face(loopA, [1, 0, 0], g.u, g.p.map(q => -q))];
+      const loopT = close(chainT, [[mark.H, g.a], [mark.A, g.m]]), half = k => close(chainA.filter(([i, j]) => (side(at(i).map((q, e) => (q + at(j)[e]) / 2), g.H, g.m) > 0) === k), [[mark.T, g.m], [mark.H, g.u]]);
+      const loopA = [...half(true), ...half(false)];                            // the front cut face in two parts, because it bends at the hinge line
+      out.area = [face(loopT, g.m, g.a, g.n.map(q => -q)), face(loopA, g.m, g.u, g.p.map(q => -q))];
       out.open = [...loopT, ...loopA].filter(q => q.open).length;
       for (const e of [...chainT, ...chainA]) out.line.push([at(e[0]), at(e[1])]);                    // the saw line on the bone
-      const corner = chainA.flat().filter(i => flag[i] & mark.T).map(at).sort((p, q) => q[0] - p[0]);
-      g.corner = [corner[0], corner[corner.length - 1]]; g.exit = exit; g.bridge_cut = bridge;
-      const hinge = chainT.flat().filter(i => flag[i] & mark.H).map(at).sort((p, q) => p[1] - q[1]); g.hinge = [hinge[0], hinge[hinge.length - 1]];
+      g.exit = exit;                                                           // the highest point of the front cut
+      const hinge = chainT.flat().filter(i => flag[i] & mark.H).map(at).sort((p, q) => p[1] - q[1]); g.hinge = [past ? g.Q : hinge[0], hinge[hinge.length - 1]];
       return out;
     }
 
@@ -179,14 +205,15 @@
     function move(g, angle, from, weight, to, nFrom, nTo) {
       const { H, m, n } = g;
       for (let i = 0, k = 0; i < from.length; i += 3, k++) {
-        const t = angle * weight[k];
+        const block = weight[k] === 2, t = block ? angle : angle * weight[k];
         if (!t) { for (let c = 0; c < 3; c++) { to[i + c] = from[i + c]; if (nFrom) nTo[i + c] = nFrom[i + c]; } continue; }
         const x = from[i] - H[0], y = from[i + 1] - H[1], z = from[i + 2] - H[2], c = Math.cos(t), s = Math.sin(t);
-        const p = x * m[0] + y * m[1] + z * m[2], q = x * n[0] + y * n[1] + z * n[2], dp = p * c + q * s - p, dq = q * c - p * s - q;
+        const p = x * m[0] + y * m[1] + z * m[2], q = x * n[0] + y * n[1] + z * n[2], dp = block ? q * s : p * c + q * s - p, dq = block ? q * c - q : q * c - p * s - q;
         for (let e = 0; e < 3; e++) to[i + e] = from[i + e] + m[e] * dp + n[e] * dq;
         if (!nFrom) continue;
-        const u = nFrom[i] * m[0] + nFrom[i + 1] * m[1] + nFrom[i + 2] * m[2], v = nFrom[i] * n[0] + nFrom[i + 1] * n[1] + nFrom[i + 2] * n[2], du = u * c + v * s - u, dv = v * c - u * s - v;
+        const u = nFrom[i] * m[0] + nFrom[i + 1] * m[1] + nFrom[i + 2] * m[2], v = nFrom[i] * n[0] + nFrom[i + 1] * n[1] + nFrom[i + 2] * n[2], du = block ? 0 : u * c + v * s - u, dv = block ? (v - u * s) / c - v : v * c - u * s - v;
         for (let e = 0; e < 3; e++) nTo[i + e] = nFrom[i + e] + m[e] * du + n[e] * dv;
+        if (block) { const l = Math.hypot(nTo[i], nTo[i + 1], nTo[i + 2]); for (let e = 0; e < 3; e++) nTo[i + e] /= l; }
       }
       return to;
     }

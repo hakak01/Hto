@@ -1,6 +1,6 @@
 // Pictures of the simulator page, made through its own buttons. Used by: python tools/make_varus.py <work_dir> pictures
 // and by: python tools/make_cut.py <work_dir> pictures
-// node tools/page_pictures.js <folder> [cut]
+// node tools/page_pictures.js <folder> [cut | places]
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), out = process.argv[2];
 const kind = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg' };
@@ -22,6 +22,17 @@ const srv = http.createServer((q, r) => {
   await p.addStyleTag({ content: '.tools{opacity:0!important}' });                       // the buttons would lie over the picture
   const open = q => p.$eval('#open', (e, q) => { e.value = 1000 * q; e.dispatchEvent(new Event('input', { bubbles: true })); }, q);
   const finish = async () => { await b.close(); srv.close(); process.exit(bad ? 1 : 0); };
+  if (process.argv[3] === 'places') {                                                    // other start heights and hinges, wedge open; and the usual place seen from the front and lateral side, close by
+    const put = (id, v) => p.$eval('#' + id, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v), said = [];
+    await set(6);
+    for (const q of [[40, 17, 10], [33, 22, 6], [35, 13, 15], [50, 25, 20]]) {
+      await put('start', q[0]); await put('high', q[1]); await put('wide', q[2]); await p.waitForTimeout(700); await open(1);
+      for (const s of ['Front', 'Back', 'Medial', 'Lateral']) { await p.click('#v-' + s); await shot('#knee', `place${s}${q.join('_')}`); }
+      said.push([q, await p.evaluate(() => ['gap', 'wa', 'pct', 'placenote'].map(i => document.getElementById(i).textContent))]);
+    }
+    fs.writeFileSync(out + '/places.json', JSON.stringify(said));
+    return finish();
+  }
   if (process.argv[3] === 'cut') {
     const aim = v => p.$eval('#target', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v), drawn = [];
     for (const [v, o] of [[6, 0], [6, 1], [12, 1]]) {
