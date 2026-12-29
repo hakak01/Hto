@@ -291,6 +291,8 @@ The whole plan with its nine steps is in `SPEC.md`. The order is:
 
 - Start height: is 40 mm below the medial joint surface right for this knee, or another height?
 - Front cut: is 12 mm behind the front cortex right, or a slider for this depth? Or a cut that goes down behind the tuberosity (distal biplanar)?
+- **Open question to the user (picture 32).** The user marked a green line for the front cut on a screenshot of the page. The camera of the screenshot was found again (the drawn saw line fits within 0.2 mm) and the green line was put on the 3D bone. Above the first cut it is the present front cut: a flat cut parallel to the cortex fits it with a mean error of 0.6 mm (largest 2.4 mm, at the medial side). On the lateral side it goes on 16 mm below the first cut. In that view its end lies on the guide wire, but the wire is deep in the bone; from the true front the line ends 13 mm below the wire. Choices: A keep (lateral limb 8 mm); B start 45, hinge 25 mm (limb 13 mm, bone in front of the start 7.7 mm, but a low hinge); C front cut goes on past the first cut. No setting of the sliders brings the lateral corner lower than 25 mm below the joint line; the green line ends at 34 mm.
+- More sources for the front cut and the hinge, found through PubMed (abstracts): Pape 2010, doi 10.1007/s00167-009-0929-3 ("110 degrees angulated anterior cut behind the tuberosity parallel to the ventral tibial shaft axis"); Kyung 2023, doi 10.1016/j.clinbiomech.2023.106027 (computer model: least stress at the lateral cortex with the hinge at the upper end of the tibiofibular joint, most with a lower hinge).
 - A plate, and what happens when the hinge breaks.
 
 ## How to run the tools
