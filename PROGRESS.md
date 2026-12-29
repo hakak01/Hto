@@ -157,7 +157,7 @@ A two-plane (biplanar) medial opening wedge. The page finds all places again on 
 | Hinge width | 10 mm to the lateral cortex, front view | 13 % of the plateau width, Osmani 2024, doi 10.1002/jeo2.70042 |
 | Direction | parallel to the medial slope (8.1 deg), hinge line straight front to back | keeps the slope, Moon 2015, doi 10.1016/j.arthro.2015.01.009 |
 | Front cut, direction | **parallel to the front cortex (decided by the user, as in the AO teaching video).** The line along the front cortex, from the shaft to the tuberosity, leans 7.0 deg forward. That makes 105 deg to the first cut (90 + 7.0 + 8.1) | AO video shown by the user ("~110 deg"); usual 100 to 110 deg (Vaziri 2025); "parallel to the tibial anterior margin", Jörgens 2022, doi 10.1177/10225536221101699 (this sentence read only in a web search extract) |
-| Front cut, depth | 12 mm behind that line. Comes out 9 mm below the joint line | **our choice.** At least 10 to 15 mm on the tuberosity (Vaziri 2025), but 14 mm comes out 3 mm below the joint line and 15 mm in the joint |
+| Front cut, depth | 12 mm behind that line. Comes out 9 mm below the joint line | our choice, **kept by the user**. At least 10 to 15 mm on the tuberosity (Vaziri 2025), but 14 mm comes out 3 mm below the joint line and 15 mm in the joint |
 | Front cut, lateral side | flat cut in the true front view, from cortex to cortex. **It comes out on the lateral side of the tuberosity (decided by the user)** and meets the first cut in a corner; from there the first cut goes on through the front cortex to the hinge, 12.5 mm | AO video; Nejima 2022 |
 | Warnings | gap above 11 mm; hinge height under 13.3 mm; front cut less than 5 mm below the joint line; less than 3 mm of bone in front of the start of the front cut | Lee 2021, doi 10.1177/23259671211035372; Yoshida 2023; the 5 mm and the 3 mm are our own limits |
 
@@ -173,6 +173,10 @@ Nejima 2022 (read in full, PMC8985367) describes the same shape: in 97 % of 110 
 | 13 mm | 5.4 mm | 7.7 mm |
 | 14 mm | 6.4 mm | 2.8 mm |
 | 15 mm | 7.4 mm | 0 mm |
+
+**The user decided: keep the front cut as it is (picture 32).** Before that, the user had marked a green line for the front cut on a screenshot of the page. The camera of the screenshot was found again (the drawn saw line fits within 0.2 mm) and the green line was put on the 3D bone. Above the first cut it is the present front cut: a flat cut parallel to the cortex fits it with a mean error of 0.6 mm (largest 2.4 mm, at the medial side). On the lateral side it goes on 16 mm below the first cut. In that view its end lies on the guide wire, but the wire is deep in the bone; from the true front the line ends 13 mm below the wire. The choices were: A keep (lateral limb 8 mm); B start 45, hinge 25 mm (limb 13 mm, bone in front of the start 7.7 mm, but a low hinge); C front cut goes on past the first cut. No setting of the sliders brings the lateral corner lower than 25 mm below the joint line; the green line ends at 34 mm.
+
+More sources for the front cut and the hinge, found through PubMed (abstracts): Pape 2010, doi 10.1007/s00167-009-0929-3 ("110 degrees angulated anterior cut behind the tuberosity parallel to the ventral tibial shaft axis"); Kyung 2023, doi 10.1016/j.clinbiomech.2023.106027 (computer model: least stress at the lateral cortex with the hinge at the upper end of the tibiofibular joint, most with a lower hinge).
 
 Other papers on the hinge, found through PubMed (abstracts): Morita 2023, doi 10.1016/j.arthro.2022.07.018 (best about 15 mm below the lateral plateau in women, 20 mm in men); Nakamura 2017, doi 10.1302/0301-620X.99B10.BJJ-2017-0103.R1 (safest at the tibiofibular joint); Jo 2018, doi 10.1007/s00167-017-4526-6 (a hinge 1 cm lower raised the slope); Osmani 2024 (a wider hinge is more stable but breaks into the joint more often).
 
@@ -290,9 +294,6 @@ The whole plan with its nine steps is in `SPEC.md`. The order is:
 ## Later
 
 - Start height: is 40 mm below the medial joint surface right for this knee, or another height?
-- Front cut: is 12 mm behind the front cortex right, or a slider for this depth? Or a cut that goes down behind the tuberosity (distal biplanar)?
-- **Open question to the user (picture 32).** The user marked a green line for the front cut on a screenshot of the page. The camera of the screenshot was found again (the drawn saw line fits within 0.2 mm) and the green line was put on the 3D bone. Above the first cut it is the present front cut: a flat cut parallel to the cortex fits it with a mean error of 0.6 mm (largest 2.4 mm, at the medial side). On the lateral side it goes on 16 mm below the first cut. In that view its end lies on the guide wire, but the wire is deep in the bone; from the true front the line ends 13 mm below the wire. Choices: A keep (lateral limb 8 mm); B start 45, hinge 25 mm (limb 13 mm, bone in front of the start 7.7 mm, but a low hinge); C front cut goes on past the first cut. No setting of the sliders brings the lateral corner lower than 25 mm below the joint line; the green line ends at 34 mm.
-- More sources for the front cut and the hinge, found through PubMed (abstracts): Pape 2010, doi 10.1007/s00167-009-0929-3 ("110 degrees angulated anterior cut behind the tuberosity parallel to the ventral tibial shaft axis"); Kyung 2023, doi 10.1016/j.clinbiomech.2023.106027 (computer model: least stress at the lateral cortex with the hinge at the upper end of the tibiofibular joint, most with a lower hinge).
 - A plate, and what happens when the hinge breaks.
 
 ## How to run the tools

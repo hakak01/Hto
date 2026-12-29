@@ -27,4 +27,4 @@
 - The AP button stays at orbit -2: the patella is in the middle between the condyles.
 - No artery contrast on the X-ray. (Calcium in the artery wall was kept, because a real X-ray shows it too.)
 - "Show plan" is off at the start, so that the user learns to read the X-ray.
-- The front (ascending) cut is parallel to the front cortex of the tibia and complete on the lateral side: it comes out on the lateral side of the tuberosity, and from there the first cut goes on to the hinge (AO teaching video shown by the user).
+- The front (ascending) cut is parallel to the front cortex of the tibia and complete on the lateral side: it comes out on the lateral side of the tuberosity, and from there the first cut goes on to the hinge (AO teaching video shown by the user). It stops at the first cut on both sides and lies 12 mm behind the front cortex: kept as it is (picture 32).
