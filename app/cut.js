@@ -38,8 +38,8 @@
       const H = [lateral + plan.hinge_width_mm, 0, zH], a = [0, Math.cos(s), -Math.sin(s)];           // a: hinge line, backwards, sloped like the medial plateau
       let n = unit(cross(sub(H, E), a)); if (n[2] < 0) n = n.map(q => -q);                            // n: up, square to the cut
       let m = cross(a, n); if (m[0] < 0) m = m.map(q => -q);                                          // m: along the cut, to the medial side
-      /* the front cut: starts "flange" mm behind the front cortex at the tuberosity, rises at "ascending" deg to the first cut (seen from the side),
-         and runs in the same direction as the first cut (m), from the medial to the lateral cortex */
+      /* the front cut: a flat cut in the true front view, so from the side it is seen edge-on, as one line. It is parallel to the line along the front cortex
+         (shaft to tuberosity, "cortex_tilt" to the tibial axis) and lies "block" mm behind it. It goes through the bone from the medial to the lateral side */
       const g = { E, H, a, n, m, lateral, depth: dot(sub(E, H), m), tilt: Math.atan2(-m[2], m[0]) / RAD };
       let front = null, back = null;
       const near = [], rim = [];                                               // rim: outline of the first cut, piece by piece. near: outline of the cut near the tuberosity line, both sides of x = tuberosity
@@ -54,14 +54,16 @@
         if (c.length === 2 && (c[0][0] > plan.tuberosity_x_mm) !== (c[1][0] > plan.tuberosity_x_mm)) near.push(add(c[0], sub(c[1], c[0]), (plan.tuberosity_x_mm - c[0][0]) / (c[1][0] - c[0][0])));
       }
       for (const p of near) { if (!front || p[1] < front[1]) front = p; if (!back || p[1] > back[1]) back = p; }
-      const t = plan.ascending_deg * RAD, u = [0, 1, 2].map(i => Math.cos(t) * a[i] + Math.sin(t) * [0, Math.sin(s), Math.cos(s)][i]);
-      g.front = front; g.back = back; g.B = add(front, a, plan.flange_mm); g.u = u;
-      g.p = unit(cross(m, u)); if (g.p[1] < 0) g.p = g.p.map(q => -q);         // p: square to the front cut, backwards
-      const flat = cross(g.p, [0, 0, 1]); g.turn = Math.atan2(-flat[1], flat[0]) / RAD; if (Math.abs(g.turn) > 90) g.turn -= 180 * Math.sign(g.turn);      // how far the front cut is turned from the true front view, in a level section; above 0: its lateral end lies further back
-      const k = -dot(sub(g.B, H), m); g.Q = add(g.B, m, k);                    // Q: where the corner between the two cuts passes the hinge line
+      const t = plan.cortex_tilt_deg * RAD, [z0, z1] = plan.tuberosity_z_mm;
+      g.u = [0, -Math.sin(t), Math.cos(t)]; g.p = [0, Math.cos(t), Math.sin(t)];                       // u: up along the front cortex and the front cut; p: square to them, backwards
+      g.skin = 1e9; for (let i = 0; i < pos.length; i += 3) if (pos[i + 2] > z0 && pos[i + 2] < z1) g.skin = Math.min(g.skin, dot([pos[i], pos[i + 1], pos[i + 2]], g.p));      // the line along the front cortex touches the tuberosity
+      g.front = front; g.back = back; g.base = g.skin + plan.block_mm - dot(front, g.p);               // base: bone in front of the front cut where it starts, at the tuberosity line
+      g.B = add(front, a, g.base / dot(a, g.p)); g.angle = Math.acos(dot(a, g.u)) / RAD;               // B: start of the front cut at the tuberosity line; angle: between the two cuts, seen from the side
+      let c = unit(cross(g.p, n)); if (c[0] < 0) c = c.map(q => -q); g.c = c;                          // c: along the corner between the two cuts, to the medial side
+      g.Q = add(g.B, c, -dot(sub(g.B, H), m) / dot(c, m));                     // Q: where this corner (or its line, drawn on) passes the hinge line
       const far = q => dot(sub(q, g.B), g.p), tips = rim.filter(([v, w]) => (far(v) > 0) !== (far(w) > 0)).map(([v, w]) => add(v, sub(w, v), far(v) / (far(v) - far(w)))).sort((v, w) => dot(w, m) - dot(v, m));
       g.corner = [tips[0], tips[tips.length - 1]];                             // medial and lateral end of the corner between the two cuts
-      g.short = dot(sub(g.corner[1], H), m);                                   // above 0: the front cut comes out this far before the hinge, and the first cut goes on to the hinge; below 0: it comes out beyond the hinge
+      g.short = dot(sub(g.corner[1], H), m);                                   // above 0: the corner comes out on the lateral side of the tuberosity this far before the hinge, and the first cut goes on through the cortex to the hinge; below 0: it comes out beyond the hinge
       return g;
     }
 
@@ -170,7 +172,7 @@
         let area = 0;
         const all2 = loops.map(l => l.map(at).map(q => [dot(q, e1), dot(q, e2)])), size = f => Math.abs(f.reduce((a, q, i) => { const r = f[(i + 1) % f.length]; return a + q[0] * r[1] - q[1] * r[0]; }, 0));
         const within = (q, f) => f.reduce((odd, a, i) => { const b = f[(i + 1) % f.length]; return (a[1] > q[1]) !== (b[1] > q[1]) && q[0] < a[0] + (q[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) ? !odd : odd; }, false);
-        const home = all2.map((f, i) => all2.findIndex((h, k) => k !== i && size(h) > size(f) && within(f[0], h)));      // a pit in the bone surface leaves a small hole in the cut face
+        const home = all2.map((f, i) => all2.findIndex((h, k) => k !== i && size(h) > size(f) && f.every(q => within(q, h))));      // a pit in the bone surface leaves a small hole in the cut face. All its points lie inside, else it is a piece that only touches the edge
         for (let l = 0; l < loops.length; l++) {
           if (home[l] >= 0) continue;
           const rings = [l, ...home.map((h, i) => h === l ? i : -1).filter(i => i >= 0)], p = rings.flatMap(r => loops[r].map(at)), flat = rings.map(r => all2[r]);
@@ -193,7 +195,7 @@
       }
       const loopT = close(chainT, [[mark.H, g.a], [mark.A, g.m]]), half = k => close(chainA.filter(([i, j]) => (side(at(i).map((q, e) => (q + at(j)[e]) / 2), g.H, g.m) > 0) === k), [[mark.T, g.m], [mark.H, g.u]]);
       const loopA = [...half(true), ...half(false)];                            // the front cut face in two parts, because it bends at the hinge line
-      out.area = [face(loopT, g.m, g.a, g.n.map(q => -q)), face(loopA, g.m, g.u, g.p.map(q => -q))];
+      out.area = [face(loopT, g.m, g.a, g.n.map(q => -q)), face(loopA, [1, 0, 0], g.u, g.p.map(q => -q))];
       out.open = [...loopT, ...loopA].filter(q => q.open).length;
       for (const e of [...chainT, ...chainA]) out.line.push([at(e[0]), at(e[1])]);                    // the saw line on the bone
       g.exit = exit;                                                           // the highest point of the front cut
