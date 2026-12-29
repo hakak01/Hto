@@ -417,7 +417,7 @@ async function start(kept) {
     $('marks').setAttribute('viewBox', `0 0 ${fw} ${fh}`);
     const c = px(C), g = px(upright(goal.cross)), xz = p => upright([p[0], p[2]]), pin = px(xz(cut.H)), PEN = 'stroke="#ff9be0" stroke-width="1.8"';
     const sawline = !state.cut ? '' : ln(xz(cut.H), xz(cut.E), PEN) + (state.open && full ? ln(xz(cut.H), xz(saw.move(cut, full * state.open, cut.E, [1], [])), PEN) : '') + `<circle cx="${pin[0]}" cy="${pin[1]}" r="${knee ? 4 : 3}" fill="#ff9be0"/>` +
-      (knee ? `<text x="${pin[0]}" y="${+pin[1] - 9}" text-anchor="middle" fill="#ff9be0" font-size="14" font-weight="600">hinge</text>` : '');
+      (knee ? `<text x="${pin[0]}" y="${+pin[1] + (fw < 180 ? 20 : -9)}" text-anchor="middle" fill="#ff9be0" font-size="14" font-weight="600">hinge</text>` : '');
     const aim = (full ? ln(H, upright(goal.ankle), 'stroke="#86f2ac" stroke-width="2" stroke-dasharray="9 5"') + dot(upright(goal.ankle)) : '') +
       `<circle cx="${g[0]}" cy="${g[1]}" r="5" fill="#86f2ac" stroke="#050607" stroke-width="1.5"/><text x="${Math.max(46, +g[0] - 9)}" y="${+g[1] - 12}" text-anchor="end" fill="#86f2ac" font-size="14" font-weight="600">target</text>`;
     $('marks').innerHTML = ln(H, K, 'stroke="#fff" stroke-opacity=".75" stroke-dasharray="5 4"') + ln(K, A, 'stroke="#fff" stroke-opacity=".75" stroke-dasharray="5 4"') +
