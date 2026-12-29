@@ -18,7 +18,8 @@ The user is a surgeon with no coding experience. Use simple English. ACCURACY co
 
 ## Where things are
 
-- `PROGRESS.md`: what is done, what comes next, known faults. Read it first.
+- `SPEC.md`: the goal, the nine steps with their status, and the decisions. Read it first.
+- `PROGRESS.md`: what is done, what comes next, known faults. Read it first too, after `SPEC.md`.
 - `data/scan.json`: the chosen knee, its place in space, joint line, landmarks and measurements.
 - `data/knee_surfaces.glb`, `data/surfaces.json`: the 3D bones and artery, and the landmarks on them.
 - `index.html`, `app/bend.js`, `data/varus.json`: the simulator page with its six sliders (varus, target, start height, hinge height, hinge width, wedge), the bending rule and its numbers.

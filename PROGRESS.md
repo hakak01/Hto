@@ -1,6 +1,6 @@
 # Progress
 
-Goal of the whole project: a simulator for medial opening wedge high tibial osteotomy (HTO).
+Goal of the whole project: a mixed reality simulator for medial opening wedge high tibial osteotomy (HTO) on the Meta Quest 3. The plan is in `SPEC.md`.
 
 ## Done
 
@@ -187,11 +187,20 @@ Checks with separate code (`python tools/make_cut.py <folder> check`, `places`, 
 
 Limits: no stress, no hinge fracture, no plate. The bone bridge beside the hinge bends by a simple rule. The small piece of the tuberosity block beyond the hinge slides along the front cut. The fibula turns with the shaft and slides down by 0.9 mm (6 deg) to 1.7 mm (12 deg, 75 %), more with a wide hinge (3 mm at 20 mm), so that its head does not enter the plateau; that is a guess. The artery bends evenly beside the cut, also a guess. In the X-ray view the gap is plain soft tissue grey and the front cut is not drawn. The distance is to the contrast, not to the artery wall or the vein.
 
-## Next step: to be chosen by the user
+## Next step
 
-1. Front cut: keep it turned so that it reaches the hinge, or a true front cut with the rest of the front cortex cut on its own (Nejima 2022)?
-2. Front cut: a slider for its angle and the thickness of the block, or a cut that goes down behind the tuberosity (distal biplanar)?
-3. After that: a plate, and what happens when the hinge breaks.
+The whole plan with its nine steps is in `SPEC.md`. The order is:
+
+1. **Step 3: C-arm images** (AP, lateral and any angle, calculated from the CT)
+2. **Step 4:** match the real rod and the cardboard box in the headset
+3. **Step 5:** guide pins and hinge check. Version 1 is ready after this step
+
+## Later
+
+- Start height: is 40 mm below the medial joint surface right for this knee, or another height?
+- Front cut: keep it turned so that it reaches the hinge, or a true front cut with the rest of the front cortex cut on its own (Nejima 2022)?
+- Front cut: a slider for its angle and the thickness of the block, or a cut that goes down behind the tuberosity (distal biplanar)?
+- A plate, and what happens when the hinge breaks.
 
 ## How to run the tools
 
