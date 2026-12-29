@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Varus knee simulator</title>
+<meta name="claude:search" content="A 3D right knee made from a CT scan, beside a hip-to-ankle X-ray view. A slider adds varus in the upper tibia only, and the bones, the load line and the MPTA change with it. Buttons turn the knee to the front, back, medial and lateral sides. First step of a high tibial osteotomy (HTO) planning simulator. Bone-coloured model on a surgical-drape blue ground.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1a20);--ink:light-dark(#13242c,#e9f0f2);--soft:light-dark(#4d626c,#a3b6bf);--line:light-dark(#c9d5da,#31444e);--drape:light-dark(#2f6d86,#1d4759);--coral:light-dark(#d4432a,#ff7d63);--pencil:#ffd84d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
+h1{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0;font-weight:600}
+header{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;padding:12px max(16px,1.5vw)}
+header p{margin:0;color:var(--soft)}
+main{display:grid;grid-template-columns:clamp(116px,24vw,250px) minmax(0,1fr);grid-template-areas:"film knee" "panel panel"}
+.film,.knee{position:relative;height:clamp(400px,58vh,680px);overflow:hidden}
+.film{grid-area:film;background:#050607}.knee{grid-area:knee;background:var(--drape)}
+.film canvas,.film svg,.knee canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.film svg{pointer-events:none}.knee canvas{touch-action:none;cursor:grab}
+.tag{position:absolute;color:#fff;font:600 15px/1.2 "Barlow Semi Condensed",sans-serif;text-shadow:0 0 4px #0009;pointer-events:none}
+.r{top:10px;left:10px;font-size:24px}.ml{left:10px;top:50%}.mr{right:10px;top:50%}
+.bar{right:12px;bottom:12px;display:grid;justify-items:end;gap:4px}.bar i{height:3px;background:#fff}
+.zoom{position:absolute;left:0;right:0;bottom:0;height:60px;padding:8px;display:flex;gap:4px;background:#050607}
+.film canvas,.film svg{height:calc(100% - 60px);bottom:auto}
+.zoom button{flex:1;background:#0009;color:#fff;border-color:#fff7;padding:0 4px;font-size:14px}
+.zoom button[aria-pressed=true]{background:#fff;color:#111}
+.panel{grid-area:panel;padding:14px max(16px,1.5vw) 20px;display:grid;gap:14px}
+.now{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.now label{font-weight:600}.now output{font:600 44px/1 "Barlow Semi Condensed",sans-serif;color:var(--coral)}
+.slide{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--coral);cursor:pointer}
+.ends{grid-column:2;display:flex;justify-content:space-between;color:var(--soft);font-size:14px;margin-top:-12px}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:none;color:inherit;font:500 16px Barlow,"Segoe UI",sans-serif;cursor:pointer}
+button:hover{border-color:var(--ink)}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.four button{padding:0 2px}
+.row label{display:flex;align-items:center;gap:8px;min-height:44px;padding-right:10px;cursor:pointer}
+.row input{width:20px;height:20px;accent-color:var(--ink);margin:0}
+dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 20px;margin:0;border-block:1px solid var(--line);padding-block:12px}
+dt{color:var(--soft);font-size:14px;line-height:1.3}dd{margin:0;font:600 26px/1.2 "Barlow Semi Condensed",sans-serif}
+dd small{display:block;font:400 14px/1.3 Barlow,sans-serif;color:var(--soft)}
+section{padding:26px max(16px,1.5vw) 40px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 36px}
+h2{font-size:19px;line-height:1.2;margin:0 0 6px;font-weight:600}section p{margin:0 0 8px;max-width:62ch}
+a{color:inherit;overflow-wrap:anywhere}
+#wait{position:absolute;inset:0;display:grid;place-content:center;color:#fff;text-align:center;padding:16px;font-weight:500}
+@media(min-width:1000px){
+ main{grid-template-columns:clamp(180px,17vw,260px) minmax(0,1fr) 350px;grid-template-areas:"film knee panel";height:calc(100vh - 58px);min-height:460px}
+ .film,.knee{height:100%}.panel{align-content:start;overflow:auto}dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){dl{grid-template-columns:repeat(2,minmax(0,1fr))}section{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.film,.knee{height:54vh;min-height:360px}}
+</style>
+</head>
+<body>
+<header><h1>Varus knee simulator</h1><p>Right knee from CT, AP-DCLM. For teaching and planning practice, not for patient care.</p></header>
+<main>
+ <div class="film" id="film"><canvas id="ray" aria-label="X-ray view of the right leg from the front, hip to ankle"></canvas><svg id="marks" aria-hidden="true"></svg>
+  <span class="tag r">R</span>
+  <div class="zoom"><button id="zleg" aria-pressed="true">Leg</button><button id="zknee" aria-pressed="false">Knee</button></div></div>
+ <div class="knee" id="knee"><canvas id="bones" aria-label="3D right knee. Drag to turn, pinch or scroll to zoom."></canvas>
+  <span class="tag r">R</span><span class="tag ml" id="tl"></span><span class="tag mr" id="tr"></span><span class="tag bar"><i id="bar"></i>20 mm</span>
+  <div id="wait" role="status">Loading the knee</div></div>
+ <div class="panel">
+  <div class="now"><label for="varus">Leg varus</label><output id="big" for="varus">6.0°</output></div>
+  <div class="slide"><button id="less" aria-label="Half a degree less">−</button><input id="varus" type="range" min="0.4" max="12" step="0.1" value="6"><button id="more" aria-label="Half a degree more">+</button>
+   <div class="ends"><span>0.4° own leg</span><span>12°</span></div></div>
+  <dl>
+   <div><dt>HKA angle</dt><dd id="hka"></dd></div>
+   <div><dt>MPTA</dt><dd><span id="mpta"></span><small>own leg 86.5°</small></dd></div>
+   <div><dt>Load line crosses the plateau at</dt><dd><span id="pct"></span><small id="pctn"></small></dd></div>
+   <div><dt>Bend inside the tibia</dt><dd><span id="turn"></span><small id="shift"></small></dd></div>
+  </dl>
+  <div class="row"><button id="own">Own leg, no bend</button></div>
+  <div class="row four" id="views"></div>
+  <div class="row" id="parts"></div>
+ </div>
+</main>
+<section>
+ <div><h2>Where the varus sits</h2>
+  <p>Only in the metaphysis of the tibia, from the growth plate scar (14 mm below the joint line, seen on this CT) to just above the tuberosity (46 mm). This is the coloured zone. The angle grows smoothly inside it.</p>
+  <p>The joint surface and the femur do not change. Below the zone, the tibia turns to the medial side as one piece. The fibula and the arteries follow.</p></div>
+ <div><h2>What to keep in mind</h2>
+  <p>The CT was taken lying down. On standing films the joint itself opens more on the lateral side: by 0.7° to 2.8° more on average in the two patient groups of Na et al. That part is not added here.</p>
+  <p>The bend is made by the computer. Only the 0.4° leg is this patient's true shape. The medial cortex gets shorter and the lateral cortex and upper fibula get longer.</p>
+  <p>The bend is in the front view only. Slope and rotation of the bone are not changed. Measured again at 6° of varus, the medial slope is 8.3° (own leg 8.1°).</p></div>
+ <div><h2>Sources</h2>
+  <p>Scan: VAREPOP-APOLLO, The Cancer Imaging Archive, <a href="https://doi.org/10.7937/ghkn-md15">doi 10.7937/ghkn-md15</a>, CC BY 4.0. Changed: surfaces and X-ray view made from the CT, varus added.</p>
+  <p>Opening wedge HTO is for varus centred in the upper tibia: Hoellwarth et al., JBJS Essent Surg Tech 2026, <a href="https://doi.org/10.2106/JBJS.ST.24.00029">doi 10.2106/JBJS.ST.24.00029</a>.</p>
+  <p>Standing and lying films in HTO: Na et al., Knee Surg Relat Res 2021, <a href="https://doi.org/10.1186/s43019-020-00076-x">doi 10.1186/s43019-020-00076-x</a>.</p>
+  <p>HKA, MPTA and the scar as a landmark: Schippers et al., Orthop J Sports Med 2024, <a href="https://doi.org/10.1177/23259671241252812">doi 10.1177/23259671241252812</a>. In their 100 leg films the MPTA was between 79° and 99°. Here it falls below 79° from about 8° of leg varus, because all the varus is in the tibia. Treat those settings as extreme cases.</p></div>
+</section>
+<script src="app/three.min.js"></script>
+<script src="app/OrbitControls.js"></script>
+<script src="app/bend.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), T = THREE;
+const wait = $('wait'), RAD = Math.PI / 180;
+const TINT = { tibia: '#ead9bb', fibula: '#d9c39a', femur: '#e4d6ba', patella: '#efe3c6', artery: '#c8231f' };
+const VIEWS = { Front: [0, -1, 0], Back: [0, 1, 0], Medial: [1, 0, 0], Lateral: [-1, 0, 0] };
+const PARTS = [['femur', 'Femur and kneecap', true], ['fibula', 'Fibula', true], ['artery', 'Artery', true], ['zone', 'Bend zone', true], ['ghost', 'Own straight bone', false]];
+const boot = window.claude?.hot?.data ?? {};
+
+async function load(url, say) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' ' + r.status);
+  if (!say || !r.body) return r.arrayBuffer();
+  const parts = [], read = r.body.getReader(); let n = 0;
+  for (;;) { const { done, value } = await read.read(); if (done) break; parts.push(value); n += value.length; say(n); }
+  const all = new Uint8Array(n); let at = 0;
+  for (const p of parts) { all.set(p, at); at += p.length; }
+  return all.buffer;
+}
+
+async function start(kept) {
+  const state = Object.assign({ varus: null, view: 'Front', zoom: 'leg' }, Object.fromEntries(PARTS.map(p => [p[0], p[2]])), kept || {});
+  const cfg = JSON.parse(new TextDecoder().decode(await load('data/varus.json')));
+  if (state.varus === null) state.varus = cfg.slider.start_deg;
+  const bend = Bend(cfg), own = bend.measure(0).varus;
+  window.claude?.hot?.snapshot?.(() => state);
+
+  /* ---- 3D knee ---- */
+  const g3 = new T.WebGLRenderer({ canvas: $('bones'), antialias: true, alpha: true });
+  g3.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  const scene = new T.Scene(), cam = new T.OrthographicCamera(-100, 100, 100, -100, 1, 2000);
+  cam.up.set(0, 0, 1); cam.position.set(0, -800, 0);
+  const ctl = new T.OrbitControls(cam, $('bones')), middle = new T.Vector3(0, 0, -28);
+  ctl.target.copy(middle); ctl.minZoom = 0.6; ctl.maxZoom = 12;
+  const sky = new T.HemisphereLight('#ffffff', '#8b7a66', 0.5); sky.position.set(0, 0, 1); scene.add(sky);
+  const lamp = new T.DirectionalLight('#ffffff', 0.6), fill = new T.DirectionalLight('#dfeaff', 0.16);
+  scene.add(lamp, lamp.target, fill, fill.target);
+
+  const raw = JSON.parse(new TextDecoder().decode(await load('data/knee_page.json', n => { wait.textContent = 'Loading the knee, ' + (n / 1e6).toFixed(1) + ' of 10.3 MB'; })));   // patient mm
+  const o = cfg.origin_mm, R = cfg.axes, mesh = {}, coral = new T.Color('#ff6a4d');
+  for (const name in raw) {
+    const { v, f } = raw[name], n = v.length / 3, base = new Float32Array(v.length);
+    for (let i = 0; i < v.length; i += 3) for (let k = 0; k < 3; k++)
+      base[i + k] = (v[i] - o[0]) * R[k][0] + (v[i + 1] - o[1]) * R[k][1] + (v[i + 2] - o[2]) * R[k][2];
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(base.slice(), 3)); g.setIndex(new T.BufferAttribute(Uint32Array.from(f), 1)); g.computeVertexNormals();
+    const col = new T.Color(TINT[name]), plain = new Float32Array(v.length), zone = new Float32Array(v.length), mix = new T.Color();
+    const top = cfg.bend.top_mm, len = top - cfg.bend.bottom_mm;
+    for (let i = 0; i < n; i++) {
+      const u = (top - base[3 * i + 2]) / len, w = u <= 0 || u >= 1 || name === 'artery' ? 0 : 4 * u * (1 - u);
+      col.toArray(plain, 3 * i); mix.copy(col).lerp(coral, 0.62 * Math.sqrt(w)).toArray(zone, 3 * i);
+    }
+    g.setAttribute('color', new T.BufferAttribute(zone.slice(), 3));
+    const m = new T.Mesh(g, new T.MeshPhongMaterial({ vertexColors: true, shininess: name === 'artery' ? 45 : 14, specular: '#3a352c' }));
+    m.frustumCulled = false; m.userData = { base, normal: g.attributes.normal.array.slice(), plain, zone }; mesh[name] = m; scene.add(m);
+  }
+  const ghost = new T.Group();
+  for (const name of ['tibia', 'fibula']) {
+    const g = new T.BufferGeometry(), u = mesh[name].userData;
+    g.setAttribute('position', new T.BufferAttribute(u.base, 3)); g.setAttribute('normal', new T.BufferAttribute(u.normal, 3)); g.setIndex(mesh[name].geometry.index);
+    const deep = new T.Mesh(g, new T.MeshBasicMaterial({ colorWrite: false })); deep.renderOrder = 5;       // only the nearest skin is seen
+    const skin = new T.Mesh(g, new T.MeshPhongMaterial({ color: '#bfe6ff', transparent: true, opacity: 0.42, depthWrite: false, depthFunc: T.LessEqualDepth })); skin.renderOrder = 6;
+    ghost.add(deep, skin);
+  }
+  scene.add(ghost);
+
+  /* ---- X-ray of the leg ---- */
+  const gx = new T.WebGLRenderer({ canvas: $('ray'), antialias: true });
+  gx.setPixelRatio(Math.min(2, devicePixelRatio || 1)); gx.setClearColor('#050607');
+  const film = new T.Scene(), eye = new T.OrthographicCamera(-1, 1, 1, -1, -10, 10), X = cfg.xray;
+  const url = URL.createObjectURL(new Blob([await load('data/' + X.file)], { type: 'image/jpeg' }));
+  const tex = await new Promise((ok, bad) => new T.TextureLoader().load(url, ok, undefined, bad));
+  tex.minFilter = T.LinearMipmapLinearFilter; tex.anisotropy = gx.capabilities.getMaxAnisotropy();
+  const xs = Array.from({ length: 25 }, (_, i) => X.x[0] + (X.x[1] - X.x[0]) * i / 24), zs = [X.z[1]];
+  for (let z = cfg.bend.top_mm; z >= cfg.bend.bottom_mm; z -= 0.5) zs.push(z);
+  zs.push(X.z[0]);
+  const pg = new T.BufferGeometry(), pos = new Float32Array(xs.length * zs.length * 3), uv = [], ix = [];
+  zs.forEach((z, r) => xs.forEach((x, c) => {
+    uv.push((x - X.x[0]) / (X.x[1] - X.x[0]), (z - X.z[0]) / (X.z[1] - X.z[0]));
+    if (r && c) { const q = r * xs.length + c, p = q - xs.length; ix.push(p - 1, q - 1, p, p, q - 1, q); }
+  }));
+  pg.setAttribute('position', new T.BufferAttribute(pos, 3)); pg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); pg.setIndex(ix);
+  const plate = new T.Mesh(pg, new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide })); plate.frustumCulled = false; film.add(plate);
+
+  let m = bend.measure(0), due = 0;
+  const draw = () => { if (!due) due = requestAnimationFrame(() => { due = 0; paint(); }); };
+
+  /* the leg is turned so that the load line stands upright, as on a standing film */
+  function upright(p) {
+    const H = cfg.points.hip_centre, c = Math.cos(m.lean), s = Math.sin(m.lean), x = p[0] - H[0], z = p[1] - H[2];
+    return [x * c - z * s, x * s + z * c];
+  }
+
+  function shape() {
+    const turn = bend.turnFor(state.varus);
+    m = bend.measure(turn);
+    for (const n of ['tibia', 'fibula', 'artery']) {
+      const a = mesh[n].geometry.attributes, u = mesh[n].userData;
+      bend.surface(turn, u.base, a.position.array, u.normal, a.normal.array); a.position.needsUpdate = a.normal.needsUpdate = true;
+    }
+    const b = bend.make(turn), t = []; let i = 0;
+    for (const z of zs) for (const x of xs) { b.point(x, z, t); const p = upright(t); pos[i++] = p[0]; pos[i++] = p[1]; pos[i++] = 0; }
+    pg.attributes.position.needsUpdate = true;
+    const f1 = v => v.toFixed(1) + '°';
+    $('varus').value = state.varus; $('big').textContent = f1(m.varus); $('hka').textContent = f1(180 - m.varus);
+    $('mpta').textContent = f1(m.mpta); $('turn').textContent = f1(m.turn); $('shift').textContent = 'ankle moves ' + m.ankle[0].toFixed(0) + ' mm to the medial side';
+    $('pct').textContent = m.percent < 0 ? 'past the edge' : m.percent.toFixed(0) + '%';
+    $('pctn').textContent = m.percent < 0 ? (-m.percent * (cfg.edges.medial[0] - cfg.edges.lateral[0]) / 100).toFixed(0) + ' mm medial to the plateau' : 'from the medial edge (50% = middle)';
+    draw();
+  }
+
+  function show() {
+    for (const n of ['fibula', 'artery']) mesh[n].visible = state[n];
+    mesh.femur.visible = mesh.patella.visible = state.femur; ghost.visible = state.ghost; ghost.children[2].visible = ghost.children[3].visible = state.fibula;
+    for (const n of ['tibia', 'fibula']) { const c = mesh[n].geometry.attributes.color, u = mesh[n].userData; c.array.set(state.zone ? u.zone : u.plain); c.needsUpdate = true; }
+    for (const [n] of PARTS) $('p-' + n).checked = state[n];
+    for (const n in VIEWS) $('v-' + n).setAttribute('aria-pressed', state.view === n);
+    $('zleg').setAttribute('aria-pressed', state.zoom === 'leg'); $('zknee').setAttribute('aria-pressed', state.zoom === 'knee');
+    draw();
+  }
+
+  function look(name) {
+    state.view = name; const d = VIEWS[name];
+    ctl.target.copy(middle); cam.position.set(middle.x + d[0] * 800, middle.y + d[1] * 800, middle.z + d[2] * 800); cam.zoom = 1; cam.updateProjectionMatrix(); ctl.update(); show();
+  }
+
+  function size(r, el) { const w = el.clientWidth || 1, h = el.clientHeight || 1; r.setSize(w, h, false); return [w, h]; }
+
+  function paint() {
+    /* knee: whole model, 350 mm high, fits */
+    const [w, h] = size(g3, $('knee')), half = Math.max(182, 68 * h / w);
+    cam.top = half; cam.bottom = -half; cam.right = half * w / h; cam.left = -cam.right; cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();                                                  // else the side labels belong to the last view
+    const e = cam.matrixWorld.elements, right = [e[0], e[1], e[2]], up = [e[4], e[5], e[6]], back = [e[8], e[9], e[10]];
+    lamp.target.position.copy(ctl.target); fill.target.position.copy(ctl.target);
+    lamp.position.set(...[0, 1, 2].map(i => ctl.target.getComponent(i) + 500 * (back[i] - 0.45 * right[i] + 0.55 * up[i])));
+    fill.position.set(...[0, 1, 2].map(i => ctl.target.getComponent(i) + 500 * (0.5 * back[i] + right[i] - 0.2 * up[i])));
+    g3.render(scene, cam);
+    const side = s => { const q = [[s * right[0], 'Medial'], [-s * right[0], 'Lateral'], [s * right[1], 'Back'], [-s * right[1], 'Front']].sort((a, b) => b[0] - a[0])[0]; return q[0] > 0.6 ? q[1] : ''; };
+    $('tl').textContent = side(-1); $('tr').textContent = side(1);
+    $('bar').style.width = 20 * h * cam.zoom / (2 * half) + 'px';
+
+    /* film */
+    const [fw, fh] = size(gx, $('ray')), P = cfg.points, H = upright([P.hip_centre[0], P.hip_centre[2]]), A = upright(m.ankle), K = upright([0, 0]), C = upright(m.cross);
+    const knee = state.zoom === 'knee', tall = knee ? Math.max(150, 120 * fh / fw) : Math.max(H[1] - A[1] + 108, 190 * fh / fw), wide = tall * fw / fh;
+    const cx = knee ? K[0] * 0.8 : -18, cz = knee ? K[1] - 12 : (H[1] + A[1]) / 2;
+    eye.left = cx - wide / 2; eye.right = cx + wide / 2; eye.top = cz + tall / 2; eye.bottom = cz - tall / 2; eye.updateProjectionMatrix();
+    gx.render(film, eye);
+    const px = p => [(p[0] - eye.left) / wide * fw, (eye.top - p[1]) / tall * fh].map(q => q.toFixed(1)), ln = (a, b, s) => `<path d="M${px(a)}L${px(b)}" ${s} fill="none"/>`;
+    const E = ['medial', 'lateral'].map(n => { const q = P[n + '_plateau_centre'], s = cfg.edges[n][0] / q[0]; return upright([q[0] * s, q[2] * s]); });
+    const dot = p => { const [x, y] = px(p); return `<circle cx="${x}" cy="${y}" r="4" fill="none" stroke="#fff" stroke-width="1.6"/>`; };
+    $('marks').setAttribute('viewBox', `0 0 ${fw} ${fh}`);
+    const c = px(C);
+    $('marks').innerHTML = ln(H, K, 'stroke="#fff" stroke-opacity=".75" stroke-dasharray="5 4"') + ln(K, A, 'stroke="#fff" stroke-opacity=".75" stroke-dasharray="5 4"') +
+      ln(E[0], E[1], 'stroke="#7fd4ff" stroke-width="1.6"') + ln(H, A, 'stroke="#ffd84d" stroke-width="2"') + dot(H) + dot(K) + dot(A) +
+      `<circle cx="${c[0]}" cy="${c[1]}" r="3.5" fill="#ffd84d"/><g fill="#ffd84d" font-size="14" font-weight="600">${(fw < 180 ? ['load', 'line'] : ['load line']).map((t, i) => `<text x="${+c[0] + (+c[0] + 70 > fw && fw >= 180 ? -7 : 7)}" text-anchor="${+c[0] + 70 > fw && fw >= 180 ? 'end' : 'start'}" y="${+c[1] + 26 + 15 * i}">${t}</text>`).join('')}</g>`;
+  }
+
+  $('views').innerHTML = Object.keys(VIEWS).map(n => `<button id="v-${n}">${n}</button>`).join('');
+  $('parts').innerHTML = PARTS.map(([n, t]) => `<label><input type="checkbox" id="p-${n}">${t}</label>`).join('');
+  for (const n in VIEWS) $('v-' + n).onclick = () => look(n);
+  for (const [n] of PARTS) $('p-' + n).onchange = ev => { state[n] = ev.target.checked; show(); };
+  const set = v => { state.varus = Math.min(cfg.slider.most_deg, Math.max(0.4, Math.round(v * 10) / 10)); shape(); };
+  $('varus').oninput = ev => set(+ev.target.value);
+  $('less').onclick = () => set(state.varus - 0.5); $('more').onclick = () => set(state.varus + 0.5); $('own').onclick = () => set(0.4);
+  $('zleg').onclick = () => { state.zoom = 'leg'; show(); }; $('zknee').onclick = () => { state.zoom = 'knee'; show(); };
+  ctl.addEventListener('change', () => { if (state.view) { const d = VIEWS[state.view], v = cam.position.clone().sub(ctl.target).normalize(); if (v.dot(new T.Vector3(...d)) < 0.9995) { state.view = ''; show(); } } draw(); });
+  const fit = new ResizeObserver(draw); fit.observe($('knee')); fit.observe($('film'));
+  shape(); look(state.view || 'Front'); wait.remove(); document.body.dataset.ready = '1';
+}
+const go = k => start(k).catch(e => { wait.textContent = 'The knee could not be loaded. Please reload the page. (' + e.message + ')'; console.error(e); });
+window.claude?.hot?.ready ? window.claude.hot.ready(go) : go(boot);
+}
+</script>
+</body>
+</html>

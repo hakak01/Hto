@@ -777,10 +777,10 @@ def four_sides(work, S, f, path):
               f"Tibia frame. {js['licence']}, doi {js['doi']}. Red: contrast in the artery", '', '', mm, path, marks)
 
 
-def outlines(work, S, f, path, cuts, cols, half=(52, 48), mm=0.16, win=(-150, 1100), title='OUTLINES OF THE 3D SURFACES ON THE CT'):
+def outlines(work, S, f, path, cuts, cols, half=(52, 48), mm=0.16, win=(-150, 1100), title='OUTLINES OF THE 3D SURFACES ON THE CT', ct=None):
     """CT cuts in the tibia frame with the outline of each surface on them. cuts: (kind, height or depth, centre)."""
     from PIL import Image
-    ct = CT()
+    ct = ct or CT()
     js = scan_json()
     tiles, marks = [], []
     for i, (kind, at, c) in enumerate(cuts):

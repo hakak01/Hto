@@ -9,7 +9,7 @@ The CT scans are public, with patient names removed. They come from the NCI Imag
 - DOI: https://doi.org/10.7937/ghkn-md15
 - Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 - Cite as: The Research for Precision Oncology Program and the Applied Proteogenomics Organizational Learning and Outcomes (APOLLO) Research Network (2024). VA Research Precision Oncology Program - APOLLO (VAREPOP-APOLLO). The Cancer Imaging Archive. https://doi.org/10.7937/ghkn-md15
-- Changes made: the right knee was cut out of the scan (its CT values are not changed), the right leg was averaged down to 2 mm, and 3D surfaces, landmarks and pictures were made from the knee (`data/knee_surfaces.glb`, `data/surfaces.json`, `pictures/`).
+- Changes made: the right knee was cut out of the scan (its CT values are not changed), the right leg was averaged down to 2 mm, and 3D surfaces, landmarks and pictures were made from the knee (`data/knee_surfaces.glb`, `data/knee_page.json`, `data/surfaces.json`, `pictures/`). An X-ray view of the right leg was made from the scan (`data/leg_xray.jpg`). In the simulator page (`index.html`) and in pictures 7 to 9, varus was added in the upper tibia: that shape is not the patient's own.
 
 ## Scan B: used only for comparison
 
@@ -25,3 +25,7 @@ The CT scans are public, with patient names removed. They come from the NCI Imag
 - Clark K, et al. The Cancer Imaging Archive (TCIA): Maintaining and Operating a Public Information Repository. J Digit Imaging 2013;26:1045-1057. https://doi.org/10.1007/s10278-013-9622-7
 
 The DOIs and licences were read from the IDC index (version 26). The wording of the two "Cite as" lines came from a web search, because the DOI website could not be opened. Check it on the DOI pages before a formal publication.
+
+## Software used in the page
+
+three.js 0.147.0 (`app/three.min.js`, `app/OrbitControls.js`), MIT licence, see `app/three.LICENSE.txt`. Not changed.

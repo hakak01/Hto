@@ -69,10 +69,51 @@ Limits to remember:
 - The bones are solid: outer surface only, no marrow canal and no cartilage.
 - Shafts are cut 148 mm above and 200 mm below the joint line. For the whole leg use the hip and ankle centres.
 
-## Next step: the varus deformity and the plan of the cut
+## The varus slider: done
 
-1. Add an adjustable varus deformity. The user must decide where it sits (tibia only, or also joint and femur) and how many degrees.
-2. Work out the HTO plan on the surfaces: hinge, entry point, cut plane, opening angle and gap, target for the leg axis.
+The user decided: **varus in the upper tibia only, with a slider.** The page is `index.html` (needs `app/` and `data/`; it is also published as a private claude.ai artifact, "Varus knee simulator").
+
+| File | What it is |
+|---|---|
+| `index.html` | The simulator page: 3D knee, hip-to-ankle X-ray view, slider, view buttons, HKA, MPTA, load line |
+| `app/bend.js` | The bending rule and the leg measurements. The one place where the bend is defined for the page |
+| `app/three.min.js`, `app/OrbitControls.js` | three.js 0.147.0 for the 3D view, MIT licence, not changed |
+| `data/knee_page.json` | The same surfaces as `knee_surfaces.glb`, number for number, as plain text. claude.ai pages cannot load `.glb` |
+| `data/varus.json` | Where the bend sits, landmarks, slider start and end |
+| `data/leg_xray.jpg` | Front X-ray view of the right leg, made from the original scan, 0.5 mm per pixel |
+| `tools/make_varus.py`, `tools/page_pictures.js` | Makes the three data files, checks the bend, makes pictures 7 to 9 |
+
+How the bend works:
+
+- Nothing moves above the growth plate scar (14 mm below the joint line; 13.9 mm measured on the CT at the centre). Joint surface, femur and kneecap stay.
+- Everything below 46 mm (just above the most prominent point of the tuberosity) turns to the medial side as one piece. In between the angle grows smoothly. The centre of the turn (CORA) is 30 mm below the joint line, on the tibial axis.
+- Front view only. The fibula and the arteries follow the same rule, so the medial cortex gets shorter and the lateral cortex and upper fibula get longer.
+- The slider is the varus of the leg (HKA), 0.4 (own leg) to 12 deg, start 6. The bend inside the bone is a little larger, because its centre lies below the knee centre.
+
+| Leg varus | MPTA | Bend in the bone | Load line, from the medial edge |
+|---|---|---|---|
+| 0.4 deg (own leg) | 86.5 deg | 0 | 48 % |
+| 6 deg | 80.9 deg | 6.1 deg | 23 % |
+| 12 deg | 74.9 deg | 12.6 deg | 3 mm outside the plateau |
+
+Checks (at 0.4, 6 and 12 deg, `python tools/make_varus.py <folder> check`):
+
+| Check | Result |
+|---|---|
+| CT bent with separate code, against the surfaces that the page bends | mean 0.05 to 0.10 mm, 95 % under 0.5 mm, the same as before the bend |
+| Leg varus and MPTA, measured again on the bent surface | 6.0 and 80.8 deg at 6; 12.0 and 75.0 deg at 12 |
+| Medial slope against the new axis | 8.1 deg own leg, 8.3 at 6, 8.7 at 12 |
+| Centre of the turn, worked out from the bent shaft | 30.0 mm below the joint line, 0.2 to 0.5 mm from the axis |
+| Closed, crossing or overlapping surfaces | all closed, none cross, none overlap. Narrowest gap tibia to fibula 1.0 to 1.1 mm |
+| Medial shaft border, surface against the bent X-ray view | mean 0.1 to 0.15 mm, 95 % within 0.25 mm |
+| Against published HTO patients (mean varus 7.7 deg, load line at 14.1 %, Jang 2017, doi 10.1016/j.arth.2016.08.022) | model at 7.7 deg: 15.2 % |
+
+Limits: the bend is made by the computer, only the 0.4 deg leg is real. The scan was lying down, so the extra joint opening of a standing film is not added. All the varus is in the tibia, so above about 8 deg the MPTA is lower than in the 100 leg films of Schippers 2024 (79 to 99 deg, doi 10.1177/23259671241252812).
+
+## Next step: the plan of the cut
+
+1. Work out the HTO plan on the bent surfaces: hinge, entry point, cut plane, opening angle and gap, target for the leg axis. The user must choose the target for the load line. Give sources.
+2. Show the plan on the page, then the opening of the wedge.
 3. Check each with pictures and measurements, as before.
 
 ## How to run the tools
@@ -90,3 +131,12 @@ The 3D surfaces need no download (steps in this order, about 3 minutes in all):
 
 - Only the check against the original needs the download (about 1.5 GB for both scans). The files in `data/` can be read without it: `read()` in `tools/save_knee.py`.
 - `dx.doi.org` was blocked in the cloud session. The scan download was not.
+
+The varus slider (the X-ray step needs the original scan from `compare_knees.py ... download`, the others do not):
+
+    pip install pymeshlab ; Node.js with Playwright and Chromium for the page pictures
+    python tools/make_varus.py <folder> numbers      (then surfaces, xray, check, pictures; about 1 minute each at most)
+
+After a change to `knee_surfaces.glb`, run `surfaces` again. Do not round the numbers: that makes tiny triangles cross.
+
+To see the page on a computer: `python -m http.server` in this folder, then open http://localhost:8000

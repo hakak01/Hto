@@ -1,0 +1,88 @@
+{
+ "side": "RIGHT",
+ "medial": "+x",
+ "frame": "tibia frame, mm: x to the medial side, y backwards, z up from the joint line",
+ "origin_mm": [
+  -54.05959,
+  38.93408,
+  953.565
+ ],
+ "axes": [
+  [
+   0.9972648,
+   -0.0638333,
+   0.0372593
+  ],
+  [
+   0.0626461,
+   0.997516,
+   0.0322073
+  ],
+  [
+   -0.0392226,
+   -0.0297851,
+   0.9987865
+  ]
+ ],
+ "bend": {
+  "top_mm": -14.0,
+  "bottom_mm": -46.0,
+  "note": "top = growth plate scar (13.9 mm below the joint line at the centre of the tibia, read on the CT); bottom = just above the most prominent point of the tuberosity (48 mm)"
+ },
+ "slider": {
+  "start_deg": 6.0,
+  "most_deg": 12.0
+ },
+ "points": {
+  "hip_centre": [
+   2.86,
+   -16.69,
+   438.08
+  ],
+  "knee_centre": [
+   -0.0,
+   -0.0,
+   0.0
+  ],
+  "ankle_centre": [
+   0.0,
+   0.0,
+   -371.02
+  ],
+  "medial_plateau_centre": [
+   21.06,
+   -0.01,
+   -1.3
+  ],
+  "lateral_plateau_centre": [
+   -21.06,
+   0.01,
+   1.3
+  ]
+ },
+ "edges": {
+  "medial": [
+   39.01,
+   -0.93,
+   -7.0
+  ],
+  "lateral": [
+   -39.42,
+   0.7,
+   -7.0
+  ]
+ },
+ "mpta_own_deg": 86.5,
+ "xray": {
+  "file": "leg_xray.jpg",
+  "x": [
+   -125.0,
+   115.0
+  ],
+  "z": [
+   -425.0,
+   492.0
+  ],
+  "mm": 0.5
+ }
+}
