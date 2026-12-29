@@ -9,7 +9,7 @@ The CT scans are public, with patient names removed. They come from the NCI Imag
 - DOI: https://doi.org/10.7937/ghkn-md15
 - Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 - Cite as: The Research for Precision Oncology Program and the Applied Proteogenomics Organizational Learning and Outcomes (APOLLO) Research Network (2024). VA Research Precision Oncology Program - APOLLO (VAREPOP-APOLLO). The Cancer Imaging Archive. https://doi.org/10.7937/ghkn-md15
-- Changes made: the right knee was cut out of the scan (its CT values are not changed), the right leg was averaged down to 2 mm, and 3D surfaces, landmarks and pictures were made from the knee (`data/knee_surfaces.glb`, `data/knee_page.json`, `data/surfaces.json`, `pictures/`). An X-ray view of the right leg was made from the scan (`data/leg_xray.jpg`). In the simulator page (`index.html`) and in pictures 7 to 9, varus was added in the upper tibia: that shape is not the patient's own.
+- Changes made: the right knee was cut out of the scan (its CT values are not changed), the right leg was averaged down to 2 mm, and 3D surfaces, landmarks and pictures were made from the knee (`data/knee_surfaces.glb`, `data/knee_page.json`, `data/surfaces.json`, `pictures/`). An X-ray view of the right leg was made from the scan (`data/leg_xray.jpg`). In the simulator page (`index.html`) and in pictures 7 to 9 and 11 to 15, varus was added in the upper tibia, and on the page and in pictures 11 and 13 to 15 the bone was cut and a wedge opened: these shapes are not the patient's own.
 
 ## Scan B: used only for comparison
 

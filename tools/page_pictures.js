@@ -1,5 +1,6 @@
 // Pictures of the simulator page, made through its own buttons. Used by: python tools/make_varus.py <work_dir> pictures
-// node tools/page_pictures.js <folder>
+// and by: python tools/make_cut.py <work_dir> pictures
+// node tools/page_pictures.js <folder> [cut]
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), out = process.argv[2];
 const kind = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg' };
@@ -18,6 +19,28 @@ const srv = http.createServer((q, r) => {
   await p.waitForSelector('body[data-ready]', { timeout: 60000 });
   const set = v => p.$eval('#varus', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
   const shot = async (id, name) => { await p.waitForTimeout(350); await p.locator(id).screenshot({ path: `${out}/${name}.png` }); };
+  await p.addStyleTag({ content: '.tools{opacity:0!important}' });                       // the buttons would lie over the picture
+  const open = q => p.$eval('#open', (e, q) => { e.value = 1000 * q; e.dispatchEvent(new Event('input', { bubbles: true })); }, q);
+  const finish = async () => { await b.close(); srv.close(); process.exit(bad ? 1 : 0); };
+  if (process.argv[3] === 'cut') {
+    const aim = v => p.$eval('#target', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v), drawn = [];
+    for (const [v, o] of [[6, 0], [6, 1], [12, 1]]) {
+      await set(v); await p.waitForTimeout(700); await open(o);
+      for (const s of ['Front', 'Back', 'Medial', 'Lateral']) { await p.click('#v-' + s); await shot('#knee', `cut${s}${v}_${o}`); }
+      for (const z of ['leg', 'knee']) { await p.click('#z' + z); await shot('#film', `cut${z}${v}_${o}`); }
+    }
+    for (const z of ['zleg', 'zknee']) { await p.click('#' + z); for (const [v, t] of [[2, 50], [6, 50], [6, 62.5], [9, 55], [12, 62.5], [12, 75]]) for (const o of [0.5, 1]) {
+      await set(v); await aim(t); await p.waitForTimeout(500); await open(o); await p.waitForTimeout(80);
+      drawn.push([v, t, o, await p.evaluate(() => { const l = c => [...document.querySelectorAll(`#marks path[stroke="${c}"]`)].map(q => q.getAttribute('d').match(/-?[\d.]+/g).map(Number));
+        return { plateau: l('#7fd4ff')[0], now: l('#ffd84d')[0], planned: l('#86f2ac')[0], cut: l('#ff9be0'), said: ['hka', 'mpta', 'pct', 'wa', 'gf', 'gap'].map(i => parseFloat(document.getElementById(i).textContent)) }; })]);
+    } }
+    fs.writeFileSync(out + '/cut_drawn.json', JSON.stringify(drawn));
+    await aim(62.5); await set(6); await p.waitForTimeout(600); await open(1); await p.click('#zknee');
+    await p.addStyleTag({ content: '#marks,.film .tag{display:none!important}' }); await shot('#ray', 'cutplain6');
+    fs.writeFileSync(out + '/cut_size.json', JSON.stringify(await p.$eval('#ray', e => [e.clientWidth, e.clientHeight])));
+    return finish();
+  }
+  await p.click('#p-cut');                                                              // pictures of the varus alone
   for (const v of [6, 12]) { await set(v); for (const s of ['Front', 'Back', 'Medial', 'Lateral']) { await p.click('#v-' + s); await shot('#knee', `${s}${v}`); } }
   for (const v of [0.4, 6, 12]) { await set(v); await shot('#film', `leg${v}`); }
   // the marks as they are drawn, in screen points, to be measured with separate code
@@ -34,5 +57,5 @@ const srv = http.createServer((q, r) => {
   await p.addStyleTag({ content: '#marks,.film .tag{display:none!important}' });
   await shot('#ray', 'plain12');
   fs.writeFileSync(out + '/size.json', JSON.stringify(await p.$eval('#ray', e => [e.clientWidth, e.clientHeight])));
-  await b.close(); srv.close(); process.exit(bad ? 1 : 0);
+  await finish();
 })();

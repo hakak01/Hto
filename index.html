@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <title>Varus knee simulator</title>
-<meta name="claude:search" content="A 3D right knee made from a CT scan, beside a hip-to-ankle X-ray view. A slider adds varus in the upper tibia only, and the bones, the load line and the MPTA change with it. A second slider sets the target for the load line, from 45 to 75% of the plateau, beside the published ranges, and shows the planned HKA angle, MPTA and correction. Buttons turn the knee to the front, back, medial and lateral sides. First step of a high tibial osteotomy (HTO) planning simulator. Bone-coloured model on a surgical-drape blue ground.">
+<meta name="claude:search" content="A simulator for planning a medial opening wedge high tibial osteotomy (HTO). A 3D right knee made from a CT scan, beside a hip-to-ankle X-ray view. Three sliders: varus in the upper tibia, target for the load line from 45 to 75% of the plateau, and the opening of the wedge in mm. Shows start point, hinge, two-plane cut, saw depth, distance to the artery, wedge angle, gap, HKA angle and MPTA, now and planned, with published sources. Buttons turn the knee to the front, back, medial and lateral sides. Bone-coloured model on a surgical-drape blue ground.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1a20);--ink:light-dark(#13242c,#e9f0f2);--soft:light-dark(#4d626c,#a3b6bf);--line:light-dark(#c9d5da,#31444e);--drape:light-dark(#2f6d86,#1d4759);--coral:light-dark(#d4432a,#ff7d63);--aim:light-dark(#127a3e,#86f2ac);--warn:light-dark(#96500a,#ffb454)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1a20);--ink:light-dark(#13242c,#e9f0f2);--soft:light-dark(#4d626c,#a3b6bf);--line:light-dark(#c9d5da,#31444e);--drape:light-dark(#2f6d86,#1d4759);--coral:light-dark(#d4432a,#ff7d63);--aim:light-dark(#127a3e,#86f2ac);--warn:light-dark(#96500a,#ffb454);--cut:light-dark(#a3237f,#ff9be0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe UI",sans-serif;overflow-x:clip}
 h1{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0;font-weight:600}
 header{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;padding:12px max(16px,1.5vw)}
 header p{margin:0;color:var(--soft)}
-main{display:grid;grid-template-columns:clamp(116px,24vw,250px) minmax(0,1fr);grid-template-areas:"film knee" "panel panel"}
+main{display:grid;grid-template-columns:clamp(116px,24vw,250px) minmax(0,1fr);grid-template-areas:"film knee" "tools tools" "panel panel"}
 .film,.knee{position:relative;height:clamp(400px,58vh,680px);overflow:hidden}
 .film{grid-area:film;background:#050607}.knee{grid-area:knee;background:var(--drape)}
 .film canvas,.film svg,.knee canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -27,11 +27,12 @@ main{display:grid;grid-template-columns:clamp(116px,24vw,250px) minmax(0,1fr);gr
 .zoom button{flex:1;background:#0009;color:#fff;border-color:#fff7;padding:0 4px;font-size:14px}
 .zoom button[aria-pressed=true]{background:#fff;color:#111}
 .panel{grid-area:panel;padding:10px max(16px,1.5vw) 16px;display:grid;grid-auto-rows:max-content;gap:10px}
+.tools{grid-area:tools;padding:10px max(16px,1.5vw) 0}
 .now{display:flex;align-items:center;gap:10px;min-height:44px}
-.now label{font-weight:600;line-height:1.2}.now output{font:600 38px/1 "Barlow Semi Condensed",sans-serif;color:var(--coral)}.now button{margin-left:auto}#aim{color:var(--aim)}
+.now label{font-weight:600;line-height:1.2}.now output{font:600 34px/1 "Barlow Semi Condensed",sans-serif;color:var(--coral);white-space:nowrap}.now button{white-space:nowrap;flex:none}.now label[for=open]{flex:0 1 84px}#gap{font-size:30px}.now button{margin-left:auto}#aim{color:var(--aim)}#gap{color:var(--cut)}
 .slide{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center}
 input[type=range]{--dot:var(--coral);appearance:none;-webkit-appearance:none;background:none;width:100%;height:44px;margin:0;cursor:pointer}
-#target{--dot:var(--aim)}
+#target{--dot:var(--aim)}#open{--dot:var(--cut)}input[type=range]:disabled{opacity:.35}
 ::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
 ::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
 ::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border:0;border-radius:50%;background:var(--dot)}
@@ -39,7 +40,7 @@ input[type=range]{--dot:var(--coral);appearance:none;-webkit-appearance:none;bac
 .range{grid-column:2;position:relative;height:38px;margin:-8px 12px 0}
 .range span{position:absolute;height:18px;border-radius:3px;padding:0 5px;font:500 13px/18px "Barlow Semi Condensed",sans-serif;white-space:nowrap;background:var(--drape);color:#fff}
 .range .bad{top:20px;background:var(--warn)}.range b{position:absolute;top:20px;padding-right:6px;font:500 13px/18px "Barlow Semi Condensed",sans-serif;color:var(--soft);white-space:nowrap}
-.note{margin:0;font-size:14px;line-height:1.35;min-height:2.7em;color:var(--soft)}
+.note{margin:0;font-size:14px;line-height:1.35;min-height:2.7em;color:var(--soft)}.note b{color:var(--warn);font-weight:600}
 .ends{grid-column:2;display:flex;justify-content:space-between;color:var(--soft);font-size:14px;margin-top:-12px}
 button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:none;color:inherit;font:500 16px Barlow,"Segoe UI",sans-serif;cursor:pointer}
 button:hover{border-color:var(--ink)}button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -55,13 +56,17 @@ td{font:600 24px/1.2 "Barlow Semi Condensed",sans-serif;padding:3px 0 3px 10px;w
 tr:last-child>*{padding-bottom:7px}td.none,.panel td.none{font:400 14px/1.2 Barlow,sans-serif;white-space:normal}
 section{padding:26px max(16px,1.5vw) 40px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 36px}
 h2{font-size:19px;line-height:1.2;margin:0 0 6px;font-weight:600}section p{margin:0 0 8px;max-width:62ch}
-.wide{grid-column:1/-1}.wide table{max-width:1000px}.wide th{font-weight:600;font-size:16px;color:var(--ink);padding:12px 0 4px}
+.wide{grid-column:1/-1}.wide table{max-width:1000px}.wide table+p{margin-top:12px}.wide th{font-weight:600;font-size:16px;color:var(--ink);padding:12px 0 4px}
 .wide td,.wide td:last-child{font:16px/1.4 Barlow,"Segoe UI",sans-serif;color:inherit;text-align:left;white-space:normal;vertical-align:top;padding:5px 24px 5px 0;border-top:1px solid var(--line)}.wide td:first-child{width:42%}
 a{color:inherit;overflow-wrap:anywhere}
 #wait{position:absolute;inset:0;display:grid;place-content:center;color:#fff;text-align:center;padding:16px;font-weight:500}
 @media(min-width:1000px){
  main{grid-template-columns:clamp(180px,17vw,260px) minmax(0,1fr) 350px;grid-template-areas:"film knee panel";height:calc(100vh - 58px);min-height:460px}
- .film,.knee{height:100%}.panel{align-content:start;overflow:auto}}
+ .film,.knee{height:100%}.panel{align-content:start;overflow:auto}
+ .tools{grid-area:knee;align-self:end;justify-self:start;padding:0 0 10px 12px;width:min(320px,calc(100% - 90px));color:#fff;z-index:1;pointer-events:none}.tools>*>*{pointer-events:auto;width:fit-content}.four{gap:6px}.four button{width:auto;background:#0f2c38b0;border-color:#fff7;font-size:15px}.four button[aria-pressed=true]{background:#fff;color:#111;border-color:#fff}
+ .tools{left:0}.tools .row label{min-height:32px;font-size:15px;text-shadow:0 0 4px #0009}#parts{margin-top:6px}.tools input{width:18px;height:18px;accent-color:#13242c}}
+@media(min-width:1000px) and (max-height:920px){
+ .panel{gap:5px}.panel .now{min-height:38px}.panel .now output{font-size:30px}.panel button,.panel input[type=range]{min-height:36px;height:36px}.panel td{font-size:20px;padding-block:2px}.panel th{padding-block:2px}.panel .note{line-height:1.25;min-height:2.5em}}
 @media(max-width:760px){section{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.film,.knee{height:54vh;min-height:360px}}
 </style>
@@ -84,20 +89,37 @@ a{color:inherit;overflow-wrap:anywhere}
    <div class="ends"><span>45% medial</span><span>75% lateral</span></div>
    <div class="range" id="range" aria-hidden="true"></div></div>
   <p class="note" id="note"></p>
+  <div class="now"><label for="open">Open the wedge</label><output id="gap" for="open">0.0 mm</output><button id="go">To plan</button></div>
+  <div class="slide"><button id="oless" aria-label="Half a millimetre less">−</button><input id="open" type="range" min="0" max="1000" step="1" value="0" aria-describedby="cutnote"><button id="omore" aria-label="Half a millimetre more">+</button>
+   <div class="ends"><span>closed</span><span id="most"></span></div></div>
+  <p class="note" id="cutnote"></p>
   <table>
    <thead><tr><th scope="col"></th><th scope="col">Now</th><th scope="col">Planned</th></tr></thead>
    <tbody>
     <tr><th scope="row">HKA angle</th><td id="hka"></td><td id="hka2"></td></tr>
     <tr><th scope="row">MPTA</th><td id="mpta"></td><td id="mpta2"></td></tr>
     <tr><th scope="row">Load line</th><td id="pct"></td><td id="pct2"></td></tr>
-    <tr><th scope="row">Correction needed</th><td></td><td id="fix"></td></tr>
+    <tr><th scope="row">Correction (HKA)</th><td id="fix1"></td><td id="fix"></td></tr>
+    <tr><th scope="row">Wedge angle</th><td id="wa"></td><td id="wa2"></td></tr>
+    <tr><th scope="row">Gap, front corner</th><td id="gf"></td><td id="gf2"></td></tr>
    </tbody>
   </table>
-  <div class="row four" id="views"></div>
-  <div class="row" id="parts"></div>
  </div>
+ <div class="tools"><div class="row four" id="views"></div><div class="row" id="parts"></div></div>
 </main>
 <section>
+ <div class="wide"><h2>The plan of the cut</h2>
+  <p>A two-plane (biplanar) medial opening wedge. The places are found again on the bent bone for each setting. The numbers here are for 6° of varus. The surgeon decides: these are common published values, not advice for a patient.</p>
+  <table>
+   <tr><td>Start: medial cortex, 40 mm below the medial joint surface</td><td>Usually about 40 mm (<a href="https://doi.org/10.22038/ABJS.2025.81222.3703">Vaziri 2025, technique</a>). Two computer studies used 35 mm (<a href="https://doi.org/10.1186/s12891-022-05283-z">Nejima 2022</a>, <a href="https://doi.org/10.1007/s00167-019-05439-w">Kang 2020</a>)</td></tr>
+   <tr><td>Hinge height: at the tip of the fibular head, 17 mm below the lateral joint surface</td><td>Upper level of the proximal tibiofibular joint (<a href="https://doi.org/10.1002/ksa.12273">ESSKA consensus 2024</a>, read in the abstract). Breaks into the joint were linked to a hinge less than 13 mm below it (<a href="https://doi.org/10.1007/s00167-023-07544-3">Yoshida 2023</a>)</td></tr>
+   <tr><td>Hinge width: 10 mm of bone left, to the lateral cortex in the front view</td><td>13% of the plateau width (<a href="https://doi.org/10.1002/jeo2.70042">Osmani 2024, computer model</a>). 5 to 10 mm (Vaziri 2025)</td></tr>
+   <tr><td>Direction: parallel to the medial slope (8°), hinge line straight from front to back</td><td>Then the wedge hardly changes the slope: measured here 8.3° before and 8.0° after (<a href="https://doi.org/10.1016/j.arthro.2015.01.009">Moon 2015</a>, Nejima 2022)</td></tr>
+   <tr><td>Front cut: 10 mm of bone stays on the tuberosity, 120° to the first cut</td><td>Usual: 100 to 110°, at least 10 to 15 mm (Vaziri 2025). <b>On this knee 110° would come out at the joint line.</b> At 120° it comes out 8 mm below it. Nejima 2022 tested 110° and 120°</td></tr>
+   <tr><td>Gap: warning above 11 mm at the start point</td><td>Lateral hinge fracture was more likely above 11 mm: sensitivity 78%, specificity 74% (<a href="https://doi.org/10.1177/23259671211035372">Lee 2021, CT after surgery</a>)</td></tr>
+   <tr><td>Artery: 13 mm behind the cut, knee straight</td><td>Mean 10.8 mm, range 6.9 to 16.5 mm (<a href="https://doi.org/10.1186/s43019-022-00154-2">Mori 2022</a>). Here it is the distance to the contrast in the artery. The wall and the vein lie closer, so they need protection behind the bone</td></tr>
+  </table>
+  <p>How the wedge opens: the part below the cut turns as one piece round the hinge. Only the bone bridge beside the hinge bends. The page does not work out stress, does not break the hinge and shows no plate. The fibula turns with the shaft and slides down by about 1 mm, so that its head does not press into the plateau; how it really moves is not known from this CT. In the X-ray view the gap is filled with plain soft tissue grey, and the front cut is not drawn.</p></div>
  <div class="wide"><h2>Published targets for the load line</h2>
   <p>Place on the plateau: 0% is the medial edge, 50% the middle, 100% the lateral edge. There is no agreed single target. Most studies are retrospective. The only randomised trial is in patients with a root tear of the medial meniscus.</p>
   <table>
@@ -116,8 +138,8 @@ a{color:inherit;overflow-wrap:anywhere}
    <tr><td><a href="https://doi.org/10.1177/23259671251336782">Jung 2025, 31 knees with grade 4 arthritis</a></td><td>Less pain at 62.5% and above</td></tr>
   </table></div>
  <div><h2>How the target works</h2>
-  <p>The green dashed line is the planned load line, from the hip centre through the target to the new place of the ankle. The tibia keeps its length. The 3D knee does not open yet: the cut is the next step.</p>
-  <p>The correction is the change of the HKA angle. The wedge has to open a little more, because the hinge is not at the knee centre. At 6° of varus and 62.5% the correction is 8.9°, and the wedge 9.2 to 9.6° for the three hinges tried.</p>
+  <p>The green dashed line is the planned load line, from the hip centre through the target to the new place of the ankle. The tibia keeps its length. When the wedge is open as planned, the yellow line lies on the green one.</p>
+  <p>The correction is the change of the HKA angle. The wedge has to open a little more, because the hinge is not at the knee centre. At 6° of varus and 62.5% the correction is 8.8° and the wedge 9.3°.</p>
   <p>Part of the varus on a standing film can come from lateral joint opening, about 1° for each mm (Dugdale 1992). Take it off the correction, or the leg is overcorrected. This lying CT has none added.</p></div>
  <div><h2>Where the varus sits</h2>
   <p>Only in the metaphysis of the tibia, from the growth plate scar (14 mm below the joint line, seen on this CT) to just above the tuberosity (46 mm). This is the coloured zone. The angle grows smoothly inside it.</p>
@@ -131,18 +153,19 @@ a{color:inherit;overflow-wrap:anywhere}
   <p>Opening wedge HTO is for varus centred in the upper tibia: Hoellwarth et al., JBJS Essent Surg Tech 2026, <a href="https://doi.org/10.2106/JBJS.ST.24.00029">doi 10.2106/JBJS.ST.24.00029</a>.</p>
   <p>Standing and lying films in HTO: Na et al., Knee Surg Relat Res 2021, <a href="https://doi.org/10.1186/s43019-020-00076-x">doi 10.1186/s43019-020-00076-x</a>.</p>
   <p>HKA, MPTA and the scar as a landmark: Schippers et al., Orthop J Sports Med 2024, <a href="https://doi.org/10.1177/23259671241252812">doi 10.1177/23259671241252812</a>. In their 100 leg films the MPTA was between 79° and 99°. Here it falls below 79° from about 8° of leg varus, because all the varus is in the tibia. Treat those settings as extreme cases.</p>
-  <p>Review of targets and planning: How to achieve an optimal alignment in medial opening wedge HTO, Knee Surg Relat Res 2022, <a href="https://doi.org/10.1186/s43019-021-00130-2">doi 10.1186/s43019-021-00130-2</a>. The papers on targets were found through PubMed.</p></div>
+  <p>Review of targets and planning: How to achieve an optimal alignment in medial opening wedge HTO, Knee Surg Relat Res 2022, <a href="https://doi.org/10.1186/s43019-021-00130-2">doi 10.1186/s43019-021-00130-2</a>. The papers on targets and on the cut were found through PubMed.</p></div>
 </section>
 <script src="app/three.min.js"></script>
 <script src="app/OrbitControls.js"></script>
 <script src="app/bend.js"></script>
+<script src="app/cut.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id), T = THREE;
 const wait = $('wait'), RAD = Math.PI / 180;
 const TINT = { tibia: '#ead9bb', fibula: '#d9c39a', femur: '#e4d6ba', patella: '#efe3c6', artery: '#c8231f' };
 const VIEWS = { Front: [0, -1, 0], Back: [0, 1, 0], Medial: [1, 0, 0], Lateral: [-1, 0, 0] };
-const PARTS = [['femur', 'Femur, kneecap', true], ['fibula', 'Fibula', true], ['artery', 'Artery', true], ['zone', 'Bend zone', true], ['ghost', 'Straight bone', false]];
+const PARTS = [['femur', 'Femur, kneecap', true], ['fibula', 'Fibula', true], ['artery', 'Artery', true], ['cut', 'Cut and hinge', true], ['zone', 'Bend zone', true], ['ghost', 'Straight bone', false]];
 const RANGES = [[50, 68, 'ESSKA 50–68', ''], [66.3, 75, 'worse scores above 66%', 'bad']];
 const NOTES = [                                                                // what the studies say, up to and including this target
   [49.9, 'Undercorrected: the load stays on the medial side.'],
@@ -166,11 +189,12 @@ async function load(url, say) {
 }
 
 async function start(kept) {
-  const state = Object.assign({ varus: null, target: null, view: 'Front', zoom: 'leg' }, Object.fromEntries(PARTS.map(p => [p[0], p[2]])), kept || {});
+  const state = Object.assign({ varus: null, target: null, open: 0, view: 'Front', zoom: 'leg' }, Object.fromEntries(PARTS.map(p => [p[0], p[2]])), kept || {});
   const cfg = JSON.parse(new TextDecoder().decode(await load('data/varus.json')));
   if (state.varus === null) state.varus = cfg.slider.start_deg;
   if (state.target === null) state.target = cfg.target.start_percent;
-  const bend = Bend(cfg), own = bend.measure(0).varus;
+  const rule = JSON.parse(new TextDecoder().decode(await load('data/plan.json')));
+  const bend = Bend(cfg), saw = Cut(rule, bend);
   window.claude?.hot?.snapshot?.(() => state);
 
   /* ---- 3D knee ---- */
@@ -200,8 +224,21 @@ async function start(kept) {
     }
     g.setAttribute('color', new T.BufferAttribute(zone.slice(), 3));
     const m = new T.Mesh(g, new T.MeshPhongMaterial({ vertexColors: true, shininess: name === 'artery' ? 45 : 14, specular: '#3a352c' }));
-    m.frustumCulled = false; m.userData = { base, normal: g.attributes.normal.array.slice(), plain, zone }; mesh[name] = m; scene.add(m);
+    m.frustumCulled = false; m.userData = { base, normal: g.attributes.normal.array.slice(), plain, zone, bent: new Float32Array(v.length), bentN: new Float32Array(v.length) }; mesh[name] = m; scene.add(m);
   }
+  const whole = mesh.tibia.geometry.index.array, high = i => mesh.tibia.userData.base[3 * i + 2] > -75, near = [];
+  for (let t = 0; t < whole.length; t += 3) if (high(whole[t])) near.push(whole[t], whole[t + 1], whole[t + 2]);       // the part of the tibia that the plan looks at
+
+  /* the sawn tibia: outer surface, the two cut faces, the saw line, the hinge and the guide wire */
+  const loose = (mat, kids = scene) => { const q = new T.Mesh(new T.BufferGeometry(), mat); q.frustumCulled = false; kids.add(q); return q; };
+  const sawn = loose(mesh.tibia.material), faces = loose(new T.MeshPhongMaterial({ color: '#c98f78', shininess: 4, specular: '#221a16' }));
+  const PINK = '#a3237f', steel = new T.MeshPhongMaterial({ color: '#dfe6ea', shininess: 70, specular: '#8a949a' });
+  const seen = new T.MeshBasicMaterial({ color: PINK, transparent: true, opacity: 0.5, depthTest: false, depthWrite: false });
+  const line = new T.InstancedMesh(new T.CylinderGeometry(0.5, 0.5, 1, 5), new T.MeshBasicMaterial({ color: PINK }), 4000); line.frustumCulled = false; scene.add(line);
+  const rod = r => { const g = new T.CylinderGeometry(r, r, 1, 16), q = new T.Group(), a = new T.Mesh(g, steel), b = new T.Mesh(g, seen); b.renderOrder = 8; q.add(a, b); scene.add(q); return q; };
+  const hinge = rod(1.5), wire = rod(1), UP = new T.Vector3(0, 1, 0), V = p => new T.Vector3(...p);
+  const between = (q, a, b) => { const d = V(b).sub(V(a)), l = d.length(); q.position.copy(V(a)).addScaledVector(d, 0.5); q.quaternion.setFromUnitVectors(UP, d.divideScalar(l)); q.scale.set(1, l, 1); };
+  const along = (p, d, k) => p.map((q, i) => q + k * d[i]);
   const ghost = new T.Group();
   for (const name of ['tibia', 'fibula']) {
     const g = new T.BufferGeometry(), u = mesh[name].userData;
@@ -219,18 +256,30 @@ async function start(kept) {
   const url = URL.createObjectURL(new Blob([await load('data/' + X.file)], { type: 'image/jpeg' }));
   const tex = await new Promise((ok, bad) => new T.TextureLoader().load(url, ok, undefined, bad));
   tex.minFilter = T.LinearMipmapLinearFilter; tex.anisotropy = gx.capabilities.getMaxAnisotropy();
-  const xs = Array.from({ length: 25 }, (_, i) => X.x[0] + (X.x[1] - X.x[0]) * i / 24), zs = [X.z[1]];
-  for (let z = cfg.bend.top_mm; z >= cfg.bend.bottom_mm; z -= 0.5) zs.push(z);
-  zs.push(X.z[0]);
-  const pg = new T.BufferGeometry(), pos = new Float32Array(xs.length * zs.length * 3), uv = [], ix = [];
+  const steps = list => { const out = [list[0][0]]; for (const [to, by] of list.slice(1)) { const from = out[out.length - 1], n = Math.max(1, Math.round(Math.abs(to - from) / by)); for (let i = 1; i <= n; i++) out.push(from + (to - from) * i / n); } return out; };
+  const xs = steps([[X.x[0]], [-60, 5], [60, 1.5], [X.x[1], 5]]), zs = steps([[X.z[1]], [80, 50], [0, 4], [-60, 0.5], [-140, 4], [X.z[0], 50]]), uv = [], ix = [];
   zs.forEach((z, r) => xs.forEach((x, c) => {
     uv.push((x - X.x[0]) / (X.x[1] - X.x[0]), (z - X.z[0]) / (X.z[1] - X.z[0]));
     if (r && c) { const q = r * xs.length + c, p = q - xs.length; ix.push(p - 1, q - 1, p, p, q - 1, q); }
   }));
-  pg.setAttribute('position', new T.BufferAttribute(pos, 3)); pg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); pg.setIndex(ix);
-  const plate = new T.Mesh(pg, new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide })); plate.frustumCulled = false; film.add(plate);
+  const flat = new Float32Array(xs.length * zs.length * 3), above = new Float32Array(xs.length * zs.length), ink = tex.image;       // the bent film, and how far each point lies above the cut
+  const layer = keep => {                                                      // 1: the part above the cut, -1: the part below it
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(flat.length), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('above', new T.BufferAttribute(above, 1)); g.setIndex(ix);
+    const q = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { map: { value: tex }, keep: { value: keep } },
+      vertexShader: 'attribute float above; varying float h; varying vec2 w; void main(){ h = above; w = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'uniform sampler2D map; uniform float keep; varying float h; varying vec2 w; void main(){ if (h * keep < -.15) discard; gl_FragColor = texture2D(map, w); }' }));
+    q.frustumCulled = false; q.renderOrder = keep > 0 ? 3 : 2; film.add(q); return q;
+  };
+  const plates = [layer(1), layer(-1)];
+  const hole = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3)), new T.MeshBasicMaterial({ side: T.DoubleSide, depthTest: false })); hole.renderOrder = 1; hole.frustumCulled = false; film.add(hole);
+  for (const q of plates) q.material.depthTest = false;
+  { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); c.canvas.width = c.canvas.height = 1;             // the gap is filled with the grey of the soft tissue beside the bone
+    const u = (30 - X.x[0]) / (X.x[1] - X.x[0]) * ink.width, w = (X.z[1] + 45) / (X.z[1] - X.z[0]) * ink.height;
+    c.drawImage(ink, u - 4, w - 4, 8, 8, 0, 0, 1, 1); const d = c.getImageData(0, 0, 1, 1).data; hole.material.color.setRGB(d[0] / 255, d[1] / 255, d[2] / 255); }
 
-  let m = bend.measure(0), goal = m, due = 0;                                  // the leg now, and the leg after the correction
+  let before = bend.measure(0), m = before, goal = m, due = 0;                 // the leg with its varus, the leg at this moment, and the leg after the correction
+  let cut = null, parts = null, full = 0, clock = 0;                           // the plan of the cut, the two pieces, the planned opening angle
   const draw = () => { if (!due) due = requestAnimationFrame(() => { due = 0; paint(); }); };
 
   /* the leg is turned so that the load line stands upright, as on a standing film */
@@ -239,35 +288,96 @@ async function start(kept) {
     return [x * c - z * s, x * s + z * c];
   }
 
+  const f1 = v => v.toFixed(1) + '°', mm = v => v.toFixed(1) + ' mm';
+
+  /* a new varus: the bone is whole again, and the plan is worked out on its new shape */
   function shape() {
-    const turn = bend.turnFor(state.varus);
-    m = bend.measure(turn);
-    for (const n of ['tibia', 'fibula', 'artery']) {
-      const a = mesh[n].geometry.attributes, u = mesh[n].userData;
-      bend.surface(turn, u.base, a.position.array, u.normal, a.normal.array); a.position.needsUpdate = a.normal.needsUpdate = true;
-    }
-    const b = bend.make(turn), t = []; let i = 0;
-    for (const z of zs) for (const x of xs) { b.point(x, z, t); const p = upright(t); pos[i++] = p[0]; pos[i++] = p[1]; pos[i++] = 0; }
-    pg.attributes.position.needsUpdate = true;
-    const f1 = v => v.toFixed(1) + '°';
-    $('varus').value = state.varus; $('big').textContent = f1(m.varus); $('hka').textContent = f1(180 - m.varus); $('mpta').textContent = f1(m.mpta);
-    $('pct').textContent = m.percent < 0 ? (-m.percent * (cfg.edges.medial[0] - cfg.edges.lateral[0]) / 100).toFixed(0) + ' mm medial to the plateau' : m.percent.toFixed(0) + '%'; $('pct').className = m.percent < 0 ? 'none' : '';
+    const turn = bend.turnFor(state.varus), b = bend.make(turn), t = [];
+    before = bend.measure(turn);
+    for (const n of ['tibia', 'fibula', 'artery']) { const u = mesh[n].userData; bend.surface(turn, u.base, u.bent, u.normal, u.bentN); }
+    { const a = mesh.tibia.geometry.attributes, u = mesh.tibia.userData; a.position.array.set(u.bent); a.normal.array.set(u.bentN); a.position.needsUpdate = a.normal.needsUpdate = true; }
+    cut = saw.plane(mesh.tibia.userData.bent, near); parts = null;
+    let i = 0;
+    for (const z of zs) for (const x of xs) { b.point(x, z, t); flat[3 * i] = t[0]; flat[3 * i + 2] = t[1]; above[i++] = (t[0] - cut.H[0]) * cut.n[0] - cut.H[1] * cut.n[1] + (t[1] - cut.H[2]) * cut.n[2]; }
+    for (const q of plates) q.geometry.attributes.above.needsUpdate = true;
+    $('varus').value = state.varus; $('big').textContent = f1(before.varus);
+    clearTimeout(clock); clock = setTimeout(halve, 160);                       // the sawing takes a moment: wait until the slider rests
     plan();
   }
 
+  function halve() {
+    clearTimeout(clock); if (parts) return;
+    const u = mesh.tibia.userData, tri = p => T.ShapeUtils.triangulateShape(p.map(q => new T.Vector2(q[0], q[1])), []);
+    parts = saw.split(u.bent, whole, [[u.bentN, 3], [u.plain, 3], [u.zone, 3]], cut, tri);
+    parts.artery = saw.nearest(parts.line, mesh.artery.userData.bent);
+    const fresh = (q, pos, nor, idx, col) => {
+      q.geometry.dispose(); const g = q.geometry = new T.BufferGeometry(), f = (a, k) => new T.BufferAttribute(Float32Array.from(a), k);
+      g.setAttribute('position', f(pos, 3)); g.setAttribute('normal', f(nor, 3)); if (col) g.setAttribute('color', f(col, 3)); g.setIndex(new T.BufferAttribute(Uint32Array.from(idx), 1));
+    };
+    fresh(sawn, parts.pos, parts.extra[0], parts.index, parts.extra[state.zone ? 2 : 1]); fresh(faces, parts.cap.pos, parts.cap.normal, parts.cap.index);
+    const one = new T.Object3D(); line.count = Math.min(4000, parts.line.length);
+    parts.line.slice(0, 4000).forEach(([a, b], i) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (l > 1e-6) between(one, a, b); else one.scale.set(0, 0, 0); one.updateMatrix(); line.setMatrixAt(i, one.matrix); }); line.instanceMatrix.needsUpdate = true;
+    between(hinge, along(cut.hinge[0], cut.a, -9), along(cut.hinge[1], cut.a, 9)); between(wire, cut.H, along(cut.E, cut.m, 30));
+    open(); show();
+  }
+
+  /* a new target: the opening angle that brings the load line there */
   function plan() {
-    goal = bend.plan(m, state.target);
-    const f1 = v => v.toFixed(1) + '°', none = goal.change <= 0, pc = state.target.toFixed(1) + '%';
+    full = saw.wedge(cut, before, state.target); goal = full ? saw.leg(cut, full, before) : bend.plan(before, state.target);
+    const none = !full, pc = state.target.toFixed(1) + '%', most = saw.gap(cut, full, cut.E);
     $('target').value = state.target; $('aim').textContent = pc; $('note').textContent = NOTES.find(q => state.target <= q[0])[1];
     $('hka2').textContent = none ? '' : f1(180 - goal.varus); $('mpta2').textContent = none ? '' : f1(goal.mpta); $('pct2').textContent = none ? '' : pc;
-    $('fix').textContent = none ? 'none, already past the target' : f1(goal.change); $('fix').className = none ? 'none' : '';
-    draw();
+    $('fix').textContent = none ? 'none, already past the target' : f1(before.varus - goal.varus); $('fix').className = none ? 'none' : '';
+    $('wa2').textContent = none ? '' : f1(full / RAD); $('most').textContent = none ? 'no wedge needed' : mm(most) + ' planned';
+    for (const n of ['open', 'oless', 'omore', 'go']) $(n).disabled = none;
+    open();
+  }
+
+  /* the wedge opens: state.open is the share of the planned gap, 0 to 1 */
+  function open() {
+    if (state.open && full && !parts) return halve();                          // the bone has to be sawn first
+    const share = full ? state.open : 0, most = saw.gap(cut, full, cut.E), gap = share * most, r = most ? most / (2 * Math.sin(full / 2)) : 1, angle = 2 * Math.asin(gap / (2 * r));
+    m = saw.leg(cut, angle, before);
+    mesh.tibia.visible = !parts; sawn.visible = !!parts; faces.visible = !!parts && angle > 0;
+    if (parts) {
+      const a = sawn.geometry.attributes, c = faces.geometry.attributes;
+      saw.move(cut, angle, parts.pos, parts.weight, a.position.array, parts.extra[0], a.normal.array); saw.move(cut, angle, parts.cap.pos, parts.cap.weight, c.position.array, parts.cap.normal, c.normal.array);
+      for (const q of [a, c]) q.position.needsUpdate = q.normal.needsUpdate = true;
+    }
+    for (const n of ['fibula', 'artery']) {
+      const u = mesh[n].userData, a = mesh[n].geometry.attributes, p = a.position.array, k = u.weight = u.weight || new Float32Array(u.base.length / 3).fill(1), down = n === 'fibula' ? saw.slide(cut, angle) : 0;
+      if (n === 'artery') for (let i = 0; i < k.length; i++) k[i] = saw.soft(cut, u.bent[3 * i], u.bent[3 * i + 1], u.bent[3 * i + 2]);
+      saw.move(cut, angle, u.bent, k, p, u.bentN, a.normal.array); if (down) for (let i = 2; i < p.length; i += 3) p[i] -= down;
+      a.position.needsUpdate = a.normal.needsUpdate = true;
+    }
+    const q = [0, 0, 0], w = [0], from = [0, 0, 0];
+    plates.forEach((s, low) => {
+      const p = s.geometry.attributes.position; s.visible = !low || angle > 0; s.material.uniforms.keep.value = angle > 0 ? (low ? -1 : 1) : 0; if (!s.visible) return;
+      for (let i = 0; i < flat.length; i += 3) { from[0] = flat[i]; from[2] = flat[i + 2]; w[0] = angle ? saw.film(cut, from[0], from[2], low) : 0; saw.move(cut, angle, from, w, q); const u = upright([q[0], q[2]]); p.array[i] = u[0]; p.array[i + 1] = u[1]; }
+      p.needsUpdate = true;
+    });
+    { const p = hole.geometry.attributes.position, far = along(cut.E, cut.m, 0.6), low = saw.move(cut, angle, far, [1], []); hole.visible = angle > 0;
+      [cut.H, far, low].forEach((v, i) => { const u = upright([v[0], v[2]]); p.array[3 * i] = u[0]; p.array[3 * i + 1] = u[1]; }); p.needsUpdate = true; }
+    const none = !full, wide = cfg.edges.medial[0] - cfg.edges.lateral[0], art = parts ? parts.artery.mm.toFixed(0) : '…';
+    $('hka').textContent = f1(180 - m.varus); $('mpta').textContent = f1(m.mpta);
+    $('pct').textContent = m.percent < 0 ? (-m.percent * wide / 100).toFixed(0) + ' mm medial to the plateau' : m.percent.toFixed(1) + '%'; $('pct').className = m.percent < 0 ? 'none' : '';
+    $('open').value = 1000 * share; $('open').setAttribute('aria-valuetext', mm(gap)); $('gap').textContent = mm(gap); $('go').textContent = share < 1 ? 'To plan' : 'Close';
+    $('fix1').textContent = none ? '' : f1(before.varus - m.varus); $('wa').textContent = none ? '' : f1(angle / RAD);
+    $('gf').textContent = none || !parts ? '' : mm(saw.gap(cut, angle, cut.corner[0])); $('gf2').textContent = none || !parts ? '' : mm(saw.gap(cut, full, cut.corner[0]));
+    $('cutnote').innerHTML = `Saw depth ${cut.depth.toFixed(0)} mm. Artery ${art} mm from the cut.` + (most > rule.gap_warning_mm ? ` <b>Gap above ${rule.gap_warning_mm} mm: the hinge breaks more often (Lee 2021).</b>` : '');
+    marks3d(angle); draw();
+  }
+
+  function marks3d(angle) {
+    line.visible = wire.visible = state.cut && !!parts && !angle; hinge.visible = state.cut && !!parts;
   }
 
   function show() {
     for (const n of ['fibula', 'artery']) mesh[n].visible = state[n];
     mesh.femur.visible = mesh.patella.visible = state.femur; ghost.visible = state.ghost; ghost.children[2].visible = ghost.children[3].visible = state.fibula;
     for (const n of ['tibia', 'fibula']) { const c = mesh[n].geometry.attributes.color, u = mesh[n].userData; c.array.set(state.zone ? u.zone : u.plain); c.needsUpdate = true; }
+    if (parts) { const c = sawn.geometry.attributes.color; c.array.set(parts.extra[state.zone ? 2 : 1]); c.needsUpdate = true; }
+    marks3d(full * state.open);
     for (const [n] of PARTS) $('p-' + n).checked = state[n];
     for (const n in VIEWS) $('v-' + n).setAttribute('aria-pressed', state.view === n);
     $('zleg').setAttribute('aria-pressed', state.zoom === 'leg'); $('zknee').setAttribute('aria-pressed', state.zoom === 'knee');
@@ -305,11 +415,13 @@ async function start(kept) {
     const E = ['medial', 'lateral'].map(n => { const q = P[n + '_plateau_centre'], s = cfg.edges[n][0] / q[0]; return upright([q[0] * s, q[2] * s]); });
     const dot = p => { const [x, y] = px(p); return `<circle cx="${x}" cy="${y}" r="4" fill="none" stroke="#fff" stroke-width="1.6"/>`; };
     $('marks').setAttribute('viewBox', `0 0 ${fw} ${fh}`);
-    const c = px(C), g = px(upright(goal.cross));
-    const aim = (goal.change > 0 ? ln(H, upright(goal.ankle), 'stroke="#86f2ac" stroke-width="2" stroke-dasharray="9 5"') + dot(upright(goal.ankle)) : '') +
+    const c = px(C), g = px(upright(goal.cross)), xz = p => upright([p[0], p[2]]), pin = px(xz(cut.H)), PEN = 'stroke="#ff9be0" stroke-width="1.8"';
+    const sawline = !state.cut ? '' : ln(xz(cut.H), xz(cut.E), PEN) + (state.open && full ? ln(xz(cut.H), xz(saw.move(cut, full * state.open, cut.E, [1], [])), PEN) : '') + `<circle cx="${pin[0]}" cy="${pin[1]}" r="${knee ? 4 : 3}" fill="#ff9be0"/>` +
+      (knee ? `<text x="${pin[0]}" y="${+pin[1] - 9}" text-anchor="middle" fill="#ff9be0" font-size="14" font-weight="600">hinge</text>` : '');
+    const aim = (full ? ln(H, upright(goal.ankle), 'stroke="#86f2ac" stroke-width="2" stroke-dasharray="9 5"') + dot(upright(goal.ankle)) : '') +
       `<circle cx="${g[0]}" cy="${g[1]}" r="5" fill="#86f2ac" stroke="#050607" stroke-width="1.5"/><text x="${Math.max(46, +g[0] - 9)}" y="${+g[1] - 12}" text-anchor="end" fill="#86f2ac" font-size="14" font-weight="600">target</text>`;
     $('marks').innerHTML = ln(H, K, 'stroke="#fff" stroke-opacity=".75" stroke-dasharray="5 4"') + ln(K, A, 'stroke="#fff" stroke-opacity=".75" stroke-dasharray="5 4"') +
-      ln(E[0], E[1], 'stroke="#7fd4ff" stroke-width="1.6"') + ln(H, A, 'stroke="#ffd84d" stroke-width="2"') + aim + dot(H) + dot(K) + dot(A) +
+      ln(E[0], E[1], 'stroke="#7fd4ff" stroke-width="1.6"') + sawline + ln(H, A, 'stroke="#ffd84d" stroke-width="2"') + aim + dot(H) + dot(K) + dot(A) +
       `<circle cx="${c[0]}" cy="${c[1]}" r="3.5" fill="#ffd84d"/><g fill="#ffd84d" font-size="14" font-weight="600">${(fw < 180 ? ['load', 'line'] : ['load line']).map((t, i) => `<text x="${+c[0] + (+c[0] + 70 > fw && fw >= 180 ? -7 : 7)}" text-anchor="${+c[0] + 70 > fw && fw >= 180 ? 'end' : 'start'}" y="${+c[1] + 26 + 15 * i}">${t}</text>`).join('')}</g>`;
   }
 
@@ -320,11 +432,13 @@ async function start(kept) {
   $('parts').innerHTML = PARTS.map(([n, t]) => `<label><input type="checkbox" id="p-${n}">${t}</label>`).join('');
   for (const n in VIEWS) $('v-' + n).onclick = () => look(n);
   for (const [n] of PARTS) $('p-' + n).onchange = ev => { state[n] = ev.target.checked; show(); };
-  const set = v => { state.varus = Math.min(cfg.slider.most_deg, Math.max(0.4, Math.round(v * 10) / 10)); shape(); };
+  const set = v => { state.varus = Math.min(cfg.slider.most_deg, Math.max(0.4, Math.round(v * 10) / 10)); state.open = 0; shape(); };
   $('varus').oninput = ev => set(+ev.target.value);
   $('less').onclick = () => set(state.varus - 0.5); $('more').onclick = () => set(state.varus + 0.5); $('own').onclick = () => set(0.4);
   const aimAt = v => { state.target = Math.min(T1, Math.max(T0, Math.round(v * 2) / 2)); plan(); };
   $('target').oninput = ev => aimAt(+ev.target.value); $('tless').onclick = () => aimAt(state.target - 0.5); $('tmore').onclick = () => aimAt(state.target + 0.5);
+  const widen = q => { state.open = Math.min(1, Math.max(0, q)); open(); }, half = () => 0.5 / saw.gap(cut, full, cut.E);
+  $('open').oninput = ev => widen(ev.target.value / 1000); $('oless').onclick = () => widen(state.open - half()); $('omore').onclick = () => widen(state.open + half()); $('go').onclick = () => widen(state.open < 1 ? 1 : 0);
   $('zleg').onclick = () => { state.zoom = 'leg'; show(); }; $('zknee').onclick = () => { state.zoom = 'knee'; show(); };
   ctl.addEventListener('change', () => { if (state.view) { const d = VIEWS[state.view], v = cam.position.clone().sub(ctl.target).normalize(); if (v.dot(new T.Vector3(...d)) < 0.9995) { state.view = ''; show(); } } draw(); });
   const fit = new ResizeObserver(draw); fit.observe($('knee')); fit.observe($('film'));

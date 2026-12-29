@@ -114,7 +114,7 @@ Limits: the bend is made by the computer, only the 0.4 deg leg is real. The scan
 
 The user decided: **the target for the load line is a second slider, with the published targets shown first.** It runs from 45 to 75 % of the plateau (0 = medial edge, 100 = lateral edge) and starts at 62.5 %. The start is only the most used target, not a choice of the user.
 
-- `plan(now, target)` in `app/bend.js`: the new ankle lies on the line from the hip through the target, and the tibia keeps its length. The page shows HKA, MPTA, load line and the correction of the HKA. The green dashed line on the X-ray view is the planned load line. The 3D knee does not open yet.
+- `plan(now, target)` in `app/bend.js`: the new ankle lies on the line from the hip through the target, and the tibia keeps its length. The page shows HKA, MPTA, load line and the correction of the HKA. The green dashed line on the X-ray view is the planned load line. The page now takes the planned values from the real wedge (`app/cut.js`); they differ from this rule by 0.07 deg at most in the five settings checked.
 - The wedge must open more than the HKA correction, because the hinge is not at the knee centre. At 6 deg and 62.5 %: correction 8.9 deg, wedge 9.2 to 9.6 deg for the three hinges tried.
 - Published ranges and their links are in `index.html` ("Published targets") and in `tools/target_picture.py` -> `pictures/10_published_targets.jpg`.
 
@@ -140,11 +140,51 @@ Published targets, short:
 - Lin 2024 (randomised, root tears): no difference 50 to 55 against 60 to 62.5 %, doi 10.1007/s00264-023-05960-1. Hohloch 2018: best scores at 50 to 55 %, doi 10.1007/s00167-017-4731-3.
 - Worse above 67 % (Lee 2022, doi 10.1177/03635465221102144), above 66 % (Yoon 2019, doi 10.1177/0363546519851096), from 70 % in early arthritis (Itou 2026, doi 10.1007/s00402-026-06540-9). Grade 4 arthritis: less pain from 62.5 % (Jung 2025, doi 10.1177/23259671251336782).
 
-## Next step: the plan of the cut
+## The plan of the cut and the open wedge: done
 
-1. Work out the HTO plan on the bent surfaces: hinge, entry point, cut plane, opening angle and gap, for the target that is set with the second slider. Give sources.
-2. Show the plan on the page, then the opening of the wedge.
-3. Check each with pictures and measurements, as before.
+A two-plane (biplanar) medial opening wedge. The page finds all places again on the bent bone for each setting. A third slider opens the wedge up to the planned gap; HKA, MPTA, load line and the X-ray view follow. A new varus closes the bone again.
+
+| File | What it is |
+|---|---|
+| `app/cut.js` | The rules of the cut: places the plan, saws the surface, turns the lower piece, finds the angle for the target. The one place where the cut is defined |
+| `data/plan.json` | The numbers of the rules |
+| `tools/make_cut.py` | Writes `plan.json`, checks everything with separate code against the CT, makes pictures 12 to 15 |
+
+| Rule | On this knee (varus 6 deg) | From |
+|---|---|---|
+| Start on the medial cortex | 40 mm below the medial joint surface | usually about 4 cm, Vaziri 2025, doi 10.22038/ABJS.2025.81222.3703 (35 mm: Nejima 2022, doi 10.1186/s12891-022-05283-z; Kang 2020, doi 10.1007/s00167-019-05439-w) |
+| Hinge height | tip of the fibular head, 17 mm below the lateral joint surface | upper level of the proximal tibiofibular joint, ESSKA consensus 2024, doi 10.1002/ksa.12273 (abstract only); not less than 13.3 mm, Yoshida 2023, doi 10.1007/s00167-023-07544-3 |
+| Hinge width | 10.2 mm to the lateral cortex, front view | 13 % of the plateau width, Osmani 2024, doi 10.1002/jeo2.70042 |
+| Direction | parallel to the medial slope (8.1 deg), hinge line straight front to back | keeps the slope, Moon 2015, doi 10.1016/j.arthro.2015.01.009 |
+| Front cut | 10 mm of bone on the tuberosity, 120 deg. Comes out 8 mm below the joint line | **our choice**: the usual 110 deg comes out at the joint line on this knee. Nejima 2022 tested 110 and 120 deg |
+| Warning | gap above 11 mm | hinge fracture, Lee 2021, doi 10.1177/23259671211035372 |
+
+| Varus, target | Wedge | Gap at the start point | Gap at the front corner | HKA, MPTA after |
+|---|---|---|---|---|
+| 6 deg, 50 % | 6.4 deg | 6.2 mm | 5.0 mm | 180.1, 86.9 |
+| 6 deg, 62.5 % | 9.3 deg | 9.0 mm | 7.3 mm | 182.8, 89.7 |
+| 12 deg, 62.5 % | 15.5 deg | 15.4 mm (warning) | 12.3 mm | 182.8, 89.7 |
+
+Checks with separate code (`python tools/make_cut.py <folder> check`, `pictures`, `page`), five settings from 0.4 to 12 deg:
+
+| Check | Result |
+|---|---|
+| Start point, hinge, front cut, read again on the bent CT | within 0.05, 0.18 and 0.11 mm; saw depth within 0.2 mm; cut plane within 0.1 deg |
+| Wedge angle for the target | same within 0.01 deg |
+| Opened surfaces against the CT opened with separate code | tibia mean 0.04 to 0.08 mm, 95 % under 0.2 mm; fibula mean up to 0.28 mm, 95 % under 0.7 mm at 12 deg |
+| HKA and MPTA measured on the opened surface | 182.8 and 89.8 deg at 6 deg varus, 62.5 % |
+| Medial slope before and after | 8.3 -> 8.0 deg at 6 deg varus, 8.7 -> 7.8 at 12 |
+| Artery behind the cut (to the contrast) | page 12.8 mm, CT 12.5 mm. Published mean 10.8 (6.9 to 16.5), Mori 2022, doi 10.1186/s43019-022-00154-2 |
+| Closed, overlapping | all closed, no bone overlaps another. Up to 5 tiny triangles touch along the saw line (0.4 deg), not visible |
+| Lines on the X-ray view, 24 settings | load line within 0.12 %, wedge angle 0.2 deg, gap 0.24 mm (the slope of the cut tilts them a little in the front view) |
+
+Limits: no stress, no hinge fracture, no plate. The bone bridge beside the hinge bends by a simple rule. The fibula turns with the shaft and slides down by 0.9 mm (6 deg) to 1.7 mm (12 deg, 75 %) so that its head does not enter the plateau; that is a guess. The artery bends evenly beside the cut, also a guess. In the X-ray view the gap is plain soft tissue grey and the front cut is not drawn. The distance is to the contrast, not to the artery wall or the vein.
+
+## Next step: to be chosen by the user
+
+1. Start height, hinge and front cut as sliders, or keep them fixed?
+2. Front cut: keep 10 mm / 120 deg, or show a cut that goes down behind the tuberosity (distal biplanar)?
+3. After that: a plate, and what happens when the hinge breaks.
 
 ## How to run the tools
 
@@ -167,6 +207,11 @@ The varus slider (the X-ray step needs the original scan from `compare_knees.py 
     pip install pymeshlab ; Node.js with Playwright and Chromium for the page pictures
     python tools/make_varus.py <folder> numbers      (then surfaces, xray, check, target, pictures; about 1 minute each at most)
     python tools/target_picture.py                   (picture 10, published targets)
+
+The cut (no download needed, each step under a minute):
+
+    pip install shapely
+    python tools/make_cut.py <folder> numbers        (then check, pictures, page)
 
 After a change to `knee_surfaces.glb`, run `surfaces` again. Do not round the numbers: that makes tiny triangles cross.
 
