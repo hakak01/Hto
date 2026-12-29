@@ -284,11 +284,59 @@ Limits: the grey of the bone is a simple rule from the CT numbers, not real X-ra
 
 Bixby and Khalifa were read in full, Ajuwon only as an abstract, all through PubMed.
 
+## Rod and box in the headset: built, waits for the test on the real Quest
+
+The button "Enter the headset view" is on `carm.html`. It works only in the browser of the Meta Quest 3. The real room stays visible. What to do is written on the page under the button.
+
+1. **Tip:** rod tip in a small dent, turn the hand for 5 seconds. **Axis:** rod in a tight hole, slide for 5 seconds.
+2. **Box:** touch the four corners of the long wall. The page knows a wall from three corners, so the fourth one shows the error in mm. Over 5 mm or 3 deg it says HIGH, over 15 mm it refuses.
+3. **Test:** the green line on the panel says how far the tip is from the wall and from the bone.
+
+- The wall is the medial cortex at the start point of the cut. It goes through the start point and follows the cortex 10 mm up and down. The leg turns to the wall by itself: 17.3 deg at varus 0.4, 9.2 deg at varus 6, 0.1 deg at varus 12.
+- Farther away the bone leaves the flat wall: the medial edge of the plateau and the medial condyle stand out of the box (picture 34). This is correct, a flat wall cannot follow the bone.
+- The room moves to the leg, never the leg. So the X-ray and its checks stay valid.
+- In the headset the C-arm stands on the lateral side, because the surgeon stands medial. AP is the same beam as on the page. The true lateral had to be found again: orbit 79, wig-wag -1.5. There the front of the knee is on the RIGHT of the picture; on the phone page it is on the left.
+- Rod and box are kept for the next visit, but the button says "check": the headset can lose its zero point, so test with the tip first.
+- Varus and wedge are set on the page, before entering.
+
+| File | What it is |
+|---|---|
+| `js/mr.js` | The headset view: screen, buttons, green frame on the wall, C-arm by hand, distance of the tip |
+| `js/box.js` | The wall on the bone, and the leg on the real box |
+| `js/calib.js`, `js/xr.js`, `js/panel.js` | Tip, axis and corners; controllers; buttons. From `hakak01/Distal-femur`, shortened and changed |
+| `tools/quest_test.js`, `tools/quest_steps.js` | The test on a simulated Quest 3 |
+
+Checks on the simulated Quest (pictures 33 to 35). The simulated rod and box have a known true place:
+
+| Check | Result |
+|---|---|
+| Perfect hands | tip 0.00 mm, axis 0.00 deg, start point 0.00 mm from the middle of the wall |
+| Medial cortex within 10 mm of the start point | at most 1.54 mm from the wall (varus 6). It is the curve of the bone |
+| Varus 0.4, 12, and 6 with a 9 mm wedge | start point 0.00 mm; cortex at most 1.24, 1.31 and 1.69 mm |
+| Calm hands (tracking shakes 0.2 mm, 0.1 deg; corners 0.5 mm wrong) | tip 0.02 mm, axis 0.04 deg, leg 0.09 mm and 0.18 deg wrong. The page says 1.4 mm |
+| Normal hands (0.5 mm, 0.3 deg; corners 1.5 mm wrong) | tip 0.12 mm, axis 0.20 deg, leg 0.29 mm and 0.57 deg wrong. The page says 4.2 mm |
+| Bad hands (1.5 mm, 0.8 deg; corners 3 mm wrong) | tip 0.65 mm wrong, the box is refused |
+| Distance of the tip on the panel against a separate calculation with all triangles | within 0.05 mm |
+| All buttons, both hands, wrong order, wrong corner, moved rod, new visit, lost zero point | all work or give a warning |
+
+The shaking in these tests is a guess of Claude, not a measurement.
+
+Checks of the new lateral X-ray (picture 36):
+
+| Check | Result |
+|---|---|
+| Both condyles on top of each other, less than 5 mm (Bixby 2023, doi 10.1177/23259671231164670) | 0.3 mm at the back, 0.2 mm at the lower edge |
+| Page against an X-ray calculated from the original CT file | mean 0.18 mm, 95 % 0.55 mm; 56 % of the edge points could be measured |
+| AP from the lateral side against the AP of the page | no difference |
+| Old C-arm checks (true AP and lateral, movements, room) made again | as before, largest error 0.16 mm |
+
+**Not known: the accuracy on the real Quest 3.** No published test of its controllers was found. For the Quest 2, Carnevale 2022 (doi 10.3390/s22155511) found 13.5 +/- 6.6 mm error over a way of 500 mm, and up to 1.1 deg. A way of a few cm should be better, but this must be tested with the real rod and box.
+
 ## Next step
 
 The whole plan with its nine steps is in `SPEC.md`. The order is:
 
-1. **Step 4:** match the real rod (fixed to the controller) and the cardboard box filled with rice in the headset. Reuse the code of `hakak01/Distal-femur`
+1. **Test of step 4 by the user** on the real Quest 3 with the real rod and box. Needed from the user: the number on the Box button, and what the green line says when the tip touches the wall from two directions
 2. **Step 5:** guide pins and hinge check. Version 1 is ready after this step
 
 ## Later
@@ -329,6 +377,13 @@ The C-arm images (no download needed, each step about a minute; the checks can r
     python tools/make_carm.py <folder> volume        (then skin, shots, the checks; the list is at the top of the file)
     node tools/carm_page.js <folder> phone           (then small, sideways, computer, sides: tests every button and slider)
     python tools/make_carm.py <folder> pictures
+
+The headset view (each step under a minute; not more than 4 at once):
+
+    npm install iwer@2.10.0                          (in a folder outside this repo)
+    node tools/quest_test.js <out folder> <folder with node_modules/iwer> exact      (then noise, hands, panel, again, places, pictures)
+    python tools/make_carm.py <folder> check_d far   (then check_a far)
+    python tools/make_carm.py <folder> pictures 33,34,35,36       (first copy mr_*.png from the out folder)
 
 After a change to `knee_surfaces.glb`, run `surfaces` again, then `volume` of `make_carm.py`. Do not round the numbers: that makes tiny triangles cross.
 

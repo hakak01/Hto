@@ -1,7 +1,7 @@
 """The C-arm images: the CT file for the page (carm.html), and the checks.
 
-Usage:  python tools/make_carm.py <work_dir> <step>      steps in this order: volume, skin, shots, check_contrast, check_a, check_b own|v6|v6o|v12o, check_c own|v6o, check_artery own|v6o|v12o,
-                check_d ap|lat, check_e, check_right, check_loss, check_moves, check_room, then tools/carm_page.js, pictures
+Usage:  python tools/make_carm.py <work_dir> <step>      steps in this order: volume, skin, shots, check_contrast, check_a page|far, check_b own|v6|v6o|v12o, check_c own|v6o, check_artery own|v6o|v12o,
+                check_d ap|lat|far, check_e, check_right, check_loss, check_moves, check_room, then tools/carm_page.js, pictures
                 (see PROGRESS.md; the checks can run side by side)
 
 volume    -> data/carm_ct.bin.gz, data/carm.json   the knee file for the phone and the headset, made from data/knee_full_resolution.nii.gz
@@ -196,19 +196,21 @@ SETTINGS = {'own': (0.4, 0.0), 'v6': (6.0, 0.0), 'v6o': (6.0, 9.0), 'v12o': (12.
 NAMES = {'own': 'varus 0.4 (own leg)', 'v6': 'varus 6, closed', 'v6o': 'varus 6, open 9.0 mm', 'v12o': 'varus 12, open 15.4 mm'}
 
 
-def positions():
+def positions(far=False):
     c = json.load(open(NOTES))['c_arm']
     g = lambda q: (q['orbit'], q['tilt'], q['wig'])
-    return {'ap': g(c['AP']), 'lat': g(c['LAT']), 'obl': (45, 0, 0)}
+    return {'far_ap': g(c['from_lateral']['AP']), 'far': g(c['from_lateral']['LAT'])} if far else {'ap': g(c['AP']), 'lat': g(c['LAT']), 'obl': (45, 0, 0)}
 
 
 class Beam:
     """The C-arm in the knee frame, worked out from the three angles with own formulas (not js/carm.js)."""
 
-    def __init__(self, orbit, tilt=0, wig=0, centre=CENTRE):
+    def __init__(self, orbit, tilt=0, wig=0, centre=CENTRE, far=False):             # far: the machine stands on the lateral side (headset)
         from scipy.spatial.transform import Rotation
         turn = Rotation.from_euler('y', wig, degrees=True) * Rotation.from_euler('x', tilt, degrees=True) * Rotation.from_euler('z', -orbit, degrees=True)
         self.d, self.right = turn.apply([[0, 1, 0], [1, 0, 0]])                    # AP: the beam goes to the front, the patient's left is on the right
+        if far:                                                                    # half a turn about the vertical; the picture is turned back, so hip up again
+            self.d, self.right = self.d * [-1, 1, -1], self.right * [1, -1, 1]
         self.up = np.cross(self.d, self.right)
         self.c = np.array(centre, float)
         self.src = self.c - SOD * self.d
@@ -448,13 +450,15 @@ def bright_edges(img, keep):
     return p[top], n[top]
 
 
-def check_a(work):
-    """AP and lateral of the page against the separate calculation from the original file."""
-    P, rows = positions(), []
+def check_a(work, side='page'):
+    """AP and lateral of the page against the separate calculation from the original file. side = far: the lateral of the headset, C-arm on the lateral side."""
+    P, rows, far = positions(far=side == 'far'), [], side == 'far'
+    if far:
+        shoot(work, [job('own_far', 'own', P['far'], far=True)], 'a_far.json')
     B, _ = bones(work, 'own')
     yy, xx = np.mgrid[:N, :N]
-    for v in ('ap', 'lat'):
-        beam = Beam(*P[v])
+    for v in ('far',) if far else ('ap', 'lat'):
+        beam = Beam(*P[v], far=far)
         a = own_xray(beam)
         np.save(os.path.join(work, f'sep_{v}.npy'), a)
         L, j = film(work, 'own_' + v)
@@ -473,9 +477,10 @@ def check_a(work):
         d = d1[k] - d0[k]
         mid = lambda q: q[near].mean()
         print(f'{v}: C-arm position, page against separate formulas {off:.1e} mm; {k.sum()} of {len(k)} edge points; page edge against separate edge: {says(d)}; sideways shift per direction x {np.sum(d * n[k][:, 0]) / np.sum(n[k][:, 0] ** 2):+.3f}, y {np.sum(d * n[k][:, 1]) / np.sum(n[k][:, 1] ** 2):+.3f} mm; density in the bone field {mid(L):.3f} / {mid(a):.3f}')
+        v = 'lateral, C-arm on the lateral side' if far else v
         rows += [(L, [(p[k], d)], f'{v.upper()}, page. Points: distance to the edge\nof the separate calculation')]
         rows += [(a, [], f'{v.upper()}, separate calculation from the original file')]
-    show_edges(work, 'a_edges.png', rows, 'Own leg: page against separate code')
+    show_edges(work, 'a_far.png' if far else 'a_edges.png', rows, '' if far else 'Own leg: page against separate code')
 
 
 def check_b(work, setting):
@@ -682,12 +687,13 @@ def check_d(work, which):
     """True AP (which = ap) and true lateral (lat), measured on X-rays of single bones (from the original voxels) and on the 3D surfaces."""
     f, S = mv.Frame(), ms.load_surfaces()
     K = {n: to_knee(t.vertices) for n, t in S.items()}
-    P = positions()
+    P = positions() | positions(far=True)
     con = lambda t: (t[..., 2] > -5) & (t[..., 2] < 45)
     med, lat = (lambda t: con(t) & (t[..., 0] > 4)), (lambda t: con(t) & (t[..., 0] < 4))
     F = K['femur']
     loc = F * [1, -1, -1]
     seen = {}
+    side = -1 if which == 'far' else 1                                             # far: C-arm on the lateral side, so the back of the knee is on the left of the lateral
     if which == 'ap':
         see = dict(con=part_xray('femur', con), pat=part_xray('patella'), fib=part_xray('fibula', lambda t: t[..., 2] > -32), tib=part_xray('tibia'))
     else:
@@ -724,13 +730,13 @@ def check_d(work, which):
         return off, 100 * off / np.ptp(c), 100 * (e[1] - g) / np.ptp(e), np.ptp(c), np.ptp(e)
 
     def lateral(angles, picture):
-        b = Beam(*angles)
+        b, e = Beam(*angles, far=side < 0), 0 if side < 0 else 1                   # e: which end of the picture is the back of the knee
         if picture:
             q = [see['med'](b), see['lat'](b)]
             seen[angles] = dict(med=q[0], lat=q[1])
-            return ends(q[0], 0)[1] - ends(q[1], 0)[1], -(ends(q[0], 1)[1] - ends(q[1], 1)[1])
+            return side * (ends(q[0], 0)[e] - ends(q[1], 0)[e]), -(ends(q[0], 1)[1] - ends(q[1], 1)[1])
         q = [b(F[k(loc)]) for k in (med, lat)]
-        return q[0][:, 0].max() - q[1][:, 0].max(), q[0][:, 1].min() - q[1][:, 1].min()
+        return (side * q[0][:, 0]).max() - (side * q[1][:, 0]).max(), q[0][:, 1].min() - q[1][:, 1].min()
     if which == 'ap':
         o = P['ap'][0]
         print('AP: orbit; patella from the middle of the condyles, mm and % of their width (minus = lateral); share of the fibular head covered by the tibia, %')
@@ -742,20 +748,23 @@ def check_d(work, which):
         show_views(work, 'd_ap.png', [(o, 0, 0), (o + 7.5, 0, 0), (o + 14, 0, 0)], seen, said)
         return
     print('Lateral: medial against lateral condyle, mm: back edge (+ = medial further back), lower edge (+ = medial higher)')
-    L, said = P['lat'], {}
+    L, said = P['far' if side < 0 else 'lat'], {}
     for a in (L, (90, 0, 0), (L[0] - 10, 0, L[2]), (L[0] + 10, 0, L[2])):
         r = lateral(a, True)
         said[tuple(a)] = f'Lateral, orbit {a[0]:g}, wig-wag {a[2]:g}: between the condyles\n%.1f mm at the back edge, %.1f mm at the lower edge' % (abs(r[0]), abs(r[1]))
         print(f'  orbit {a[0]}, wig {a[2]}: on the X-ray %+.1f, %+.1f; on the surfaces %+.1f, %+.1f' % (*r, *lateral(a, False)))
-    show_views(work, 'd_lat.png', [tuple(L), (90, 0, 0)], seen, said)
+    show_views(work, 'd_far.png' if side < 0 else 'd_lat.png', [tuple(L), (90, 0, 0)], seen, said, far=side < 0)
+    if side < 0:
+        a = np.array([(q.d, q.right, q.src) for q in (Beam(*P['ap']), Beam(*P['far_ap'], far=True))])
+        print('  AP from the lateral side against the AP of the page: largest difference of the beam %.1e' % abs(a[0] - a[1]).max())
 
 
-def show_views(work, name, turns, seen, said):
+def show_views(work, name, turns, seen, said, far=False):
     """Pictures of the page with the outlines of single bones, and the measurements."""
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    shoot(work, [job(f'{name[:-4]}_{i}', 'own', a) for i, a in enumerate(turns)], name[:-4] + '.json')
+    shoot(work, [job(f'{name[:-4]}_{i}', 'own', a, far=far) for i, a in enumerate(turns)], name[:-4] + '.json')
     fig, ax = plt.subplots(1, len(turns), figsize=(6 * len(turns), 6.6))
     px = lambda x: np.asarray(x) / PIX + N / 2 - 0.5
     for i, (q, a) in enumerate(zip(ax, turns)):
@@ -994,12 +1003,14 @@ def check_loss(work):
         print(f'     smoothing for the screen: edges move mean {np.abs(d).mean():.3f}, signed {d.mean():+.3f}, 95 % {np.percentile(np.abs(d), 95):.3f} mm')
 
 
-def pictures(work):
-    """The check pictures of all steps, for the folder pictures/."""
+def pictures(work, only=''):
+    """The check pictures of all steps, for the folder pictures/. only: the numbers wanted, for example 33,34,35,36 (the headset; their pictures come from tools/quest_test.js)"""
     from PIL import Image
     get = lambda n: Image.open(os.path.join(work, n + '.png')).convert('RGB')
 
     def sheet(name, rows, width=1600, words=None):
+        if only and name.split('_')[0] not in only.split(','):
+            return
         rows = [[get(n) for n in r] for r in rows]
         if words:                                                                    # a strip with words above each row
             from PIL import ImageDraw
@@ -1036,6 +1047,11 @@ def pictures(work):
     W = ('front', 'back', 'medial', 'lateral')
     sheet('30_carm_leg_four_sides.jpg', [[f'page_sides_{q}_{w}' for w in W] for q in ('own', 'open')], 1800, [f'RIGHT leg. {q}. From the front, back, medial and lateral side' for q in ('Varus 0.4, closed', 'Varus 12, open 15.4 mm, with the plan')])
     sheet('31_carm_page_on_phone.jpg', [[f'page_phone_{q}' for q in ('1_start', '2_moved', '3_live', '4_plan_ap', '5_plan_lateral')]], 2000)
+    leg = 'RIGHT leg, varus 6, simulated Quest 3. '
+    sheet('33_headset_match.jpg', [['mr_3_eyes', 'mr_4_near']], 1600, [leg + 'Left: from the eyes of the surgeon. Right: near. The real box is light brown'])
+    sheet('34_headset_four_sides.jpg', [['mr_side_front', 'mr_side_back'], ['mr_side_medial', 'mr_side_lateral']], 1400, [leg + 'From the front (left) and the back (right)', leg + 'From the medial (left) and the lateral side (right)'])
+    sheet('35_headset_panel_and_lateral.jpg', [['mr_5_panel', 'mr_6_lateral']], 1600, [leg + 'Left: screen and buttons. Right: the C-arm in the lateral position'])
+    sheet('36_headset_true_lateral.jpg', [['d_far'], ['a_far']])
 
 
 def check_contrast(work):

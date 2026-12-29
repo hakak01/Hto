@@ -11,7 +11,7 @@
 | 1 | Choose the knee CT | done |
 | 2 | 3D bones, artery and landmarks | done |
 | 3 | C-arm images | done (`carm.html`: the C-arm moves, X-rays from the CT, "Show plan" button) |
-| 4 | Match a real rod (fixed to the controller) and a cardboard box filled with rice in the headset. Reuse the code of `hakak01/Distal-femur` | not started |
+| 4 | Match a real rod (fixed to the controller) and a cardboard box filled with rice in the headset. Reuse the code of `hakak01/Distal-femur` | **built, tested only on a simulated Quest 3.** Done when the user has tested it on the real Quest with the real rod and box |
 | 5 | Guide pins and hinge check. **VERSION 1 IS READY AFTER THIS STEP** | not started |
 | 6 | Flat cut and tuberosity cut made by hand, with the distance to the artery | partly (the plan is shown) |
 | 7 | Wedge opening with gap, live change of the slope, and hinge crack | partly (slider and gap) |
@@ -28,3 +28,8 @@
 - No artery contrast on the X-ray. (Calcium in the artery wall was kept, because a real X-ray shows it too.)
 - "Show plan" is off at the start, so that the user learns to read the X-ray.
 - The front (ascending) cut is parallel to the front cortex of the tibia and complete on the lateral side: it comes out on the lateral side of the tuberosity, and from there the first cut goes on to the hinge (AO teaching video shown by the user). It stops at the first cut on both sides and lies 12 mm behind the front cortex: kept as it is (picture 32).
+
+## Chosen by Claude in step 4, to be confirmed by the user
+
+- In the headset the surgeon stands on the MEDIAL side of the right leg and the C-arm comes from the LATERAL side. No published source was found for this.
+- The box wall that faces the surgeon is the medial cortex at the start point of the cut. The leg can only be right on the wall close to this point, because the wall is flat and the bone is not.

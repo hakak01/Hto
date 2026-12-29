@@ -99,6 +99,19 @@
    "orbit": 95.5,
    "tilt": 0,
    "wig": -6.5
+  },
+  "from_lateral": {
+   "note": "C-arm on the lateral side of the leg, as in the headset, because the surgeon stands medial. AP: the same beam as above. LAT: tube medial, detector lateral",
+   "AP": {
+    "orbit": 2,
+    "tilt": 0,
+    "wig": 0
+   },
+   "LAT": {
+    "orbit": 79,
+    "tilt": 0,
+    "wig": -1.5
+   }
   }
  }
 }

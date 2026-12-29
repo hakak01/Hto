@@ -30,4 +30,6 @@ The DOIs and licences were read from the IDC index (version 26). The wording of 
 
 `index.html`: three.js 0.147.0 (`app/three.min.js`, `app/OrbitControls.js`), MIT licence, see `app/three.LICENSE.txt`. Not changed.
 
-`carm.html`: three.js r176 with its GLTFLoader and OrbitControls (`lib/three/`), MIT licence, see `lib/three/LICENSE`. Not changed. `js/drr.js` and `js/carm.js` come from the user's own project `hakak01/Distal-femur` and were changed.
+`carm.html`: three.js r176 with its GLTFLoader and OrbitControls (`lib/three/`), MIT licence, see `lib/three/LICENSE`. Not changed. `js/drr.js` and `js/carm.js` come from the user's own project `hakak01/Distal-femur` and were changed. So do `js/xr.js`, `js/calib.js` and `js/panel.js` (headset).
+
+Only for tests, not stored here: `iwer` 2.10.0, the Quest simulator of Meta, MIT licence, https://github.com/meta-quest/immersive-web-emulation-runtime
