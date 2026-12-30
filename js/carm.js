@@ -5,6 +5,7 @@
 // Movements (all about the isocentre, which starts in the upper tibia, 25 mm below the joint line):
 //   orbit   AP (0 deg) <-> lateral (90 deg); the C slides in its sleeve and rolls: source under the table for the AP,
 //           on the lateral side of the leg for the lateral view, image intensifier on the medial side
+//           (the other way round when the machine stands on the lateral side of the leg, as in the headset)
 //   tilt    rotation of the C about the horizontal arm (towards the head or the foot)
 //   wig     wig-wag: swing of the C about the vertical
 //   up / head / med   moving the whole C-arm (mm): up-down, towards the head-foot, towards the midline
@@ -153,14 +154,16 @@ export class CArm {
     this.anim = null;
     this.mag = 1; // 1, 1.5 or 2: image intensifier magnification
     this.version = 0; // increases whenever the pose changes
+    this.floor = 0; // height of the floor, m. In the headset the real floor
   }
 
-  /** isoBase = world point (m) the beam passes through at the start; right leg, supine, head towards -z. */
-  configure(isoBase, side = 'right') {
-    this.isoBase = isoBase.clone();
+  /** isoBase = world point (m) the beam passes through at the start; right leg, supine, head towards -z.
+   *  from = the side of the leg on which the machine stands: 'medial' on the page, 'lateral' in the headset, where the surgeon stands medial. */
+  configure(isoBase, side = 'right', from = 'medial') {
+    this.isoBase = isoBase.clone(); this.turned = from === 'lateral' ? -1 : 1; // -1: the machine is turned half round
     this.sideSign = side === 'right' ? 1 : -1;
     this.dLat = new THREE.Vector3(-this.sideSign, 0, 0); // lateral
-    this.e1 = this.dLat.clone().negate();                // medial: towards the C-arm
+    this.e1 = this.dLat.clone().multiplyScalar(-this.turned); // towards the machine
     this.nC = new THREE.Vector3().crossVectors(this.e1, UP);
     this.E = new THREE.Matrix4().makeBasis(this.e1, UP, this.nC);
     this.apply();
@@ -200,7 +203,7 @@ export class CArm {
     const sleeve = iso.clone().addScaledVector(sx, C_R);
     this.support.matrix.makeBasis(sx, UP, sz).setPosition(sleeve);
     this.support.matrixWorldNeedsUpdate = true;
-    const h = sleeve.y;
+    const h = sleeve.y - this.floor;
     this.column.scale.y = h - 0.2;
     this.column.position.set(0.09 + this.armLen + 0.1, -(h - 0.2) / 2, 0);
     this.base.position.set(0.09 + this.armLen + 0.1, -h + 0.14, 0);
@@ -259,7 +262,8 @@ export class CArm {
     const det = iso.clone().addScaledVector(d, SID - SOD);
     // the picture is fixed to the detector, as on a real C-arm, so it changes smoothly at every angle:
     // AP = hip up, patient's left on the right; orbiting to the lateral keeps hip up, front of the knee on the left
-    const u = b.clone(), v = new THREE.Vector3().crossVectors(d, b);
+    // machine on the lateral side: the picture is turned half round, so hip up again; its lateral has the front of the knee on the right
+    const u = b.clone().multiplyScalar(this.turned), v = new THREE.Vector3().crossVectors(d, u);
     const screen = this.screen(); // only names the view; it does not change the picture
     return { src, det, u, v, radius: DET_R / this.mag, screen };
   }

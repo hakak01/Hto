@@ -148,7 +148,7 @@ A two-plane (biplanar) medial opening wedge. The page finds all places again on 
 |---|---|
 | `app/cut.js` | The rules of the cut: places the plan, saws the surface, turns the lower piece, finds the angle for the target. The one place where the cut is defined |
 | `data/plan.json` | The numbers of the rules |
-| `tools/make_cut.py` | Writes `plan.json`, checks everything with separate code against the CT, makes pictures 12 to 16 (picture 17, old against new front cut, was made once by hand) |
+| `tools/make_cut.py` | Writes `plan.json`, checks everything with separate code against the CT, makes pictures 12 to 17 |
 
 | Rule | On this knee (varus 6 deg) | From |
 |---|---|---|
@@ -156,36 +156,52 @@ A two-plane (biplanar) medial opening wedge. The page finds all places again on 
 | Hinge height | tip of the fibular head, 17 mm below the lateral joint surface | upper level of the proximal tibiofibular joint, ESSKA consensus 2024, doi 10.1002/ksa.12273 (abstract only); not less than 13.3 mm, Yoshida 2023, doi 10.1007/s00167-023-07544-3 |
 | Hinge width | 10 mm to the lateral cortex, front view | 13 % of the plateau width, Osmani 2024, doi 10.1002/jeo2.70042 |
 | Direction | parallel to the medial slope (8.1 deg), hinge line straight front to back | keeps the slope, Moon 2015, doi 10.1016/j.arthro.2015.01.009 |
-| Front cut, height | 10 mm of bone on the tuberosity, 120 deg. Comes out 8 mm below the joint line | **our choice**: the usual 110 deg comes out only 2.3 mm below the joint line on this knee, and a 15 mm block at 120 deg only 1.7 mm. Nejima 2022 tested 110 and 120 deg |
-| Front cut, direction | runs in the direction of the first cut, so it comes out on the lateral side, 2 mm beyond the hinge line. It is turned 16 deg from the front view, lateral end further back (4 to 31 deg over all slider places; the page shows it) | **our choice**, see "The front cut was not complete" below |
-| Warnings | gap above 11 mm; hinge height under 13.3 mm; front cut less than 5 mm below the joint line | Lee 2021, doi 10.1177/23259671211035372; Yoshida 2023; the 5 mm is our own limit |
+| Front cut, direction | **parallel to the front cortex (decided by the user, as in the AO teaching video).** The line along the front cortex, from the shaft to the tuberosity, leans 7.0 deg forward. That makes 105 deg to the first cut (90 + 7.0 + 8.1) | AO video shown by the user ("~110 deg"); usual 100 to 110 deg (Vaziri 2025); "parallel to the tibial anterior margin", Jörgens 2022, doi 10.1177/10225536221101699 (this sentence read only in a web search extract) |
+| Front cut, depth | 12 mm behind that line. Comes out 9 mm below the joint line | our choice, **kept by the user**. At least 10 to 15 mm on the tuberosity (Vaziri 2025), but 14 mm comes out 3 mm below the joint line and 15 mm in the joint |
+| Front cut, lateral side | flat cut in the true front view, from cortex to cortex. **It comes out on the lateral side of the tuberosity (decided by the user)** and meets the first cut in a corner; from there the first cut goes on through the front cortex to the hinge, 12.5 mm | AO video; Nejima 2022 |
+| Warnings | gap above 11 mm; hinge height under 13.3 mm; front cut less than 5 mm below the joint line; less than 3 mm of bone in front of the start of the front cut | Lee 2021, doi 10.1177/23259671211035372; Yoshida 2023; the 5 mm and the 3 mm are our own limits |
 
-**The front cut was not complete (found by the user, now fixed).** Before, the front cut lay in the true front view. The first cut climbs to the lateral side, so the corner between the two cuts drifted forward and left through the front cortex, 7.4 mm before the hinge. The saw line made a V there and did not come out on the lateral side.
-Nejima 2022 (read in full, PMC8985367) found the same in 97 % of 110 knees: 9.4 mm of front cortex between the block and the hinge was still whole, 15.2 mm at 120 deg. If it is not cut, the hinge tilts and the slope falls. Turning the front cut by 8.4 deg (13.0 deg at 120 deg, range 0.8 to 22.9) brings it to the hinge. **But the authors advise against turning it on purpose**: the gap behind the tuberosity gets wider, the hinge may break, and the hinge or plateau may be damaged. The other way is a true front cut, and then the rest of the front cortex cut on its own. The page says this. With a narrow hinge or a low start (95 of 300 places) the front cut still comes out before the hinge; there the first cut goes on to the hinge.
+**The front cut, third version.** The first one lay in the front view at 120 deg: it leaned too far forward and left the bone too early, so its lateral part was only a small V. The second one was turned by 16 deg to reach the hinge. The user showed the AO teaching video: the cut is parallel to the front cortex, and the saw blade comes out on the lateral side of the tuberosity. Now it is so (picture 17). The corner between the two cuts is 23 mm long; measured roughly on the user's picture of the saw, about 23 mm too.
+Nejima 2022 (read in full, PMC8985367) describes the same shape: in 97 % of 110 knees the front cortex between the corner and the hinge has to be cut too, 9.4 mm (-1.5 to 20.3), 14.9 mm with a thinner block. If it stays whole, the hinge tilts and the slope falls. They advise against turning the front cut on purpose, which this version no longer does.
+
+**The block is thin on this knee.** The first cut meets the front cortex at the tuberosity line only 21 mm below the joint line, where the bone lies 8 mm behind the cortex line. So only 4.4 mm of bone is in front of the start of the front cut there (8 mm at its medial end). The page shows this number. With a high start and a high hinge it falls to 0 to 3 mm. A deeper cut gives a thicker block but comes out nearer to the joint:
+
+| Behind the cortex line | Bone in front of the start | Comes out below the joint line |
+|---|---|---|
+| 10 mm | 2.4 mm | 13.5 mm |
+| **12 mm (used)** | **4.4 mm** | **9.2 mm** |
+| 13 mm | 5.4 mm | 7.7 mm |
+| 14 mm | 6.4 mm | 2.8 mm |
+| 15 mm | 7.4 mm | 0 mm |
+
+**The user decided: keep the front cut as it is (picture 32).** Before that, the user had marked a green line for the front cut on a screenshot of the page. The camera of the screenshot was found again (the drawn saw line fits within 0.2 mm) and the green line was put on the 3D bone. Above the first cut it is the present front cut: a flat cut parallel to the cortex fits it with a mean error of 0.6 mm (largest 2.4 mm, at the medial side). On the lateral side it goes on 16 mm below the first cut. In that view its end lies on the guide wire, but the wire is deep in the bone; from the true front the line ends 13 mm below the wire. The choices were: A keep (lateral limb 8 mm); B start 45, hinge 25 mm (limb 13 mm, bone in front of the start 7.7 mm, but a low hinge); C front cut goes on past the first cut. No setting of the sliders brings the lateral corner lower than 25 mm below the joint line; the green line ends at 34 mm.
+
+More sources for the front cut and the hinge, found through PubMed (abstracts): Pape 2010, doi 10.1007/s00167-009-0929-3 ("110 degrees angulated anterior cut behind the tuberosity parallel to the ventral tibial shaft axis"); Kyung 2023, doi 10.1016/j.clinbiomech.2023.106027 (computer model: least stress at the lateral cortex with the hinge at the upper end of the tibiofibular joint, most with a lower hinge).
 
 Other papers on the hinge, found through PubMed (abstracts): Morita 2023, doi 10.1016/j.arthro.2022.07.018 (best about 15 mm below the lateral plateau in women, 20 mm in men); Nakamura 2017, doi 10.1302/0301-620X.99B10.BJJ-2017-0103.R1 (safest at the tibiofibular joint); Jo 2018, doi 10.1007/s00167-017-4526-6 (a hinge 1 cm lower raised the slope); Osmani 2024 (a wider hinge is more stable but breaks into the joint more often).
 
 | Varus, target | Wedge | Gap at the start point | Gap at the front corner | HKA, MPTA after |
 |---|---|---|---|---|
-| 6 deg, 50 % | 6.4 deg | 6.2 mm | 4.3 mm | 180.1, 86.9 |
-| 6 deg, 62.5 % | 9.3 deg | 9.0 mm | 6.3 mm | 182.8, 89.7 |
-| 12 deg, 62.5 % | 15.5 deg | 15.4 mm (warning) | 10.5 mm | 182.8, 89.7 |
+| 6 deg, 50 % | 6.4 deg | 6.2 mm | 3.9 mm | 180.1, 86.9 |
+| 6 deg, 62.5 % | 9.3 deg | 9.0 mm | 5.7 mm | 182.8, 89.7 |
+| 12 deg, 62.5 % | 15.5 deg | 15.4 mm (warning) | 9.5 mm | 182.8, 89.7 |
 
-Checks with separate code (`python tools/make_cut.py <folder> check`, `places`, `pictures`, `page`, `sliders`), 13 settings: five from 0.4 to 12 deg at the usual place, eight with other start heights and hinges:
+Checks with separate code (`python tools/make_cut.py <folder> check`, `places`, `pictures`, `page`, `sliders`, `front`), 13 settings: five from 0.4 to 12 deg at the usual place, eight with other start heights and hinges:
 
 | Check | Result |
 |---|---|
-| Start point, hinge, front cut, read again on the bent CT | within 0.05, 0.24 and 0.18 mm; saw depth within 0.2 mm; cut plane within 0.3 deg |
-| Where the front cut comes out on the lateral side, read on the bent CT | 0.1 to 0.9 mm apart; its turn from the front view within 0.2 deg |
+| Front cortex, read on the CT with separate code (picture 17) | 7.0 deg to the tibial axis, the same as on the surface. Front cut, measured on its cut face: 7.00 deg, 12.0 mm behind it, 105.1 deg to the first cut |
+| Start point, hinge, front cut, read again on the bent CT | within 0.05, 0.24 and 0.10 mm; saw depth within 0.2 mm; cut plane within 0.3 deg |
+| Corner between the two cuts, read on the bent CT | lateral end 0.1 to 0.8 mm apart, medial end 0.2 to 1.0 mm (the cortex runs flat along the cut there) |
 | Wedge angle for the target | same within 0.01 deg |
-| Opened surfaces against the CT opened with separate code | tibia mean 0.04 to 0.09 mm, 95 % under 0.2 mm; fibula mean 0.06 to 0.08 mm, 95 % under 0.2 mm |
+| Opened surfaces against the CT opened with separate code | tibia mean 0.04 to 0.10 mm, 95 % under 0.3 mm; fibula mean 0.06 to 0.08 mm, 95 % under 0.2 mm |
 | HKA and MPTA measured on the opened surface | 182.8 and 89.8 deg at 6 deg varus, 62.5 % |
 | Medial slope before and after | 8.3 -> 8.0 deg at 6 deg varus, 8.7 -> 7.8 at 12 |
 | Artery behind the cut (to the contrast) | page 12.8 mm, CT 12.5 mm. Other places: page 8.7 to 12.8, CT 9.5 to 12.5, up to 0.8 mm apart. Published mean 10.8 (6.9 to 16.5), Mori 2022, doi 10.1186/s43019-022-00154-2 |
-| Closed, overlapping | all closed, no bone overlaps another, no triangle goes through another. Also 300 places (0.4, 6 and 12 deg) all closed, wedge shut and open; 26 extreme places without overlap, narrowest gap tibia to fibula 0.6 mm, artery never nearer than 7.7 mm |
+| Closed, overlapping | all closed, no bone overlaps another, no triangle goes through another. Narrowest gap tibia to fibula 0.7 mm. Also 300 places (0.4, 6 and 12 deg) all closed, wedge shut and open, no cut-face triangles over each other |
 | Lines on the X-ray view, 24 settings | load line within 0.12 %, wedge angle 0.2 deg, gap 0.24 mm (the slope of the cut tilts them a little in the front view) |
 
-Limits: no stress, no hinge fracture, no plate. The bone bridge beside the hinge bends by a simple rule. The small piece of the tuberosity block beyond the hinge slides along the front cut. The fibula turns with the shaft and slides down by 0.9 mm (6 deg) to 1.7 mm (12 deg, 75 %), more with a wide hinge (3 mm at 20 mm), so that its head does not enter the plateau; that is a guess. The artery bends evenly beside the cut, also a guess. In the X-ray view the gap is plain soft tissue grey and the front cut is not drawn. The distance is to the contrast, not to the artery wall or the vein.
+Limits: no stress, no hinge fracture, no plate. The bone bridge beside the hinge bends by a simple rule. With a wide hinge (15 of the 300 places) a small piece of the tuberosity block lies beyond the hinge and slides along the front cut. The fibula turns with the shaft and slides down by 0.9 mm (6 deg) to 1.7 mm (12 deg, 75 %), more with a wide hinge (3 mm at 20 mm), so that its head does not enter the plateau; that is a guess. The artery bends evenly beside the cut, also a guess. In the X-ray view the gap is plain soft tissue grey and the front cut is not drawn. The distance is to the contrast, not to the artery wall or the vein.
 
 ## C-arm images: done
 
@@ -268,18 +284,64 @@ Limits: the grey of the bone is a simple rule from the CT numbers, not real X-ra
 
 Bixby and Khalifa were read in full, Ajuwon only as an abstract, all through PubMed.
 
+## Rod and box in the headset: built, waits for the test on the real Quest
+
+The button "Enter the headset view" is on `carm.html`. It works only in the browser of the Meta Quest 3. The real room stays visible. What to do is written on the page under the button.
+
+1. **Tip:** rod tip in a small dent, turn the hand for 5 seconds. **Axis:** rod in a tight hole, slide for 5 seconds.
+2. **Box:** touch the four corners of the long wall. The page knows a wall from three corners, so the fourth one shows the error in mm. Over 5 mm or 3 deg it says HIGH, over 15 mm it refuses.
+3. **Test:** the green line on the panel says how far the tip is from the wall and from the bone.
+
+- The wall is the medial cortex at the start point of the cut. It goes through the start point and follows the cortex 10 mm up and down. The leg turns to the wall by itself: 17.3 deg at varus 0.4, 9.2 deg at varus 6, 0.1 deg at varus 12.
+- Farther away the bone leaves the flat wall: the medial edge of the plateau and the medial condyle stand out of the box (picture 34). This is correct, a flat wall cannot follow the bone.
+- The room moves to the leg, never the leg. So the X-ray and its checks stay valid.
+- In the headset the C-arm stands on the lateral side, because the surgeon stands medial. AP is the same beam as on the page. The true lateral had to be found again: orbit 79, wig-wag -1.5. There the front of the knee is on the RIGHT of the picture; on the phone page it is on the left.
+- Rod and box are kept for the next visit, but the button says "check": the headset can lose its zero point, so test with the tip first.
+- Varus and wedge are set on the page, before entering.
+
+| File | What it is |
+|---|---|
+| `js/mr.js` | The headset view: screen, buttons, green frame on the wall, C-arm by hand, distance of the tip |
+| `js/box.js` | The wall on the bone, and the leg on the real box |
+| `js/calib.js`, `js/xr.js`, `js/panel.js` | Tip, axis and corners; controllers; buttons. From `hakak01/Distal-femur`, shortened and changed |
+| `tools/quest_test.js`, `tools/quest_steps.js` | The test on a simulated Quest 3 |
+
+Checks on the simulated Quest (pictures 33 to 35). The simulated rod and box have a known true place:
+
+| Check | Result |
+|---|---|
+| Perfect hands | tip 0.00 mm, axis 0.00 deg, start point 0.00 mm from the middle of the wall |
+| Medial cortex within 10 mm of the start point | at most 1.54 mm from the wall (varus 6). It is the curve of the bone |
+| Varus 0.4, 12, and 6 with a 9 mm wedge | start point 0.00 mm; cortex at most 1.24, 1.31 and 1.69 mm |
+| Calm hands (tracking shakes 0.2 mm, 0.1 deg; corners 0.5 mm wrong) | tip 0.02 mm, axis 0.04 deg, leg 0.09 mm and 0.18 deg wrong. The page says 1.4 mm |
+| Normal hands (0.5 mm, 0.3 deg; corners 1.5 mm wrong) | tip 0.12 mm, axis 0.20 deg, leg 0.29 mm and 0.57 deg wrong. The page says 4.2 mm |
+| Bad hands (1.5 mm, 0.8 deg; corners 3 mm wrong) | tip 0.65 mm wrong, the box is refused |
+| Distance of the tip on the panel against a separate calculation with all triangles | within 0.05 mm |
+| All buttons, both hands, wrong order, wrong corner, moved rod, new visit, lost zero point | all work or give a warning |
+
+The shaking in these tests is a guess of Claude, not a measurement.
+
+Checks of the new lateral X-ray (picture 36):
+
+| Check | Result |
+|---|---|
+| Both condyles on top of each other, less than 5 mm (Bixby 2023, doi 10.1177/23259671231164670) | 0.3 mm at the back, 0.2 mm at the lower edge |
+| Page against an X-ray calculated from the original CT file | mean 0.18 mm, 95 % 0.55 mm; 56 % of the edge points could be measured |
+| AP from the lateral side against the AP of the page | no difference |
+| Old C-arm checks (true AP and lateral, movements, room) made again | as before, largest error 0.16 mm |
+
+**Not known: the accuracy on the real Quest 3.** No published test of its controllers was found. For the Quest 2, Carnevale 2022 (doi 10.3390/s22155511) found 13.5 +/- 6.6 mm error over a way of 500 mm, and up to 1.1 deg. A way of a few cm should be better, but this must be tested with the real rod and box.
+
 ## Next step
 
 The whole plan with its nine steps is in `SPEC.md`. The order is:
 
-1. **Step 4:** match the real rod (fixed to the controller) and the cardboard box filled with rice in the headset. Reuse the code of `hakak01/Distal-femur`
+1. **Test of step 4 by the user** on the real Quest 3 with the real rod and box. Needed from the user: the number on the Box button, and what the green line says when the tip touches the wall from two directions
 2. **Step 5:** guide pins and hinge check. Version 1 is ready after this step
 
 ## Later
 
 - Start height: is 40 mm below the medial joint surface right for this knee, or another height?
-- Front cut: keep it turned so that it reaches the hinge, or a true front cut with the rest of the front cortex cut on its own (Nejima 2022)?
-- Front cut: a slider for its angle and the thickness of the block, or a cut that goes down behind the tuberosity (distal biplanar)?
 - A plate, and what happens when the hinge breaks.
 
 ## How to run the tools
@@ -307,7 +369,7 @@ The varus slider (the X-ray step needs the original scan from `compare_knees.py 
 The cut (no download needed, each step about a minute):
 
     pip install shapely
-    python tools/make_cut.py <folder> numbers        (then check, places, pictures, page, sliders)
+    python tools/make_cut.py <folder> numbers        (then check, places, pictures, page, sliders, front)
 
 The C-arm images (no download needed, each step about a minute; the checks can run side by side):
 
@@ -315,6 +377,13 @@ The C-arm images (no download needed, each step about a minute; the checks can r
     python tools/make_carm.py <folder> volume        (then skin, shots, the checks; the list is at the top of the file)
     node tools/carm_page.js <folder> phone           (then small, sideways, computer, sides: tests every button and slider)
     python tools/make_carm.py <folder> pictures
+
+The headset view (each step under a minute; not more than 4 at once):
+
+    npm install iwer@2.10.0                          (in a folder outside this repo)
+    node tools/quest_test.js <out folder> <folder with node_modules/iwer> exact      (then noise, hands, panel, again, places, pictures)
+    python tools/make_carm.py <folder> check_d far   (then check_a far)
+    python tools/make_carm.py <folder> pictures 33,34,35,36       (first copy mr_*.png from the out folder)
 
 After a change to `knee_surfaces.glb`, run `surfaces` again, then `volume` of `make_carm.py`. Do not round the numbers: that makes tiny triangles cross.
 

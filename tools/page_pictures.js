@@ -1,6 +1,6 @@
 // Pictures of the simulator page, made through its own buttons. Used by: python tools/make_varus.py <work_dir> pictures
 // and by: python tools/make_cut.py <work_dir> pictures
-// node tools/page_pictures.js <folder> [cut | places]
+// node tools/page_pictures.js <folder> [cut | places | front]
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), out = process.argv[2];
 const kind = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg' };
@@ -31,6 +31,16 @@ const srv = http.createServer((q, r) => {
       said.push([q, await p.evaluate(() => ['gap', 'wa', 'pct', 'placenote'].map(i => document.getElementById(i).textContent))]);
     }
     fs.writeFileSync(out + '/places.json', JSON.stringify(said));
+    return finish();
+  }
+  if (process.argv[3] === 'front') {                                                     // the front cut close by: from the medial side, and from the front and lateral side (as in the AO pictures of the saw)
+    await p.setViewportSize({ width: 1500, height: 1500 }); await set(6); await p.click('#p-fibula'); await p.click('#p-artery'); await p.waitForTimeout(700);
+    const box = await p.locator('#bones').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2, k = box.height / 360;       // OrbitControls: the height of the window is one full turn
+    for (const [name, view, dx, dy] of [['medial', 'Medial', 0, 0], ['corner', 'Front', 38, 0], ['lateral', 'Front', 62, 0]]) {
+      await open(0); await p.click('#v-' + view); await p.mouse.move(x, y);
+      await p.mouse.down(); await p.mouse.move(x + dx * k, y + dy * k, { steps: 6 }); await p.mouse.up();
+      for (const o of [0, 1]) { await open(o); await shot('#knee', `front_${name}_${o}`); }
+    }
     return finish();
   }
   if (process.argv[3] === 'cut') {

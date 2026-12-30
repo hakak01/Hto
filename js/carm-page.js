@@ -18,7 +18,7 @@ const MOVES = {
 const LEG = { varus: ['Leg varus', 0.5, v => v.toFixed(1) + '°'], gap: ['Open wedge', 0.5, v => v ? v.toFixed(1) + ' mm' : 'closed'] };
 
 async function start() {
-  const renderer = new THREE.WebGLRenderer({ canvas: $('room'), antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas: $('room'), antialias: true, alpha: true }); renderer.xr.enabled = true;          // alpha: in the headset the real room shows through
   const [leg, glb, skin] = await Promise.all([
     LegCT.load(renderer, 'data/', window.Bend, window.Cut, (n, all) => { $('wait').textContent = `Loading the CT, ${(n / 1e6).toFixed(1)} of ${(all / 1e6 || 3.8).toFixed(1)} MB`; }),
     new GLTFLoader().loadAsync('data/knee_surfaces.glb'), new GLTFLoader().loadAsync('data/leg_skin.glb')]);
@@ -29,12 +29,12 @@ async function start() {
   const scene = new THREE.Scene(), joint = new THREE.Vector3(0, HEIGHT, 0), limb = new THREE.Group(); scene.background = new THREE.Color(0x1b262d); scene.fog = new THREE.Fog(0x1b262d, 3.5, 8);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa6ae, 2.4)); const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(-1, 2, 1); scene.add(sun);
   limb.scale.setScalar(0.001); limb.position.copy(joint); limb.add(body.root); scene.add(limb);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ color: 0x33434c, roughness: 1 })); floor.rotation.x = -Math.PI / 2; scene.add(floor);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ color: 0x33434c, roughness: 1 })); floor.rotation.x = -Math.PI / 2; scene.add(floor); const room = [floor];
   { // the table, flat as in the scanner: it touches the lowest point of the skin
     const p = body.part.skin.mesh.geometry.attributes.position.array, R = leg.varus.axes, back = new THREE.Vector3(R[0][1], -R[1][1], -R[2][1]); let low = -1e9;       // "back" of the patient, knee frame
     for (let i = 0; i < p.length; i += 3) low = Math.max(low, p[i] * back.x - p[i + 1] * back.y - p[i + 2] * back.z);
     const top = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.03, 0.95), new THREE.MeshStandardMaterial({ color: 0x4a6472, roughness: 0.8, transparent: true, opacity: 0.55, depthWrite: false }));
-    top.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), back); top.position.copy(joint).addScaledVector(back, low * 0.001 + 0.017).add(new THREE.Vector3(0, 0, 0.08)); scene.add(top);
+    top.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), back); top.position.copy(joint).addScaledVector(back, low * 0.001 + 0.017).add(new THREE.Vector3(0, 0, 0.08)); scene.add(top); room.push(top);
   }
 
   /* ---- the C-arm ---- */
@@ -52,14 +52,14 @@ async function start() {
   turn.target.set(0.12, HEIGHT - 0.02, 0.05); cam.position.set(-1.75, HEIGHT + 1.25, 2.1); turn.minDistance = 0.4; turn.maxDistance = 6; turn.update(); turn.saveState();
   let paint = true; turn.addEventListener('change', () => { paint = true; }); turn.addEventListener('start', () => { $('reset').hidden = false; });
   $('reset').onclick = () => { turn.reset(); $('reset').hidden = true; };
-  const fit = () => { const w = $('room').clientWidth || 1, h = $('room').clientHeight || 1; renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h > 1.2 ? 32 : 2 * THREE.MathUtils.radToDeg(Math.atan(0.40 / Math.min(1.1, w / h))); cam.updateProjectionMatrix(); paint = true; };
+  const fit = () => { if (renderer.xr.isPresenting) return; const w = $('room').clientWidth || 1, h = $('room').clientHeight || 1; renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h > 1.2 ? 32 : 2 * THREE.MathUtils.radToDeg(Math.atan(0.40 / Math.min(1.1, w / h))); cam.updateProjectionMatrix(); paint = true; };
   new ResizeObserver(fit).observe($('room'));
   const tags = [[$('head'), new THREE.Vector3(0, HEIGHT, -0.52)], [$('foot'), new THREE.Vector3(0, HEIGHT - 0.02, 0.62)]];
   const tag = () => { for (const [el, at] of tags) { const p = at.clone().project(cam), w = $('room').clientWidth, h = $('room').clientHeight; el.style.transform = `translate(${Math.min(w - 44, Math.max(4, (p.x + 1) / 2 * w - 20)).toFixed(0)}px, ${Math.min(h - 26, Math.max(4, (1 - p.y) / 2 * h - 12)).toFixed(0)}px)`; } };
 
   /* ---- what the page knows ---- */
   const state = { varus: leg.varus.slider.start_deg, gap: 0, live: false, plan: false }, time = {};
-  let t0 = 0, moved = true, wanted = true, clock = 0, glow = 0, last = 0, shot = null, asked = null;        // shot: from where the picture on the screen was taken
+  let mr = null, posed = 0, t0 = 0, moved = true, wanted = true, clock = 0, glow = 0, last = 0, shot = null, asked = null;        // shot: from where the picture on the screen was taken
   const place = () => ['orbit', 'tilt', 'wig', 'up', 'head', 'med'].map(k => carm.state[k].toFixed(2)).join() + '/' + carm.mag;
 
   const show = () => {
@@ -70,7 +70,7 @@ async function start() {
     $('zoom').textContent = `Zoom ${carm.mag}×`;
     const busy = moved || leg.job, old = shot && shot.place !== place() && !state.live;
     $('note').textContent = busy ? 'Working' : old ? 'Old picture' : state.live ? 'Live' : ''; $('note').className = busy ? 'busy' : old ? 'old' : 'live'; $('shoot').className = old && !busy ? 'due' : '';
-    ray.scale.set(DET_R / carm.mag, 1, DET_R / carm.mag); paint = true;
+    ray.scale.set(DET_R / carm.mag, 1, DET_R / carm.mag); paint = true; mr?.changed();
   };
 
   /* ---- the plan on the X-ray: lines in space, seen from the tube, on the picture that is on the screen ---- */
@@ -91,7 +91,7 @@ async function start() {
   }
 
   drr.onImage = v => {
-    $('film').getContext('2d').drawImage(drr.canvases[v], 0, 0); shot = asked || { place: '', beam: beam(), plan: body.plan }; drawPlan();
+    $('film').getContext('2d').drawImage(drr.canvases[v], 0, 0); shot = asked || { place: '', beam: beam(), plan: body.plan }; app.pictures++; drawPlan();
     if (t0) { time.total = performance.now() - t0; t0 = 0; $('time').textContent = `New shape and X-ray: ${(time.total / 1000).toFixed(1)} s`; }
     document.body.dataset.ready = '1'; $('wait').hidden = true; show();
   };
@@ -107,6 +107,9 @@ async function start() {
   $('zoom').onclick = () => { carm.mag = { 1: 1.5, 1.5: 2, 2: 1 }[carm.mag]; wanted = true; show(); };
   $('plan').onclick = () => { state.plan = !state.plan; if (state.plan && !body.plan && !moved && !leg.job) { body.update(true); if (shot) shot.plan = body.plan; } body.showPlan(state.plan); drawPlan(); show(); };
 
+  /* ---- the headset view (js/mr.js) uses all of this ---- */
+  const app = window.carmPage = { leg, body, drr, carm, state, time, beam, THREE, renderer, scene, cam, turn, limb, joint, room, fit, onFilm, pictures: 0, shoot: () => { wanted = true; }, get shot() { return shot; }, get idle() { return !moved && !wanted && !leg.job && !drr.busy && !carm.anim; } };       // also for the checks in tools/
+
   const loop = now => {
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
     if (carm.anim) { carm.update(dt); if (state.live) wanted = true; show(); }
@@ -118,12 +121,12 @@ async function start() {
       drr.shoot(carm.screen(), asked.beam, { cyl: [] }, { label: carm.viewName(), angles: carm.angleText() + (carm.mag > 1 ? `  ×${carm.mag}` : '') });
     }
     drr.tick();
-    if (glow > 0) { glow -= dt; paint = true; } ray.material.opacity = glow > 0 ? 0.4 : 0.12;
-    if (paint) { paint = false; renderer.render(scene, cam); tag(); }
-    requestAnimationFrame(loop);
+    if (glow > 0) { glow -= dt; paint = true; } ray.material.opacity = glow > 0 ? 0.4 : renderer.xr.isPresenting ? 0 : 0.12;          // in the headset the field is seen only while the X-ray is on
+    if (renderer.xr.isPresenting) { mr.update(dt); if (carm.version !== posed) { posed = carm.version; if (state.live) wanted = true; show(); } renderer.render(scene, cam); }          // moved by hand
+    else if (paint) { paint = false; renderer.render(scene, cam); tag(); }
   };
-  window.carmPage = { leg, body, drr, carm, state, time, beam, THREE, renderer, scene, cam, turn, onFilm, get shot() { return shot; }, get idle() { return !moved && !wanted && !leg.job && !drr.busy && !carm.anim; } };       // for the checks in tools/
-  fit(); show(); requestAnimationFrame(loop);
+  fit(); show(); renderer.setAnimationLoop(loop);
+  import('./mr.js').then(m => m.setupHeadset(app)).then(got => { mr = app.mr = got; document.body.dataset.mr = got ? 'ready' : 'no'; }).catch(e => { $('mr').onclick = () => { $('mr-note').textContent = 'The headset view could not be loaded: ' + e.message; }; console.error(e); });
 }
 
 $('moves').innerHTML = Object.entries(MOVES).map(([k, [name]]) => row(k, name, ...LIMITS[k], 0.5)).join('');

@@ -1,6 +1,6 @@
 """The plan of the cut for a medial opening wedge osteotomy (HTO), and the checks against the CT.
 
-Usage:  python tools/make_cut.py <work_dir> <step>      steps: numbers, check, places, pictures, page   (each about a minute)
+Usage:  python tools/make_cut.py <work_dir> <step>      steps: numbers, check, places, pictures, page, sliders, front   (each about a minute)
 
 numbers   -> data/plan.json    the rules for the cut (entry, hinge, front cut, warnings), from this knee and from published papers
 check     cuts and opens the CT itself with separate code and compares it with the bone that the page cuts (app/cut.js)
@@ -8,6 +8,7 @@ places    the same check with other start heights and hinges (the three sliders 
 pictures  -> pictures/12, 13    the plan and the open wedge on the CT
 page      -> pictures/14, 15    the page from the four sides and its X-ray view, with the drawn lines measured
 sliders   -> pictures/16        the page with other start heights and hinges, from the four sides
+front     -> pictures/17        the front cut against the front cortex read on the CT, and where it comes out on the lateral side
 
 The leg is first bent into varus (app/bend.js, tools/make_varus.py). All places are found again on the bent bone for each setting.
 """
@@ -28,6 +29,28 @@ import make_varus as mv                                         # noqa: E402
 PLAN = os.path.join(sk.DATA, 'plan.json')
 
 
+def front_cortex(points=None):
+    """The line along the front cortex in the side view (AO picture of the front cut): it touches the tuberosity and the shaft below it.
+    points: y, z of the front outline; without them the outline of the saved surface. Tilt to the tibial axis (deg, forwards going up), and the two points it touches."""
+    if points is None:
+        import trimesh
+        f, t = mv.Frame(), mv.page_surfaces()['tibia']
+        t = trimesh.Trimesh(f.local(t.vertices), t.faces, process=False)
+        z = np.arange(-195, -30, 1.0)
+        points = np.array([[trimesh.intersections.mesh_plane(t, [0, 0, 1], [0, 0, h]).reshape(-1, 3)[:, 1].min(), h] for h in z])
+    i = points[:, 0][points[:, 1] > -60].argmin() + np.flatnonzero(points[:, 1] > -60)[0]       # the front-most point of the tuberosity
+    for _ in range(20):                                                      # the line rolls on to the shaft, then on the tuberosity, until it rests
+        low = np.flatnonzero(points[:, 1] < -90)
+        tilt = np.arctan2(points[low, 0] - points[i, 0], points[i, 1] - points[low, 1])
+        k = low[tilt.argmin()]
+        t = tilt.min()
+        j = (points @ [np.cos(t), np.sin(t)] + 1e9 * (points[:, 1] < -60)).argmin()
+        if j == i:
+            break
+        i = j
+    return float(np.degrees(t)), points[i], points[k]
+
+
 def numbers(work):
     s, v = json.load(open(os.path.join(sk.DATA, 'surfaces.json'))), json.load(open(os.path.join(sk.DATA, 'varus.json')))
     L, M = s['landmarks'], s['measured_on_surfaces']
@@ -42,8 +65,8 @@ def numbers(work):
         fibula_tip_x_mm=L['fibula_tip']['tibia_frame_mm'][0],
         slope_deg=M['medial_slope_deg'],
         tuberosity_x_mm=L['tibial_tuberosity']['tibia_frame_mm'][0],
-        flange_mm=10.0, ascending_deg=120.0,
-        gap_warning_mm=11.0, hinge_height_warning_mm=13.3, front_exit_warning_mm=5.0,
+        cortex_tilt_deg=round(front_cortex()[0], 1), tuberosity_z_mm=[-60, -30], block_mm=12.0,
+        gap_warning_mm=11.0, hinge_height_warning_mm=13.3, front_exit_warning_mm=5.0, front_base_warning_mm=3.0,
         bridge_deg=80.0, soft_mm=[20.0, -30.0])
     json.dump(out, open(PLAN, 'w'), indent=1)
     print(json.dumps(out, indent=1))
@@ -135,19 +158,24 @@ class Plan:
         x = rule['tuberosity_x_mm']                                          # the front cortex in the cut, at the tuberosity
         p = self.H + self.m * (x - self.H[0]) / self.m[0]
         self.front = p - self.a * edge(ct, f, p[None], -self.a, 45)[0]
-        self.B = self.front + rule['flange_mm'] * self.a
-        t = np.radians(rule['ascending_deg'])
-        self.u = np.cos(t) * self.a + np.sin(t) * np.array([0, np.sin(s), np.cos(s)])
-        self.p = unit(np.cross(self.u, self.m))                              # square to the front cut, which runs in the direction of the first cut
-        self.p = self.p * np.sign(self.p[1])                                 # backwards
+        t = np.radians(rule['cortex_tilt_deg'])                              # the front cut: true front view, parallel to the front cortex, "block" mm behind the line that touches the tuberosity
+        self.p, self.u = np.array([0, np.cos(t), np.sin(t)]), np.array([0, -np.sin(t), np.cos(t)])
+        X, Z = np.meshgrid(np.arange(-20, 6, 1.0), np.arange(rule['tuberosity_z_mm'][0], rule['tuberosity_z_mm'][1], 1.0))
+        q = np.stack([X, 0 * X - 18, Z], -1).reshape(-1, 3)
+        q[:, 1] -= edge(ct, f, q, [0, -1, 0], 28)
+        self.skin = ndi.median_filter((q @ self.p).reshape(X.shape), 3).min()
+        self.base = self.skin + rule['block_mm'] - self.front @ self.p
+        self.B = self.front + self.a * self.base / (self.a @ self.p)
+        self.c = unit(np.cross(self.p, self.n))                              # along the corner between the two cuts, to the medial side
+        self.c = self.c * np.sign(self.c[0])
 
     def front_end(self, ct, f):
-        """Where the corner between the two cuts meets the lateral or front cortex, on the CT, and how far beyond the hinge line."""
-        p = self.B + self.m * ((self.H - self.B) @ self.m + 14)                # inside the bone, 14 mm before the hinge line
-        r = np.arange(0, 36, 0.05)
-        h = ndi.gaussian_filter1d(np.maximum(ct(f.world(p - self.m * r[:, None])), 0), 8)
-        r = r[np.flatnonzero((h[:-1] > 170) & (h[1:] <= 170))[-1]]             # the last fall from bone to soft tissue: the cortex is thin here
-        return p - self.m * r, r - 14
+        """Where the corner between the two cuts comes out on the lateral and on the medial side, on the CT, and how far before the hinge line."""
+        r, out = np.arange(0, 36, 0.05), []
+        for way in (-self.c, self.c):
+            h = ndi.gaussian_filter1d(np.maximum(ct(f.world(self.B + way * r[:, None])), 0), 8)
+            out.append(self.B + way * r[np.flatnonzero((h[:-1] > 170) & (h[1:] <= 170))[-1]])          # the last fall from bone to soft tissue: the cortex is thin here
+        return out[0], out[1], (out[0] - self.H) @ self.m
 
     def upper(self, q):
         return ((q - self.H) @ self.n > 0) & ((q - self.B) @ self.p > 0)
@@ -212,11 +240,10 @@ def leg_after(js, plan, ankle, angle):
 
 def cap_overlap(q, g):
     from shapely import polygons, area, union_all
-    t = q['c0.p'][q['c.f'][q['c.w'][q['c.f'][:, 0]] == 0]]
+    t = q['c0.p'][q['c.f']]
     nn = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
     out = 0.0
-    first = -(nn @ g['n']) > 0.95 * np.linalg.norm(nn, axis=1)
-    for k in (first, ~first):                                                # first cut, front cut
+    for k in (-(nn @ w) > 0.95 * np.linalg.norm(nn, axis=1) for w in (g['n'], g['p'])):     # first cut, front cut, both on the upper piece: its faces look the other way than n and p
         a = t[k][0][0]
         w = nn[k][np.linalg.norm(nn[k], axis=1).argmax()]
         w = w / np.linalg.norm(w)
@@ -270,10 +297,10 @@ def check_one(work, varus, target, *place):
     d = lambda a, b: float(np.linalg.norm(np.asarray(a) - b))
     say.append(f'plan, page against bent CT: start point {np.round(g["E"], 1)} / {np.round(P.E, 1)} (sideways {abs(g["E"][0] - P.E[0]):.2f} mm), hinge {np.round(g["H"], 1)} / {np.round(P.H, 1)} ({d(g["H"], P.H):.2f} mm),'
                f' saw depth {g["depth"]:.1f} / {P.depth:.1f}, front cut starts {np.abs((g["B"] - P.B) @ P.p):.2f} mm apart, cuts tilted {np.degrees(np.arccos(min(1, g["n"] @ P.n))):.2f} deg apart')
-    F1, F2 = P.front_end(bent, f)
-    line = np.cross(P.p, [0, 0, 1])                                          # the front cut in a level section
-    turned = np.degrees(np.arcsin(-line[1] * np.sign(line[0]) / np.linalg.norm(line)))
-    say.append(f'where the front cut comes out on the lateral side, page {np.round(g["corner"][1], 1)}, bent CT {np.round(F1, 1)} ({d(g["corner"][1], F1):.2f} mm apart); beyond the hinge line by {-g["short"]:.1f} / {F2:.1f} mm; highest point {-g["exit"]:.1f} mm below the joint line; turned from the front view by {g["turn"]:.1f} / {turned:.1f} deg')
+    F1, F0, F2 = P.front_end(bent, f)
+    say.append(f'corner between the two cuts, page / bent CT: lateral end {np.round(g["corner"][1], 1)} / {np.round(F1, 1)} ({d(g["corner"][1], F1):.2f} mm apart), medial end {np.round(g["corner"][0], 1)} / {np.round(F0, 1)} ({d(g["corner"][0], F0):.2f} mm apart); '
+               f'the lateral end lies {g["short"]:.1f} / {F2:.1f} mm before the hinge line')
+    say.append(f'front cut: line along the front cortex {abs(g["skin"] - P.skin):.2f} mm apart, bone in front of its start {g["base"]:.1f} / {P.base:.1f} mm, {g["angle"]:.1f} deg to the first cut, highest point {-g["exit"]:.1f} mm below the joint line')
     x, z, _ = U.axis(mv.TOP - js['points']['ankle_centre'][2])
     ankle, hip = np.array([x, js['points']['ankle_centre'][1], z]), np.array(js['points']['hip_centre'])
     lo, hi = 0.0, 0.7
@@ -509,7 +536,110 @@ def sliders(work):
               os.path.join(mv.ROOT, 'pictures', '16_other_places.jpg'), marks)
 
 
-STEPS = dict(sliders=sliders, numbers=numbers, check=check, places=places, pictures=pictures, page=page)
+def front(work):
+    """Picture 17: is the front cut parallel to the front cortex, and is it complete on the lateral side? The front cortex is read on the bent CT, from the shaft to the plateau."""
+    from PIL import Image, ImageDraw, ImageFont
+    d = os.path.join(work, 'page')
+    os.makedirs(d, exist_ok=True)
+    pages = subprocess.Popen(['node', os.path.join(mv.ROOT, 'tools', 'page_pictures.js'), d, 'front'])
+    f, S = mv.Frame(), mv.page_surfaces()
+    q, said = page_cut(S, f, work, 6.0, 62.5)
+    g, rule = said['g'], json.load(open(PLAN))
+    bent = mv.BentCT(said['now']['turn'], f)
+    P = Plan(bent, f, rule)
+    # the front-most bone at each level, on the CT: from inside the bone forwards, in many sagittal planes
+    U, zs, pts = mv.Unbend(said['now']['turn']), np.arange(-190, -5, 1.0), []
+    for z in zs:
+        x = U.axis(z)[0] + np.arange(-14, 15, 1.0)
+        a = np.stack([x, 0 * x - (12 if z < -90 else 18), 0 * x + z], 1)
+        pts.append([(a[:, 1] - edge(bent, f, a, [0, -1, 0], 28)).min(), z])
+    pts = np.array(pts)
+    pts[:, 0] = ndi.median_filter(pts[:, 0], 3)
+    tilt, tub, shaft = front_cortex(pts)
+    A = trimesh_front(q, g)
+    print(f'front cortex read on the CT: {tilt:.1f} deg to the tibial axis, touches the tuberosity {-tub[1]:.0f} mm and the shaft {-shaft[1]:.0f} mm below the joint line')
+    print(f'front cut measured on the cut face of the page: {A[0]:.2f} deg to the tibial axis in the side view, {A[1]:.2f} deg from the true front view, flat within {A[2]:.4f} mm; first cut {A[3]:.1f} deg; between them {A[4]:.1f} deg')
+    line = np.array([np.cos(np.radians(tilt)), np.sin(np.radians(tilt))])
+    face = A[5]
+    print(f'front cut behind the line along the front cortex read on the CT: {(face[:, [1, 2]] @ line - tub @ line).min():.1f} to {(face[:, [1, 2]] @ line - tub @ line).max():.1f} mm')
+    # side view through the whole bone: the brightest point along each line from medial to lateral
+    mm, y0, y1, z0, z1 = 0.2, -52, 42, -165, 14
+    Y, Z = np.meshgrid(np.arange(y0, y1, mm), np.arange(z1, z0, -mm))
+    im = np.full(Y.shape, -1000.0)
+    for x in np.arange(-30, 30, 1.5):
+        im = np.maximum(im, bent(f.world(np.stack([0 * Y + x + np.interp(Z, zs, [U.axis(z)[0] for z in zs]), Y, Z], -1))))
+    im = np.repeat(ck.grey(im, (-150, 1700))[..., None], 3, 2).astype(np.uint8)
+    k = 2
+    im = Image.fromarray(im).resize((im.shape[1] * k, im.shape[0] * k), Image.LANCZOS)
+    dr, px = ImageDraw.Draw(im), lambda y, z: ((y - y0) / mm * k, (z1 - z) / mm * k)
+    font = lambda n: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', n)
+    say = lambda p, t, c=(255, 255, 255), n=22: dr.text(p, t, c, font(n), stroke_width=3, stroke_fill=(0, 0, 0))
+
+    def dashed(a, b, c, w=4):
+        a, b = np.array(px(*a)), np.array(px(*b))
+        n = int(np.linalg.norm(b - a) // 14)
+        for i in range(0, n, 2):
+            dr.line([tuple(a + (b - a) * i / n), tuple(a + (b - a) * (i + 1) / n)], c, w)
+    for y, z in pts:
+        u = px(y, z)
+        dr.ellipse([u[0] - 2, u[1] - 2, u[0] + 2, u[1] + 2], (90, 220, 255))
+    at = lambda z, skin: (skin - z * line[1]) / line[0]
+    dashed((at(-160, tub @ line), -160), (at(8, tub @ line), 8), (255, 230, 80))
+    top, low = face[face[:, 2].argmax()], face[face[:, 2].argmin()]
+    dr.line([px(low[1], low[2]), px(top[1], top[2])], (255, 90, 200), 7)
+    dr.line([px(g['B'][1], g['B'][2]), px(g['back'][1], g['back'][2])], (255, 90, 200), 4)
+    say((12, 10), 'RIGHT tibia from the side, CT, varus 6 deg')
+    say((12, 40), 'brightest point across the bone', n=17)
+    say((12, 1090), f'yellow: front cortex {tilt:.1f} deg', (255, 230, 80))
+    say((12, 1120), f'pink: front cut {A[0]:.1f} deg', (255, 130, 215))
+    say((12, 1150), f'between the two cuts {A[4]:.0f} deg', (255, 130, 215))
+    say((12, 1180), 'blue: front cortex read on the CT', (90, 220, 255), 17)
+    say((12, im.height - 34), 'front', ck.YEL)
+    say((im.width - 70, im.height - 34), 'back', ck.YEL)
+    pages.wait()
+    rows, tiles = [], [('medial', 'from the medial side'), ('corner', 'from the front and lateral side'), ('lateral', 'more from the lateral side')]
+    h = im.height // 2 - 2
+    for o, word in ((0, 'saw line'), (1, 'wedge open 9.0 mm')):
+        row = []
+        for n, t in tiles:
+            a = Image.open(f'{d}/front_{n}_{o}.png').convert('RGB')
+            w, c = int(a.height * 0.2), (a.width // 2, int(a.height * 0.505))    # 350 mm high window: 0.4 of it is 140 mm; the cut lies in the middle
+            a = a.crop((c[0] - int(w * 0.62), c[1] - int(w * 0.62) - int(0.02 * a.height), c[0] + int(w * 0.62), c[1] + int(w * 0.62) - int(0.02 * a.height))).resize((h, h), Image.LANCZOS)
+            e = ImageDraw.Draw(a)
+            e.text((10, 8), f'R, {t}', (255, 224, 80), font(22), stroke_width=3, stroke_fill=(0, 0, 0))
+            e.text((10, 38), word, (255, 255, 255), font(19), stroke_width=3, stroke_fill=(0, 0, 0))
+            row.append(np.asarray(a))
+        rows.append(np.concatenate(row, 1))
+    right = np.concatenate([rows[0], np.zeros((im.height - 2 * h, rows[0].shape[1], 3), np.uint8), rows[1]], 0)
+    out = np.concatenate([np.asarray(im), np.zeros((im.height, 6, 3), np.uint8), right], 1)
+    js = ms.scan_json()
+    bar = Image.new('RGB', (out.shape[1], 46), (0, 0, 0))
+    ImageDraw.Draw(bar).text((10, 8), 'RIGHT knee: THE FRONT CUT IS PARALLEL TO THE FRONT CORTEX AND COMES OUT ON THE LATERAL SIDE', (255, 255, 255), font(24))
+    foot = Image.new('RGB', (out.shape[1], 30), (0, 0, 0))
+    ImageDraw.Draw(foot).text((10, 5), f"{js['patient_id']}. {js['licence']}, doi {js['doi']}. Pink: saw line, guide wire and hinge", (200, 200, 200), font(16))
+    Image.fromarray(np.concatenate([np.asarray(bar), out, np.asarray(foot)], 0)).save(os.path.join(mv.ROOT, 'pictures', '17_front_cut_parallel.jpg'), quality=88)
+
+
+def trimesh_front(q, g):
+    """The front cut as it lies on the page, from the corners of its cut face alone: tilt in the side view, turn from the front view, flatness, tilt of the first cut in the side view, angle between them, the points."""
+    c, w, F = q['c0.p'], q['c.w'], q['c.f']
+    n = np.cross(c[F[:, 1]] - c[F[:, 0]], c[F[:, 2]] - c[F[:, 0]])
+    size, plane = np.linalg.norm(n, axis=1), []
+    front = abs(n[:, 1]) > 0.7 * size
+    for k in (front, ~front):
+        p = c[np.unique(F[k & (size > 1e-6)])]
+        m = p.mean(0)
+        v = np.linalg.svd(p - m, full_matrices=False)[2][2]
+        plane.append((v, abs((p - m) @ v).max(), p))
+    (v, flat, p), (t, _, _) = plane
+    v, t = v * np.sign(v[1]), t * np.sign(t[2])
+    tilt = np.degrees(np.arctan2(v[2], v[1]))
+    turn = np.degrees(np.arctan2(v[0], v[1]))
+    first = np.degrees(np.arctan2(t[1], t[2]))
+    return tilt, turn, flat, first, 90 + tilt + first, p
+
+
+STEPS = dict(front=front, sliders=sliders, numbers=numbers, check=check, places=places, pictures=pictures, page=page)
 if __name__ == '__main__':
     os.makedirs(sys.argv[1], exist_ok=True)
     STEPS[sys.argv[2]](sys.argv[1])

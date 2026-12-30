@@ -22,11 +22,16 @@
  "fibula_tip_x_mm": -32.6,
  "slope_deg": 8.1,
  "tuberosity_x_mm": -8.1,
- "flange_mm": 10.0,
- "ascending_deg": 120.0,
+ "cortex_tilt_deg": 7.0,
+ "tuberosity_z_mm": [
+  -60,
+  -30
+ ],
+ "block_mm": 12.0,
  "gap_warning_mm": 11.0,
  "hinge_height_warning_mm": 13.3,
  "front_exit_warning_mm": 5.0,
+ "front_base_warning_mm": 3.0,
  "bridge_deg": 80.0,
  "soft_mm": [
   20.0,

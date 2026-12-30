@@ -1,6 +1,6 @@
 /* Takes X-rays with the real page (carm.html) for the checks in make_carm.py.
    node tools/carm_shots.js <folder> jobs.json
-   Each job: { name, varus, gap, orbit, tilt, wig, up, head, med, mag, room: true, beads: [[patient mm], ...] or null, png: true, cyl: [{a, b, r}] (knee frame, mm) }.
+   Each job: { name, varus, gap, orbit, tilt, wig, up, head, med, mag, far: true, room: true, beads: [[patient mm], ...] or null, png: true, cyl: [{a, b, r}] (knee frame, mm) }.
    Writes <name>.f32 (512 x 512, sum of the X-ray weakening), <name>.json (tube, detector, times) and, if asked, <name>.png (the picture on the screen),
    <name>.room.json (what the page shows: bones and skin in the room, knee frame mm; the C-arm model; the lines of the plan, in space and on the picture). */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
@@ -30,6 +30,7 @@ srv.listen(0, async () => {
       }
       const t0 = performance.now(); let t1 = t0;
       if (!leg.state || leg.state.varus !== j.varus || leg.state.gap !== j.gap) { leg.set(j.varus, j.gap); t1 = performance.now(); while (!leg.tick()); }
+      carm.configure(carm.isoBase, 'right', j.far ? 'lateral' : 'medial');              // far: the machine stands on the lateral side, as in the headset
       carm.set({ orbit: j.orbit, tilt: j.tilt || 0, wig: j.wig || 0, up: j.up || 0, head: j.head || 0, med: j.med || 0 }); carm.mag = j.mag || 1;
       const g = beam(), v = carm.screen();
       drr.shoot(v, g, { cyl: (j.cyl || []).map(c => ({ a: V(c.a), b: V(c.b), r: c.r })) }, { label: carm.viewName(), angles: carm.angleText() }); while (drr.busy) drr.tick();

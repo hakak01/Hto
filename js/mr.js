@@ -1,0 +1,140 @@
+// The headset view (Meta Quest 3, mixed reality) of the C-arm page: the leg on the real box, the C-arm in the real room, an X-ray monitor with buttons, the rod in the hand.
+// From hakak01/Distal-femur (setupMR in js/main.js), without drill, nail and screws. The surgeon stands on the medial side, so here the C-arm comes from the lateral side.
+import * as THREE from 'three';
+import { XRSystem, arSupported } from './xr.js';
+import { Panel } from './panel.js';
+import { RodCalib } from './calib.js';
+import { Box, wallOnBone } from './box.js';
+import { PRESETS } from './carm.js';
+
+const HOME = new THREE.Vector3(0.6, 0, 0.45), SKIN = { off: 0, faint: 0.3, solid: 1 };        // before the box is placed he stands here: medial to the leg, a little to the foot, clear of the X-ray tube
+
+/** how far a point is from the surface of the tibia, mm; below 0 = in the bone. Tibia frame */
+export function boneGauge(body) {
+  let geo = null, first, list; const tri = new THREE.Triangle(), hit = new THREE.Vector3(), n = new THREE.Vector3(), V = (a, i, out) => out.fromArray(a, 3 * i);
+  return p => {
+    const g = (body.sawn.visible ? body.sawn : body.part.tibia.mesh).geometry, a = g.attributes.position.array, idx = g.index.array, count = a.length / 3;
+    if (g !== geo) {                                                                          // which triangles meet at each point
+      geo = g; first = new Uint32Array(count + 1); list = new Uint32Array(idx.length);
+      for (const i of idx) first[i + 1]++; for (let i = 0; i < count; i++) first[i + 1] += first[i];
+      const next = first.slice(); idx.forEach((i, k) => { list[next[i]++] = k / 3 | 0; });
+    }
+    let best = 1e18, at = 0; for (let i = 0; i < count; i++) { const d = (a[3 * i] - p.x) ** 2 + (a[3 * i + 1] - p.y) ** 2 + (a[3 * i + 2] - p.z) ** 2; if (d < best) { best = d; at = i; } }
+    let mm = Infinity, sign = 1;
+    for (let k = first[at]; k < first[at + 1]; k++) {
+      const t = 3 * list[k]; V(a, idx[t], tri.a); V(a, idx[t + 1], tri.b); V(a, idx[t + 2], tri.c); tri.closestPointToPoint(p, hit); const d = hit.distanceTo(p);
+      if (d < mm - 1e-6) { mm = d; sign = tri.getNormal(n).dot(hit.sub(p)) > 0 ? -1 : 1; }
+    }
+    return sign * mm;
+  };
+}
+
+/** app: what js/carm-page.js gives */
+export async function setupHeadset(app) {
+  const { renderer, scene, cam, turn, carm, leg, body, limb, joint, state, room } = app, $ = id => document.getElementById(id), tell = m => { $('mr-note').textContent = m; };
+  if (!await arSupported()) { $('mr').onclick = () => tell('This works only in the browser of the Meta Quest 3. Open this page there.'); return null; }
+  const rig = new THREE.Group(); scene.add(rig);                                              // he and the real room. It moves, the leg does not
+  let skin = 'off', arm = true, key = '', line = '', wait = 0;
+
+  /* ---- the monitor: X-ray above, buttons below; a grip on either moves both ---- */
+  const pic = document.createElement('canvas'); pic.width = pic.height = 1024; const tex = new THREE.CanvasTexture(pic); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const monitor = new THREE.Group(), screen = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); monitor.visible = false; scene.add(monitor);
+  function drawScreen() {
+    const g = pic.getContext('2d'), note = $('note').textContent; g.drawImage($('film'), 0, 0, 1024, 1024); g.drawImage($('lines'), 0, 0);
+    if (note) { g.font = '600 34px system-ui, sans-serif'; g.textAlign = 'left'; const w = g.measureText(note).width + 28; g.fillStyle = '#ffd770'; g.fillRect(12, 962, w, 50); g.fillStyle = '#201800'; g.fillText(note, 26, 998); }
+    tex.needsUpdate = true;
+  }
+  const calib = () => xr.calib, box = () => calib().box, doing = k => (calib().armed || calib().cap?.kind) === k, tap = id => () => $(id).click();       // tap: the same as the button of the page
+  const btn = (n, label, onPress, more) => ({ type: 'button', x: 10 + (n % 3) * 130, y: 12 + Math.floor(n / 3) * 76, w: 120, h: 66, size: 20, label, onPress, ...more });
+  const text = (y, label, color) => ({ type: 'label', x: 14, y, w: 372, h: 26, size: 20, label, get color() { return color?.(); } });
+  const half = k => { const words = (calib().msg || (calib().err() === 'none' ? 'Start with Tip, then Axis, then Box' : box().old ? 'Do Box again, or check that the green frame lies on the box' : '')).split(' '); let a = ''; while (words.length && (a + ' ' + words[0]).length <= 37) a = `${a} ${words.shift()}`.trim(); return k ? words.join(' ') : a; };
+  const alarm = () => /HIGH|lost|redo|moved\.|Wrong/i.test(calib().msg) ? '#ff8a7a' : '#ffe08a';
+  const xr = new XRSystem(renderer, rig, cam, () => [panel], () => arm && !hidden() ? handles : [], () => [screen]); xr.calib = new RodCalib(xr);
+  const move = move => { rig.attach(monitor); move(); rig.updateMatrixWorld(true); scene.attach(monitor); carm.floor = rig.position.y; carm.apply(); };          // the monitor stays where it is in the real room; the C-arm stands on the real floor
+  const place = (c, q) => move(() => {
+    const w = wallOnBone(leg), B = new THREE.Matrix4().makeBasis(...w.axes.map(a => new THREE.Vector3(...a)));
+    rig.quaternion.setFromRotationMatrix(B).multiply(q.clone().invert());                    // the wall of the box = the wall on the bone
+    rig.position.fromArray(w.at).multiplyScalar(0.001).add(joint).sub(c.clone().applyQuaternion(rig.quaternion)); app.wall = w; frame();
+  });
+  xr.calib.box = new Box(xr.calib, place, () => rig.worldToLocal(cam.getWorldPosition(new THREE.Vector3())));
+  const panel = new Panel({ width: 0.4, height: 0.51, items: [
+    btn(0, 'X-ray', tap('shoot'), { color: '#2f6fb3' }), btn(1, 'Live', tap('live'), { active: () => state.live }), btn(2, () => $('zoom').textContent, tap('zoom')),
+    btn(3, 'AP', tap('AP')), btn(4, 'Lateral', tap('LAT')), btn(5, () => $('plan').textContent, tap('plan'), { active: () => state.plan }),
+    btn(6, () => `Skin: ${skin}`, () => { setSkin({ off: 'faint', faint: 'solid', solid: 'off' }[skin]); }), btn(7, () => `C-arm: ${arm ? 'on' : 'off'}`, () => { arm = !arm; }), btn(8, 'Exit', () => xr.exit(), { color: '#7a2f2f' }),
+    btn(9, () => `Tip: ${calib().err()}`, () => calib().arm('tip'), { size: 19, active: () => doing('tip') }), btn(10, () => `Axis: ${calib().axisErr()}`, () => calib().arm('axis'), { size: 19, active: () => doing('axis') }),
+    btn(11, () => `Tune: ${calib().tune || 'off'}`, () => calib().nextTune(), { size: 19, active: () => calib().tune }),
+    btn(12, () => `Box: ${box().label()}`, () => calib().arm('box'), { size: 19, active: () => doing('box') }), btn(13, () => `Fit: ${box().name()}`, () => box().nextAxis(), { size: 16 }),
+    btn(14, () => box().side(-1), () => box().nudge(-1), { size: 13, w: 57 }), btn(14, () => box().side(1), () => box().nudge(1), { size: 13, x: 333, w: 57 }),
+    text(396, () => half(0), alarm), text(422, () => half(1), alarm), text(456, () => line, () => '#9fe6b8')] });
+  panel.mesh.position.y = -0.465; screen.userData.moveRoot = panel.mesh.userData.moveRoot = monitor; monitor.add(screen, panel.mesh);
+  xr.calib.onChange = () => panel.draw();
+
+  /* ---- the green frame: the wall of the box and the start point, so that he sees whether they lie on the real box ---- */
+  const green = new THREE.MeshBasicMaterial({ color: 0x3ddc84 }), wall = new THREE.Group(); wall.visible = false; rig.add(wall);
+  const bars = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.002, 1, 0.002), green); wall.add(m); return m; }); wall.add(new THREE.Mesh(new THREE.SphereGeometry(0.0025, 16, 12), green));
+  function frame() {
+    const d = box().data; wall.visible = !!d; if (!d) return; wall.position.fromArray(d.c); wall.quaternion.fromArray(d.q);
+    bars.forEach((m, i) => { const s = i % 2 ? 1 : -1; if (i < 2) { m.position.set(0, s * d.high / 2, 0); m.rotation.x = Math.PI / 2; m.scale.y = d.long; } else { m.position.set(0, 0, s * d.long / 2); m.scale.y = d.high; } });
+  }
+
+  /* ---- hands: ring (detector) and tube turn the C-arm, the bar slides it. The hand with the rod grabs nothing ---- */
+  const handle = (mode, radius, worldPos, grab) => ({ id: mode, radius, worldPos, grab: pose => grab(pose.pos), move: pose => { if (carm.grab?.mode === mode) carm.dragTo(pose.pos); }, release: () => { if (carm.grab?.mode === mode) carm.release(); }, highlight: on => carm.highlight(mode, on) });
+  const handles = [handle('ring', 0.26, o => carm.ringWorld(o), p => carm.grabRing(p)), handle('tube', 0.24, o => carm.ringWorld(o, 'tube'), p => carm.grabRing(p, 'tube')), handle('bar', 0.16, o => carm.barWorld(o), p => carm.grabBar(p))];
+  xr.keep = s => s === calib().right() && !!calib().load(s);
+  const hidden = () => !!(calib().armed || calib().cap);                                      // while he measures, nothing virtual is in the way
+  const mat = body.skinMat, was = { opacity: mat.opacity };
+  function setSkin(k) { skin = k; mat.opacity = SKIN[k]; mat.visible = k !== 'off'; mat.transparent = k !== 'solid'; mat.depthWrite = k === 'solid'; mat.needsUpdate = true; }
+
+  /* ---- sticks and buttons. Left stick: 10 degrees per second, up lifts the detector, right swings it to his right (head). Right stick: Tune. Left X: X-ray, left Y: AP or lateral ---- */
+  const down = {};
+  function hands(dt) {
+    const side = h => xr.controllers.find(c => c.source?.handedness === h && !c.source.hand), axes = s => { const a = s?.source.gamepad?.axes; return a?.length >= 4 && !s.moving ? a : null; };
+    const L = side('left'), right = calib().tune && axes(side('right')), ax = axes(L), pressed = i => { const on = !!L?.source.gamepad?.buttons[i]?.pressed, first = on && !down[i]; down[i] = on; return first; };
+    if (right) calib().nudge(right[2], -right[3], dt, cam);
+    if (ax && !carm.grab) { const k = Math.abs(ax[2]) > Math.abs(ax[3]) ? 'wig' : 'orbit', v = k === 'wig' ? -ax[2] : ax[3]; if (Math.abs(v) > 0.2) carm.set({ [k]: carm.state[k] + v * 10 * dt }); }
+    if (pressed(4)) $('shoot').click(); if (pressed(5) && !carm.grab) $(carm.screen() === 'AP' ? 'LAT' : 'AP').click();
+  }
+
+  /* ---- how far the rod tip is from the wall of the box and from the bone: the test of the match ---- */
+  const gauge = boneGauge(body);
+  app.measure = () => {
+    const s = calib().right(), tip = s?.grip.visible && calib().tipWorld(s); if (!tip) return null;
+    const d = box().data, w = d && rig.worldToLocal(tip.clone()).sub(new THREE.Vector3().fromArray(d.c)).applyQuaternion(new THREE.Quaternion().fromArray(d.q).invert()).multiplyScalar(1000);       // in the axes of the wall, mm
+    return { tip, wall: w ? w.x : null, bone: gauge(body.root.worldToLocal(tip.clone())) };
+  };
+  function report() {
+    const m = box().data && !hidden() && app.measure(); let t = '';
+    if (m && Math.abs(m.wall) < 100 && Math.abs(m.bone) < 100) t = `Tip: ${Math.abs(m.wall).toFixed(0)} mm ${m.wall < -0.5 ? 'past' : 'to'} wall, ${Math.abs(m.bone).toFixed(0)} mm ${m.bone < -0.5 ? 'in' : 'to'} bone`;
+    if (t !== line) { line = t; panel.draw(); }
+  }
+
+  /** called for every picture of the headset */
+  function update(dt) {
+    xr.update(dt); hands(dt);
+    limb.visible = !hidden(); carm.root.visible = arm && !hidden(); wall.visible = !!box().data && !doing('box');
+    if ((wait -= dt) < 0) { wait = 0.15; report(); }
+  }
+  /** called when the page has something new to show */
+  function changed() { if (!renderer.xr.isPresenting) return; const k = [app.pictures, state.plan, $('note').textContent, $('zoom').textContent, state.live].join(); if (k !== key) { key = k; drawScreen(); panel.draw(); } }
+
+  /* ---- into the headset and back ---- */
+  const page = {};
+  xr.onStart = () => {
+    Object.assign(page, { pos: cam.position.clone(), quat: cam.quaternion.clone(), fov: cam.fov, sky: scene.background, fog: scene.fog, carm: { ...carm.state }, presets: { ...PRESETS } });
+    turn.enabled = false; rig.add(cam); for (const o of room) o.visible = false; scene.background = scene.fog = null; monitor.visible = true; setSkin(skin);
+    Object.assign(PRESETS, { AP: leg.notes.c_arm.from_lateral.AP, LAT: leg.notes.c_arm.from_lateral.LAT }); carm.configure(carm.isoBase, 'right', 'lateral'); carm.set({ ...PRESETS.AP, up: 0, head: 0, med: 0 });
+    xr.setHome(HOME, Math.atan2(HOME.x, HOME.z - 0.05)); xr.goHome(); carm.floor = 0; carm.apply();
+    monitor.position.set(0, 1.45, 1.05); monitor.scale.setScalar(1); monitor.lookAt(HOME.x, 1.45, HOME.z);
+    calib().msg = ''; box().restore(); frame(); key = ''; app.shoot(); tell('');
+    renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { box().old = true; calib().say('The headset moved its zero point. Press Box to redo'); });
+  };
+  xr.onEnd = () => {
+    for (const c of xr.controllers) { xr.drop(c); c.moving = null; } calib().armed = false; calib().cap = null; carm.release();
+    scene.add(cam); cam.position.copy(page.pos); cam.quaternion.copy(page.quat); cam.fov = page.fov; cam.zoom = 1; turn.enabled = true;
+    for (const o of room) o.visible = true; scene.background = page.sky; scene.fog = page.fog; monitor.visible = wall.visible = false; limb.visible = carm.root.visible = true;
+    mat.opacity = was.opacity; mat.visible = mat.transparent = true; mat.depthWrite = false; mat.needsUpdate = true;
+    Object.assign(PRESETS, page.presets); carm.floor = 0; carm.configure(carm.isoBase); carm.set(page.carm); app.fit(); app.shoot();
+  };
+  $('mr').onclick = () => { if (!xr.session) xr.enter().catch(e => tell(`The headset view did not start: ${e.message}`)); };
+  return { xr, rig, monitor, panel, update, changed, place, wall };
+}
