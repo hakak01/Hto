@@ -36,5 +36,51 @@
  "soft_mm": [
   20.0,
   -30.0
- ]
+ ],
+ "pins": {
+  "note": "The check of the guide pins. safe and edge: from, to. Outside edge = unsafe. Published: start, hinge, thick. Own choice, room for the hand and the headset: rest, tilt, twist, apart",
+  "thick_mm": 2.5,
+  "length_mm": 150.0,
+  "most": 2,
+  "least_in_mm": 10.0,
+  "start_mm": {
+   "safe": [
+    35,
+    50
+   ],
+   "edge": [
+    30,
+    55
+   ]
+  },
+  "hinge_mm": {
+   "safe": [
+    15,
+    25
+   ],
+   "highest": 13.3
+  },
+  "rest_mm": {
+   "safe": [
+    -3,
+    5
+   ],
+   "edge": [
+    -6,
+    12
+   ]
+  },
+  "tilt_deg": {
+   "safe": 7,
+   "edge": 15
+  },
+  "twist_deg": {
+   "safe": 4,
+   "edge": 8
+  },
+  "apart_mm": {
+   "safe": 10,
+   "edge": 6
+  }
+ }
 }

@@ -332,12 +332,61 @@ Checks of the new lateral X-ray (picture 36):
 
 **Not known: the accuracy on the real Quest 3.** No published test of its controllers was found. For the Quest 2, Carnevale 2022 (doi 10.3390/s22155511) found 13.5 +/- 6.6 mm error over a way of 500 mm, and up to 1.1 deg. A way of a few cm should be better, but this must be tested with the real rod and box.
 
+## Guide pins and hinge check: built, waits for the test on the real Quest
+
+In the headset, after Tip, Axis and Box: put the rod tip on the wall of the box, hold the RIGHT trigger, push the rod into the rice, let go. The pin stays in the bone. Two pins. The card beside the X-ray has the buttons "Check pins" and "Take one out" (also right B).
+
+- Letting go of the trigger shakes the rod. So the pin takes the mean place of the rod from 0.3 to 0.12 s before that.
+- A pin is seen on the next X-ray, as in theatre, or at once with Live. It is steel in the X-ray: a cylinder in the calculation from the CT, not a drawing.
+- Short buzz: the pin is in. Long buzz: through the far cortex. Two buzzes: not put in, and the card says why.
+- No pin before Tip, Axis and Box, none with an open wedge. A new varus or wedge takes the pins out. After Exit the pins stay, and `carm.html` can check them too.
+- If Tip, Axis or Box had a high error, the check says "not sure".
+
+| File | What it is |
+|---|---|
+| `app/pins.js` | The rules of the check. The one place where they are defined |
+| `data/plan.json`, "pins" | The limits |
+| `js/pins.js` | The pins in the room and on the X-ray, the drill, the words of the result |
+| `tools/make_pins.py` | The checks against the CT and pictures 37 to 40 |
+
+| What is judged | Safe | Unsafe | From |
+|---|---|---|---|
+| Start on the medial cortex, below the medial joint surface | 35 to 50 mm | above 30, below 55 mm | 4 cm, Vaziri 2025, doi 10.22038/ABJS.2025.81222.3703; 4 to 5 cm, Hinterwimmer 2014, doi 10.1007/s00064-013-0269-9; 35 mm, Nejima 2022, doi 10.1186/s12891-022-05283-z. The outer 5 mm are our own |
+| Hinge, 10 mm before the lateral cortex, below the lateral joint surface | 15 to 25 mm | above 13.3 mm, or below the widest part of the fibular head (32 to 36 mm here) | Yoshida 2023, doi 10.1007/s00167-023-07544-3; Morita 2023, doi 10.1016/j.arthro.2022.07.018; Nakamura 2017, doi 10.1302/0301-620X.99B10.BJJ-2017-0103.R1; Han 2013, doi 10.1007/s00167-011-1706-7 (cadavers). 25 mm = lower end of the tibiofibular joint on this knee |
+| End of the pin | 5 mm before to 3 mm through the lateral cortex | 12 mm before, 6 mm through, or out at the front, the back or in the joint | "should end at the lateral tibial cortex", peroneal nerve: Vaziri 2025. The mm are our own |
+| Slope of the two pins against the medial plateau | within 7 deg | above 15 deg | parallel to the slope: Vaziri 2025. The degrees are our own |
+| Pins parallel / distance | within 4 deg / 10 mm | above 8 deg / under 6 mm | our own. Vaziri 2025 puts the second pin about 2 cm behind the first |
+
+Vaziri and Nejima were read in full, the others as abstracts, all through PubMed. The limits of our own leave room for the hand and for the tracking of the headset.
+
+Checks (36 sets of pins, good and bad, at varus 0.4, 6 and 12; the other side is separate Python code on the bent CT):
+
+| Check | Result |
+|---|---|
+| Shadow of the pin on the X-ray against its place in space, AP and lateral (picture 37) | sideways mean 0.02, worst 0.08 mm; direction worst 0.16 deg; tip mean 0.05, worst 0.28 mm |
+| Tip of the pin to the outer face of the far cortex (picture 38) | mean 0.10, worst 0.45 mm. Two pins that run along the surface could not be compared: at one the edge of the CT lies 0.34 mm from the surface of the page, at the other the CT shows no clear edge |
+| Start height | mean 0.04, worst 0.46 mm |
+| Hinge height | mean 0.11, worst 0.73 mm |
+| Slope | worst 0.08 deg |
+| Widest part of the fibular head, below the lateral joint surface | CT 32.8, 34.3, 36.3 mm; page 32.3, 34.3, 36.4 mm |
+| Same word (safe, borderline, unsafe) on the page and on the CT | 36 of 36 |
+| Where a pin goes in and comes out, 295 random pins, against another program | the same |
+| Simulated Quest, perfect hand, trigger let go with a 5 mm jerk | tip and direction 0.00 off |
+| Calm hand (as in the table above, 3 mm jerk), 12 pins | tip mean 0.28, worst 0.56 mm; direction worst 0.25 deg. All six pairs "safe" |
+| Normal hand, 12 pins | tip mean 0.76, worst 1.18 mm; direction worst 0.70 deg. All six pairs "safe" |
+| Bad hand | the page refuses the box, so no pin can be put in |
+| Wrong use: third pin, no box, wedge open, trigger in the air, rod not seen, button under the ray | all refused with a reason |
+
+Limits: the numbers of the hands are a guess, not a measurement on the real Quest. The rod in the rice may bend or slip. The check looks at the pins only: the depth of the saw and the direction of the hinge line come with the cut (step 6).
+
 ## Next step
 
 The whole plan with its nine steps is in `SPEC.md`. The order is:
 
 1. **Test of step 4 by the user** on the real Quest 3 with the real rod and box. Needed from the user: the number on the Box button, and what the green line says when the tip touches the wall from two directions
-2. **Step 5:** guide pins and hinge check. Version 1 is ready after this step
+2. **Test of step 5 by the user:** two pins with the real rod in the rice. Needed: what the card says, and whether the pin on the X-ray lies where the rod was
+3. The user confirms or changes the limits of the check (table above)
+4. **Step 6:** flat cut and tuberosity cut by hand, with the distance to the artery
 
 ## Later
 
@@ -384,6 +433,12 @@ The headset view (each step under a minute; not more than 4 at once):
     node tools/quest_test.js <out folder> <folder with node_modules/iwer> exact      (then noise, hands, panel, again, places, pictures)
     python tools/make_carm.py <folder> check_d far   (then check_a far)
     python tools/make_carm.py <folder> pictures 33,34,35,36       (first copy mr_*.png from the out folder)
+
+The guide pins (each step under a minute; the three shots can run side by side):
+
+    python tools/make_pins.py <folder> shots 0       (then shots 1, shots 2, check, xray, limits)
+    node tools/quest_test.js <folder> <folder with node_modules/iwer> pins           (then drill_calm, drill_normal, drill_bad, pin_pictures)
+    python tools/make_pins.py <folder> pictures
 
 After a change to `knee_surfaces.glb`, run `surfaces` again, then `volume` of `make_carm.py`. Do not round the numbers: that makes tiny triangles cross.
 

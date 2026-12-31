@@ -1,10 +1,11 @@
 // The headset view (Meta Quest 3, mixed reality) of the C-arm page: the leg on the real box, the C-arm in the real room, an X-ray monitor with buttons, the rod in the hand.
-// From hakak01/Distal-femur (setupMR in js/main.js), without drill, nail and screws. The surgeon stands on the medial side, so here the C-arm comes from the lateral side.
+// From hakak01/Distal-femur (setupMR in js/main.js), without nail and screws. The rod is the drill for the two guide pins (js/pins.js): hold the right trigger, push, let go. The surgeon stands on the medial side, so here the C-arm comes from the lateral side.
 import * as THREE from 'three';
 import { XRSystem, arSupported } from './xr.js';
 import { Panel } from './panel.js';
 import { RodCalib } from './calib.js';
 import { Box, wallOnBone } from './box.js';
+import { RodDrill } from './pins.js';
 import { PRESETS } from './carm.js';
 
 const HOME = new THREE.Vector3(0.6, 0, 0.45), SKIN = { off: 0, faint: 0.3, solid: 1 };        // before the box is placed he stands here: medial to the leg, a little to the foot, clear of the X-ray tube
@@ -31,7 +32,7 @@ export function boneGauge(body) {
 
 /** app: what js/carm-page.js gives */
 export async function setupHeadset(app) {
-  const { renderer, scene, cam, turn, carm, leg, body, limb, joint, state, room } = app, $ = id => document.getElementById(id), tell = m => { $('mr-note').textContent = m; };
+  const { renderer, scene, cam, turn, carm, leg, body, pins, limb, joint, state, room } = app, $ = id => document.getElementById(id), tell = m => { $('mr-note').textContent = m; };
   if (!await arSupported()) { $('mr').onclick = () => tell('This works only in the browser of the Meta Quest 3. Open this page there.'); return null; }
   const rig = new THREE.Group(); scene.add(rig);                                              // he and the real room. It moves, the leg does not
   let skin = 'off', arm = true, key = '', line = '', wait = 0;
@@ -49,7 +50,7 @@ export async function setupHeadset(app) {
   const text = (y, label, color) => ({ type: 'label', x: 14, y, w: 372, h: 26, size: 20, label, get color() { return color?.(); } });
   const half = k => { const words = (calib().msg || (calib().err() === 'none' ? 'Start with Tip, then Axis, then Box' : box().old ? 'Do Box again, or check that the green frame lies on the box' : '')).split(' '); let a = ''; while (words.length && (a + ' ' + words[0]).length <= 37) a = `${a} ${words.shift()}`.trim(); return k ? words.join(' ') : a; };
   const alarm = () => /HIGH|lost|redo|moved\.|Wrong/i.test(calib().msg) ? '#ff8a7a' : '#ffe08a';
-  const xr = new XRSystem(renderer, rig, cam, () => [panel], () => arm && !hidden() ? handles : [], () => [screen]); xr.calib = new RodCalib(xr);
+  const xr = new XRSystem(renderer, rig, cam, () => [panel, card], () => arm && !hidden() ? handles : [], () => [screen]); xr.calib = new RodCalib(xr);
   const move = move => { rig.attach(monitor); move(); rig.updateMatrixWorld(true); scene.attach(monitor); carm.floor = rig.position.y; carm.apply(); };          // the monitor stays where it is in the real room; the C-arm stands on the real floor
   const place = (c, q) => move(() => {
     const w = wallOnBone(leg), B = new THREE.Matrix4().makeBasis(...w.axes.map(a => new THREE.Vector3(...a)));
@@ -68,6 +69,12 @@ export async function setupHeadset(app) {
     text(396, () => half(0), alarm), text(422, () => half(1), alarm), text(456, () => line, () => '#9fe6b8')] });
   panel.mesh.position.y = -0.465; screen.userData.moveRoot = panel.mesh.userData.moveRoot = monitor; monitor.add(screen, panel.mesh);
   xr.calib.onChange = () => panel.draw();
+  /* ---- beside it the card of the guide pins, with the result of the check ---- */
+  const row = i => ({ type: 'label', x: 16, y: 172 + 26 * i, w: 370, h: 26, size: 18, label: () => pins.lines[i]?.text ?? '', get color() { return pins.lines[i]?.color; } });
+  const card = new Panel({ width: 0.4, height: 0.4, items: [
+    { type: 'label', x: 16, y: 10, w: 370, h: 30, size: 24, weight: 600, label: () => pins.title }, { type: 'button', x: 10, y: 46, w: 185, h: 60, size: 20, label: 'Check pins', color: '#2f6fb3', onPress: tap('pins-check') }, { type: 'button', x: 205, y: 46, w: 185, h: 60, size: 20, label: 'Take one out', onPress: tap('pins-out') },
+    { type: 'label', x: 16, y: 112, w: 370, h: 26, size: 18, label: () => pins.msg, get color() { return '#ffe08a'; } }, { type: 'label', x: 16, y: 138, w: 370, h: 34, size: 28, weight: 700, label: () => pins.word, get color() { return pins.color; } }, ...Array.from({ length: 8 }, (_, i) => row(i))] });
+  card.mesh.position.x = -0.41; card.mesh.userData.moveRoot = monitor; monitor.add(card.mesh);
 
   /* ---- the green frame: the wall of the box and the start point, so that he sees whether they lie on the real box ---- */
   const green = new THREE.MeshBasicMaterial({ color: 0x3ddc84 }), wall = new THREE.Group(); wall.visible = false; rig.add(wall);
@@ -95,6 +102,31 @@ export async function setupHeadset(app) {
     if (pressed(4)) $('shoot').click(); if (pressed(5) && !carm.grab) $(carm.screen() === 'AP' ? 'LAT' : 'AP').click();
   }
 
+  /* ---- the drill: hold the right trigger, the pin follows the rod; let go, it stays. Right B takes the last pin out. A long buzz: through the far cortex; a short one: the pin is in ---- */
+  const drill = new RodDrill(), knows = () => { const s = calib().right(); return s && calib().loadDir(s) && box().data && !box().old ? s : null; };
+  const doubt = () => { const a = calib().read(); return a?.[3] > 2 ? 'Tip' : a?.[7] > 2 ? 'Axis' : box().label() === 'HIGH' ? 'Box' : ''; };              // the pin is not sure if one of these had a high error
+  /** the rod as a pin, tibia frame, or null */
+  app.rod = () => {
+    const s = knows(); if (!s || !s.grip.visible) return null; const tip = body.root.worldToLocal(calib().tipWorld(s)), q = body.root.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(s.grip.getWorldQuaternion(new THREE.Quaternion()));
+    return { tip: tip.toArray(), dir: calib().loadDir(s).applyQuaternion(q).normalize().toArray() };
+  };
+  function drilling(dt) {
+    const s = calib().right(), b = s?.source.gamepad?.buttons, on = !!b?.[0]?.pressed, first = on && !down.drill, out = !!b?.[5]?.pressed; down.drill = on;
+    if (out && !down.out && !drill.on && !hidden()) { pins.takeOut(); xr.pulse(s, 0.4, 40); if (state.live) app.shoot(); } down.out = out;
+    if (first && !s.hit && !s.held && !hidden() && !down.busy && calib().load(s)) {
+      const why = !knows() ? (calib().loadDir(s) ? 'Do Box first' : 'Do Axis and Box first') : pins.full ? 'Two pins are in. Take one out first' : pins.open ? 'Close the wedge first' : '';
+      if (why) { pins.msg = why; pins.changed(); calib().fail(s, calib().msg); } else { drill.start(); pins.result = null; pins.msg = 'Push the pin in. Let go to leave it there'; pins.changed(); }
+    }
+    down.busy = hidden();                                                                    // the trigger that starts Tip, Axis or Box does not drill
+    if (!drill.on) return;
+    if (hidden() || !s) { drill.on = false; pins.hold(null); return; }
+    const now = drill.follow(app.rod(), dt);
+    if (!on) { const pin = drill.end(); if (pin) pin.doubt = doubt(); const n = pins.add(pin); if (n) xr.pulse(s, 1, 60); else calib().fail(s, calib().msg); if (state.live) app.shoot(); return; }
+    pins.hold(now); if (!now || (drill.look -= dt) > 0) return; drill.look = 0.06;           // looking for the far cortex takes a moment, so not in every picture
+    const p = pins.path(now), far = !!p && p.rest < -1; if (far && drill.last === false) xr.pulse(s, 0.8, 200); if (p) drill.last = far;
+    if (state.live && !(drill.seen && Math.hypot(...now.tip.map((v, i) => v - drill.seen[i])) < 1)) { drill.seen = now.tip; app.shoot(); }
+  }
+
   /* ---- how far the rod tip is from the wall of the box and from the bone: the test of the match ---- */
   const gauge = boneGauge(body);
   app.measure = () => {
@@ -110,12 +142,12 @@ export async function setupHeadset(app) {
 
   /** called for every picture of the headset */
   function update(dt) {
-    xr.update(dt); hands(dt);
+    xr.update(dt); hands(dt); drilling(dt);
     limb.visible = !hidden(); carm.root.visible = arm && !hidden(); wall.visible = !!box().data && !doing('box');
     if ((wait -= dt) < 0) { wait = 0.15; report(); }
   }
   /** called when the page has something new to show */
-  function changed() { if (!renderer.xr.isPresenting) return; const k = [app.pictures, state.plan, $('note').textContent, $('zoom').textContent, state.live].join(); if (k !== key) { key = k; drawScreen(); panel.draw(); } }
+  function changed() { if (!renderer.xr.isPresenting) return; const k = [app.pictures, state.plan, $('note').textContent, $('zoom').textContent, state.live, pins.title, pins.msg, pins.word].join(); if (k !== key) { key = k; drawScreen(); panel.draw(); card.draw(); } }
 
   /* ---- into the headset and back ---- */
   const page = {};
@@ -129,12 +161,12 @@ export async function setupHeadset(app) {
     renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { box().old = true; calib().say('The headset moved its zero point. Press Box to redo'); });
   };
   xr.onEnd = () => {
-    for (const c of xr.controllers) { xr.drop(c); c.moving = null; } calib().armed = false; calib().cap = null; carm.release();
+    drill.on = false; pins.hold(null); for (const c of xr.controllers) { xr.drop(c); c.moving = null; } calib().armed = false; calib().cap = null; carm.release();
     scene.add(cam); cam.position.copy(page.pos); cam.quaternion.copy(page.quat); cam.fov = page.fov; cam.zoom = 1; turn.enabled = true;
     for (const o of room) o.visible = true; scene.background = page.sky; scene.fog = page.fog; monitor.visible = wall.visible = false; limb.visible = carm.root.visible = true;
     mat.opacity = was.opacity; mat.visible = mat.transparent = true; mat.depthWrite = false; mat.needsUpdate = true;
     Object.assign(PRESETS, page.presets); carm.floor = 0; carm.configure(carm.isoBase); carm.set(page.carm); app.fit(); app.shoot();
   };
   $('mr').onclick = () => { if (!xr.session) xr.enter().catch(e => tell(`The headset view did not start: ${e.message}`)); };
-  return { xr, rig, monitor, panel, update, changed, place, wall };
+  return { xr, rig, monitor, panel, card, drill, update, changed, place, wall };
 }

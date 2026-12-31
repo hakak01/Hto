@@ -1,5 +1,52 @@
 /* The tests of tools/quest_test.js, one after the name of the test. */
 const start = t => Math.hypot(...t.start);
+/* the same three hands as in "noise", each alone: Tip, Axis and Box first, then six pairs of pins at the planned place */
+const drill = hand => async ({ run, enter, all, say, mm, p }) => {
+  await enter(); await run(() => { carmPage.mr.monitor.visible = false; });
+  for (const [name, move, deg, wrong, most] of [['calm', 0.2, 0.1, 0.5, 1.5], ['normal', 0.5, 0.3, 1.5, 3.5], ['bad', 1.5, 0.8, 3, 99]].filter(q => q[0] === hand)) {
+    const got = [], word = [];
+    for (let k = 0; k < 3; k++) {
+      await p.evaluate(([a, b]) => { play.noise = { mm: a, deg: b }; }, [move, deg]); await run(() => { carmPage.mr.monitor.visible = true; });
+      const s = k % 2 ? -1 : 1, w = [[1, 0.4, -0.6], [-0.7, 0.8, 0.5], [0.3, -1, 0.7], [-0.5, -0.4, -1]].map(v => v.map(q => q * wrong * s)); await all(w); if (!await run(() => !!carmPage.wall)) { word.push(await run(() => `the page refuses the box: ${carmPage.mr.xr.calib.msg}`)); continue; }
+      for (let j = 0; j < 2; j++) { const r = await run(async () => { const o = []; for (const [i, y] of [[0, -12], [1, 5]]) { const a = play.good(y); await play.drill(a, { jerk: 3 }); o.push(carmPage.pins.list[i] ? play.miss(i, a) : carmPage.pins.msg); } carmPage.pins.check(); const w = [carmPage.pins.result?.word ?? 'no pin: ' + carmPage.mr.xr.calib.msg, carmPage.pins.msg, ...carmPage.pins.lines.filter(q => q.grade).map(q => q.text)]; carmPage.pins.clear(''); return [o, w]; }); got.push(...r[0]); word.push(r[1].join(', ')); }
+    }
+    const ok = got.filter(q => q.tip !== undefined), top = k => mm(Math.max(...ok.map(q => Math.abs(q[k])))), mean = k => mm(ok.reduce((s, q) => s + Math.abs(q[k]), 0) / ok.length);
+    if (!ok.length) { say(name === 'bad', `${name}: no pin could be put in, because: ${word.join(' / ')}`); continue; }
+    say((ok.length === got.length || name === 'bad') && +top('tip') < most, `${name} (tracking shakes ${move} mm, ${deg} deg; corners touched ${wrong} mm wrong; 3 mm jerk): ${ok.length} pins, tip off by mean ${mean('tip')}, worst ${top('tip')} mm; direction mean ${mean('deg')}, worst ${top('deg')} deg`); console.log('      ' + word.map(w => w.replace(/, $/, '')).join(' / '));
+  }
+};
+const pictures = pins => async ({ run, enter, all, p, out, idle, say }) => {
+  const fs = require('fs');
+  await enter(); await run(() => {
+    const { THREE, mr } = carmPage, B = play.box, add = (g, c, o = {}) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, ...o })); mr.rig.add(m); return m; };
+    const box = play.realBox = add(new THREE.BoxGeometry(B.deep, B.high, B.long), 0xb58a5a, { transparent: true, opacity: 0.5 }); box.position.copy(play.at(-B.deep / 2, 0, 0)); box.quaternion.copy(B.q); const e = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: 0x5a3a18 })); box.add(e);
+    const table = play.realTable = add(new THREE.BoxGeometry(1.2, 0.03, 0.6), 0x7a8791); table.position.set(0.05, 0.75 - 0.015, -0.66);
+    const s = mr.xr.controllers.find(c => c.source?.handedness === 'right'), rod = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.15, 12), new THREE.MeshStandardMaterial({ color: 0x8b949b, metalness: 0.5, roughness: 0.4 })); rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), play.rod.dir); rod.position.copy(play.rod.tip).addScaledVector(play.rod.dir, -0.075);
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.07, 6, 12), new THREE.MeshStandardMaterial({ color: 0x2a2d30 })); body.rotation.x = Math.PI / 2; s.grip.add(rod, body);
+    /** a photo of the room, from a place in the room (m) */
+    play.photo = (from, to, fov = 40, S = 900) => { const { renderer, scene } = carmPage, c = new THREE.PerspectiveCamera(fov, 1, 0.01, 20), rt = new THREE.WebGLRenderTarget(2 * S, 2 * S, { samples: 0 }); rt.texture.colorSpace = THREE.SRGBColorSpace; mr.rig.add(c); c.position.set(...from); c.up.set(0, 1, 0).transformDirection(mr.rig.matrixWorld); c.lookAt(mr.rig.localToWorld(new THREE.Vector3(...to))); c.updateMatrixWorld(true);
+      const was = renderer.getRenderTarget(); renderer.xr.enabled = false; scene.background = new THREE.Color(0xc9d2d6); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, c); const px = new Uint8Array(16 * S * S); renderer.readRenderTargetPixels(rt, 0, 0, 2 * S, 2 * S, px); renderer.setRenderTarget(was); renderer.xr.enabled = true; scene.background = null; c.removeFromParent(); rt.dispose();
+      const k = document.createElement('canvas'); k.width = k.height = 2 * S; const g = k.getContext('2d'), im = g.createImageData(2 * S, 2 * S); for (let y = 0; y < 2 * S; y++) im.data.set(px.subarray((2 * S - 1 - y) * 8 * S, (2 * S - y) * 8 * S), y * 8 * S); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; g.putImageData(im, 0, 0); const q = document.createElement('canvas'); q.width = q.height = S; q.getContext('2d').drawImage(k, 0, 0, S, S); return q.toDataURL('image/png'); };
+  });
+  const photo = async (name, from, to, fov) => fs.writeFileSync(`${out}/mr_${name}.png`, Buffer.from((await p.evaluate(([a, b, c]) => play.photo(a, b, c), [from, to, fov])).split(',')[1], 'base64')), eyes = [0.02, 1.55, 0.08];
+  if (pins) {
+    await all(); await run(() => play.button('AP')); await p.waitForTimeout(1200); await idle();
+    await run(() => play.drill(play.good(-12))); await run(async () => { const a = play.good(5), d = play.real(a.tip.map((v, i) => v + 100 * a.dir[i])).sub(play.real(a.tip)).normalize(), at = b => play.hold(play.real(a.tip).addScaledVector(d, -b), d); at(0.08); await play.frames(3); quest.controllers.right.updateButtonValue('trigger', 1); for (const b of [0.06, 0.045, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03]) { at(b); await play.frames(2); } });
+    await photo('pin_1_drilling', [0.32, 1.12, -0.05], [0.03, 0.8, -0.46], 38); await run(async () => { quest.controllers.right.updateButtonValue('trigger', 0); await play.frames(3); await play.button('Take one out'); });
+    await run(() => play.drill(play.good(5))); await run(() => play.button('X-ray')); await idle(); await run(() => play.button('Check pins')); await run(async () => { play.hold(play.at(0.25, 0.1, 0.1), play.box.X.clone().negate()); await play.frames(6); });
+    await photo('pin_2_eyes', eyes, [-0.1, 0.98, -0.45], 80); await photo('pin_3_panel', [-0.1, 1.4, 0.1], [-0.95, 1.3, 0.02], 80);
+    await run(() => play.button('C-arm')); const c = await run(() => { play.realTable.visible = play.realBox.visible = false; carmPage.mr.wall.visible = false; carmPage.mr.monitor.visible = false; return { front: play.at(-0.03, 0.75, 0).toArray(), back: play.at(-0.03, -0.75, -0.04).toArray(), medial: play.at(0.75, 0, -0.02).toArray(), lateral: play.at(-0.75, 0, -0.02).toArray(), to: play.at(-0.03, 0, -0.02).toArray() }; });
+    for (const s of ['front', 'back', 'medial', 'lateral']) await photo('pin_side_' + s, c[s], c.to, 20);
+    await run(() => { const m = carmPage.body.part.tibia.mesh.material; m.transparent = true; m.opacity = 0.35; m.depthWrite = false; }); for (const s of ['front', 'back', 'medial', 'lateral']) await photo('pin_glass_' + s, c[s], c.to, 14);      // see-through bone: where the pins end
+    return say(true, 'pictures of the pins written');
+  }
+  await photo('1_start', eyes, [-0.25, 1.05, -0.6], 80);
+  await run(() => play.tip()); await run(() => play.axis()); await run(async () => { await play.button('Box'); play.hold(play.corner[0], play.box.X.clone().negate().add({ x: 0.1, y: -0.35, z: 0 })); await play.frames(3); }); await photo('2_corner', [0.05, 1.25, 0.05], [0.05, 0.85, -0.45], 50); await run(() => play.button('Box')); await run(() => play.boxes()); await idle();
+  await run(async () => { play.hold(play.at(0, 0, 0), play.box.X.clone().negate().add({ x: 0.12, y: 0.12, z: 0 })); await play.frames(6); }); await photo('3_eyes', eyes, [-0.1, 0.98, -0.45], 80); await photo('4_near', [0.12, 1.12, -0.02], [0.05, 0.8, -0.47], 38); await photo('5_panel', [-0.1, 1.4, 0.1], [-0.62, 1.2, -0.2], 60);
+  await run(() => play.button('C-arm')); const c = await run(() => { const w = play.at(-0.03, 0, -0.02); play.realTable.visible = false; return { front: play.at(-0.03, 0.75, 0).toArray(), back: play.at(-0.03, -0.75, -0.04).toArray(), medial: play.at(0.75, 0, -0.02).toArray(), lateral: play.at(-0.75, 0, -0.02).toArray(), to: w.toArray() }; });
+  for (const s of ['front', 'back', 'medial', 'lateral']) await photo('side_' + s, c[s], c.to, 27);                       // front and back: the 2 cm along the leg put the knee at the top
+  await run(() => { play.realTable.visible = true; }); await run(() => play.button('C-arm')); await run(() => play.button('Lateral')); await p.waitForTimeout(1300); await idle(); await run(() => play.frames(3)); await photo('6_lateral', [0.75, 1.75, 0.75], [-0.05, 0.85, -0.55], 62); await p.screenshot({ path: `${out}/mr_7_headset.png` }); say(true, 'pictures saved');
+};
 module.exports = {
   async exact({ run, truth, enter, say, mm, worst }) {
     await enter(); await run(() => play.tip()); let t = await truth(); say(t.tip < 0.05, `rod tip ${mm(t.tip)} mm from the truth, the page says error ${mm(t.tipSaid)} mm. "${t.msg}"`);
@@ -83,25 +130,38 @@ module.exports = {
     }
   },
 
-  async pictures({ run, enter, all, p, out, idle, say }) {
-    const fs = require('fs');
-    await enter(); await run(() => {
-      const { THREE, mr } = carmPage, B = play.box, add = (g, c, o = {}) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, ...o })); mr.rig.add(m); return m; };
-      const box = play.realBox = add(new THREE.BoxGeometry(B.deep, B.high, B.long), 0xb58a5a, { transparent: true, opacity: 0.5 }); box.position.copy(play.at(-B.deep / 2, 0, 0)); box.quaternion.copy(B.q); const e = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: 0x5a3a18 })); box.add(e);
-      const table = play.realTable = add(new THREE.BoxGeometry(1.2, 0.03, 0.6), 0x7a8791); table.position.set(0.05, 0.75 - 0.015, -0.66);
-      const s = mr.xr.controllers.find(c => c.source?.handedness === 'right'), rod = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.15, 12), new THREE.MeshStandardMaterial({ color: 0x8b949b, metalness: 0.5, roughness: 0.4 })); rod.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), play.rod.dir); rod.position.copy(play.rod.tip).addScaledVector(play.rod.dir, -0.075);
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.07, 6, 12), new THREE.MeshStandardMaterial({ color: 0x2a2d30 })); body.rotation.x = Math.PI / 2; s.grip.add(rod, body);
-      /** a photo of the room, from a place in the room (m) */
-      play.photo = (from, to, fov = 40, S = 900) => { const { renderer, scene } = carmPage, c = new THREE.PerspectiveCamera(fov, 1, 0.01, 20), rt = new THREE.WebGLRenderTarget(2 * S, 2 * S, { samples: 0 }); rt.texture.colorSpace = THREE.SRGBColorSpace; mr.rig.add(c); c.position.set(...from); c.up.set(0, 1, 0).transformDirection(mr.rig.matrixWorld); c.lookAt(mr.rig.localToWorld(new THREE.Vector3(...to))); c.updateMatrixWorld(true);
-        const was = renderer.getRenderTarget(); renderer.xr.enabled = false; scene.background = new THREE.Color(0xc9d2d6); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, c); const px = new Uint8Array(16 * S * S); renderer.readRenderTargetPixels(rt, 0, 0, 2 * S, 2 * S, px); renderer.setRenderTarget(was); renderer.xr.enabled = true; scene.background = null; c.removeFromParent(); rt.dispose();
-        const k = document.createElement('canvas'); k.width = k.height = 2 * S; const g = k.getContext('2d'), im = g.createImageData(2 * S, 2 * S); for (let y = 0; y < 2 * S; y++) im.data.set(px.subarray((2 * S - 1 - y) * 8 * S, (2 * S - y) * 8 * S), y * 8 * S); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; g.putImageData(im, 0, 0); const q = document.createElement('canvas'); q.width = q.height = S; q.getContext('2d').drawImage(k, 0, 0, S, S); return q.toDataURL('image/png'); };
-    });
-    const photo = async (name, from, to, fov) => fs.writeFileSync(`${out}/mr_${name}.png`, Buffer.from((await p.evaluate(([a, b, c]) => play.photo(a, b, c), [from, to, fov])).split(',')[1], 'base64')), eyes = [0.02, 1.55, 0.08];
-    await photo('1_start', eyes, [-0.25, 1.05, -0.6], 80);
-    await run(() => play.tip()); await run(() => play.axis()); await run(async () => { await play.button('Box'); play.hold(play.corner[0], play.box.X.clone().negate().add({ x: 0.1, y: -0.35, z: 0 })); await play.frames(3); }); await photo('2_corner', [0.05, 1.25, 0.05], [0.05, 0.85, -0.45], 50); await run(() => play.button('Box')); await run(() => play.boxes()); await idle();
-    await run(async () => { play.hold(play.at(0, 0, 0), play.box.X.clone().negate().add({ x: 0.12, y: 0.12, z: 0 })); await play.frames(6); }); await photo('3_eyes', eyes, [-0.1, 0.98, -0.45], 80); await photo('4_near', [0.12, 1.12, -0.02], [0.05, 0.8, -0.47], 38); await photo('5_panel', [-0.1, 1.4, 0.1], [-0.62, 1.2, -0.2], 60);
-    await run(() => play.button('C-arm')); const c = await run(() => { const w = play.at(-0.03, 0, -0.02); play.realTable.visible = false; return { front: play.at(-0.03, 0.75, 0).toArray(), back: play.at(-0.03, -0.75, -0.04).toArray(), medial: play.at(0.75, 0, -0.02).toArray(), lateral: play.at(-0.75, 0, -0.02).toArray(), to: w.toArray() }; });
-    for (const s of ['front', 'back', 'medial', 'lateral']) await photo('side_' + s, c[s], c.to, 27);                       // front and back: the 2 cm along the leg put the knee at the top
-    await run(() => { play.realTable.visible = true; }); await run(() => play.button('C-arm')); await run(() => play.button('Lateral')); await p.waitForTimeout(1300); await idle(); await run(() => play.frames(3)); await photo('6_lateral', [0.75, 1.75, 0.75], [-0.05, 0.85, -0.55], 62); await p.screenshot({ path: `${out}/mr_7_headset.png` }); say(true, 'pictures saved');
+  async pins({ run, enter, all, set, say, mm, p, idle }) {
+    const msg = () => run(() => carmPage.pins.msg), count = () => run(() => carmPage.pins.list.length), press = w => p.evaluate(w => play.button(w), w), b = () => run(() => play.press(quest.controllers.right, 'b-button'));
+    await enter(); await run(() => { window.buzz = []; const x = carmPage.mr.xr, f = x.pulse.bind(x); x.pulse = (s, i, ms) => { buzz.push(ms); f(s, i, ms); }; });
+    await run(() => play.tip()); await run(async () => { play.hold(play.at(0, 0, 0), play.box.X.clone().negate()); await play.frames(3); await play.press(quest.controllers.right, 'trigger'); }); say(await msg() === 'Do Axis and Box first' && !await count(), `trigger after Tip only: "${await msg()}"`);
+    await run(() => play.axis()); await run(async () => { play.hold(play.at(0, 0, 0), play.box.X.clone().negate()); await play.frames(3); await play.press(quest.controllers.right, 'trigger'); }); say(await msg() === 'Do Box first' && !await count(), `trigger before Box: "${await msg()}"`);
+    await run(() => play.boxes()); say(!await count(), 'the triggers of Tip, Axis and Box put in no pin'); await press('Check pins'); say(await msg() === 'Put a pin first', `Check without a pin: "${await msg()}"`);
+    // two good pins, with a jerk of 5 mm when the trigger is let go
+    const dark = v => p.evaluate(v => carmPage.drr.Mv[v].reduce((n, q) => n + (q > 0.5), 0), v); await run(() => { buzz.length = 0; });
+    let m = await run(async () => { const a = play.good(-12), t = await play.drill(a, { jerk: 5 }); return [t, play.miss(0, a)]; }); say(m[1].tip < 0.05 && m[1].deg < 0.05, `pin 1, exact hand, 5 mm jerk on letting go: tip ${mm(m[1].tip)} mm, direction ${mm(m[1].deg)} deg from where it was aimed. "${m[0]}"`);
+    say(await p.textContent('#note') === 'Old picture', 'the monitor says "Old picture" after a new pin'); await run(() => play.press(quest.controllers.left, 'x-button')); await idle(); const one = await dark('AP'); say(one > 500, `left X: the new X-ray shows the pin (${one} dark points)`);
+    m = await run(async () => { const a = play.good(5), t = await play.drill(a); return [t, play.miss(1, a), [...buzz]]; }); say(m[1].tip < 0.05 && m[1].deg < 0.05, `pin 2: tip ${mm(m[1].tip)} mm, direction ${mm(m[1].deg)} deg. "${m[0]}"`); say(m[2].join() === '60,60', `one short buzz for each pin, no long one (${m[2]} ms)`);
+    await press('Check pins'); m = await run(() => [carmPage.pins.result.word, carmPage.mr.card.items.filter(i => i.type === 'label').map(i => typeof i.label === 'function' ? i.label() : i.label).filter(Boolean)]); say(m[0] === 'safe', `Check: ${m[1].join(' | ')}`);
+    { const wide = await run(() => { const c = carmPage.mr.card, W = {}; c.ctx.font = '500 18px system-ui, sans-serif'; for (const t of ['\u2715 Pin 1: out at the back, artery side', '\u2715 Pin 1: a little too long, peroneal nerve', '\u2715 Pin 1: to the front, misses the hinge', '! Back pin: a little too high for the slope', '! Hinge: a little too near the joint', 'The leg was changed, so the pins are out', 'Push the pin in. Let go to leave it there', 'Two pins are in. Take one out first']) W[t] = c.ctx.measureText(t).width; return Math.max(...Object.values(W)); }); say(wide < 372, `the longest line on the card is ${wide.toFixed(0)} of 372 points wide`); }
+    m = await run(() => play.drill(play.good(0))); say(/Two pins are in/.test(m) && await count() === 2, `a third pin: "${m}"`); await b(); say(await count() === 1 && await msg() === 'Pin 2 is out' && await run(() => !carmPage.pins.result), `right B: "${await msg()}", and the old result is gone`);
+    // through the far cortex: long buzz while drilling; and wrong pins
+    await run(() => { buzz.length = 0; }); await run(() => play.drill(play.good(5, { short: -9 }))); say((await run(() => buzz.filter(q => q === 200).length)) === 1, 'drilled 9 mm through the far cortex: one long buzz'); await press('Check pins'); m = await run(() => [carmPage.pins.result.word, carmPage.pins.lines.filter(q => q.grade).map(q => q.text)]); say(m[0] === 'unsafe' && /too long, peroneal/.test(m[1].join()), `Check: ${m[0]}, ${m[1].join(' | ')}`);
+    await press('Take one out'); await press('Take one out'); say(await count() === 0 && await msg() === 'Pin 1 is out', 'the button "Take one out" twice: no pin left'); await b(); say(await msg() === 'No pin to take out', `once more: "${await msg()}"`);
+    for (const [what, how, word] of [['tilted 9 deg up', { up: 9 }, 'too near the joint'], ['tilted 30 deg to the back', { turn: 32 }, 'back, misses'], ['15 mm short', { short: 15 }, 'too short'], ['12 mm too low, 8 deg steeper', { low: 12, up: 8 }, 'Start: a little too low']]) { await run(() => play.press(quest.controllers.right, 'b-button')); await p.evaluate(async h => { await play.drill(play.good(-4, h)); }, how); await press('Check pins'); m = await run(() => [carmPage.pins.result.word, carmPage.pins.msg, carmPage.pins.lines.filter(q => q.grade).map(q => q.text)]); say(m[2].join().includes(word), `one pin ${what}: ${m[0]}, ${m[2].join(' | ')}. "${m[1]}"`); }
+    await b(); m = await run(() => play.drill({ tip: [70, 0, -40], dir: [-1, 0, 0] }, { from: 30 })); say(/not in the bone/.test(m) && await count() === 0, `trigger let go before the bone: "${m}"`);
+    { const n = await run(async () => { const s = carmPage.mr.xr.calib.right(), c = quest.controllers.right; play.hold(play.real(play.good(0).tip), play.box.X.clone().negate()); await play.frames(3); c.updateButtonValue('trigger', 1); await play.frames(4); const f = carmPage.rod; carmPage.rod = () => null; const g = carmPage.mr.drill; g.past = []; await play.frames(8); const seen = !!carmPage.pins.live; c.updateButtonValue('trigger', 0); await play.frames(3); carmPage.rod = f; return [seen, carmPage.pins.msg, carmPage.pins.list.length, !!s]; }); console.log('      tracking lost: ' + n.join(', ')); }
+    // the right hand points at a button: it presses it and does not drill
+    await run(() => play.button('Zoom', 'right')); say(await run(() => carmPage.carm.mag) === 1.5 && await count() === 0 && !await run(() => carmPage.mr.drill.on), 'the right trigger on a button of the panel presses it and does not drill'); await press('Zoom'); await press('Zoom'); await idle();
+    // Live while drilling
+    await press('Live'); await run(() => play.drill(play.good(-12), { live: async () => { const n = carmPage.pictures; for (let i = 0; i < 90 && carmPage.pictures < n + 1; i++) await play.frames(1); window.seenLive = carmPage.drr.Mv.AP.reduce((k, q) => k + (q > 0.5), 0); } })); say(await run(() => seenLive) > 400, `with Live on, the X-ray shows the pin while it is drilled (${await run(() => seenLive)} dark points)`); await press('Live'); await run(() => play.drill(play.good(5)));
+    // out again: the pins stay; a new varus takes them out; an open wedge takes no pin
+    await run(() => play.exit()); await p.waitForFunction(() => !carmPage.renderer.xr.isPresenting); await p.waitForTimeout(300); await idle(); await p.click('#pins-check'); say(await count() === 2 && await p.textContent('#pins-word') === 'SAFE' && (await p.$$('#pins-list li')).length === 7, 'after Exit the pins are still there and can be checked on the page');
+    await set('varus', 9); say(await count() === 0 && /leg was changed/.test(await p.textContent('#pins-say')) && await run(() => carmPage.pins.mesh.every(m => !m.visible)), `a new varus: "${await p.textContent('#pins-say')}"`);
+    await enter(); await run(() => play.boxes([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, -4, 4]])); await run(() => play.drill(play.good(0))); await press('Check pins'); say(await msg() === 'Box error was HIGH: not sure', `a pin after a bad Box: "${await msg()}"`); await run(() => play.exit()); await p.waitForFunction(() => !carmPage.renderer.xr.isPresenting); await idle();
+    await set('gap', 8); await enter(); await run(() => play.boxes()); m = await run(() => play.drill(play.good(0))); say(/Close the wedge/.test(m) && await count() === 0, `wedge open: "${m}"`);
   },
+
+  drill_calm: drill('calm'), drill_normal: drill('normal'), drill_bad: drill('bad'),
+
+  pictures: pictures(false), pin_pictures: pictures(true),
 };

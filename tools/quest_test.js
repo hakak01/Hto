@@ -1,8 +1,9 @@
 /* Test of the headset view of carm.html on a simulated Meta Quest 3 (iwer, made by Meta: npm install iwer, in a folder outside this repo).
-   node tools/quest_test.js <folder> <folder with node_modules/iwer> exact|noise|hands|panel|again|places|pictures
+   node tools/quest_test.js <folder> <folder with node_modules/iwer> exact|noise|hands|panel|again|places|pins|drill_calm|drill_normal|drill_bad|pictures|pin_pictures
    The test plays a surgeon with a rod and a box whose size and place are known exactly, does Tip, Axis and Box with the triggers and the panel, and measures how far the page is from the truth.
    exact: perfect tracking, so any error is an error of the code. noise: shaking tracking and corners that are touched 1 to 2 mm wrong. hands: the C-arm by hand, the sticks, leaving the headset. panel: every button of the panel.
-   again: a new session, the zero point moves, wrong use. places: varus 0.4, 6, 12 and an open wedge. pictures: screenshots mr_*.png in the folder, with the "real" rod and box drawn in brown and grey. */
+   pins: the guide pins with a perfect hand, wrong use, buttons. drill_...: the guide pins with a calm, a normal and a bad hand, six times each.
+   again: a new session, the zero point moves, wrong use. places: varus 0.4, 6, 12 and an open wedge. pictures, pin_pictures: screenshots mr_*.png in the folder, with the "real" rod and box drawn in brown and grey. */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), [, , out, lib, which] = process.argv, type = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
 const srv = http.createServer((q, r) => fs.readFile(path.join(root, decodeURIComponent(q.url.split('?')[0])), (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': type[path.extname(q.url)] || 'application/octet-stream', 'content-length': b.length }); r.end(b); }));
@@ -25,12 +26,12 @@ function player() {
   let grip2ray = null; P.now = null;
   /** the rod tip at a place of the room, the rod in a direction, turned about itself */
   P.hold = (tip, dir, roll = 0) => { grip2ray ??= rel(); const q = new THREE.Quaternion().setFromAxisAngle(dir.clone().normalize(), roll).multiply(new THREE.Quaternion().setFromUnitVectors(P.rod.dir, dir.clone().normalize())), p = tip.clone().sub(P.rod.tip.clone().applyQuaternion(q)); P.now = [p, q]; pose(R, shaken(p, q).multiply(grip2ray)); };
-  const old = mr.update; mr.update = dt => { P.dt = dt; if (P.now) { const [p, q] = P.now; pose(R, shaken(p, q).multiply(grip2ray)); } P.each?.(dt); old(dt); };
+  const old = mr.first ??= mr.update; mr.update = dt => { P.dt = dt; if (P.now) { const [p, q] = P.now; pose(R, shaken(p, q).multiply(grip2ray)); } P.each?.(dt); old(dt); };
   P.press = async (c, id, n = 2) => { c.updateButtonValue(id, 1); await frames(n); c.updateButtonValue(id, 0); await frames(2); };
-  /** presses a button of the panel with the ray of the left hand */
+  /** presses a button of the panel or of the card of the pins with the ray of the left hand */
   P.button = async (word, side = 'left') => {
-    const c = dev.controllers[side], it = mr.panel.items.find(i => i.type === 'button' && (typeof i.label === 'function' ? i.label() : i.label).startsWith(word)); if (!it) throw new Error('no button ' + word);
-    P.now = side === 'right' ? null : P.now; const spot = mr.rig.worldToLocal(mr.panel.mesh.localToWorld(V((it.x + it.w / 2) / 1000 - mr.panel.width / 2, mr.panel.height / 2 - (it.y + it.h / 2) / 1000, 0)));
+    const c = dev.controllers[side], has = q => q.items.find(i => i.type === 'button' && (typeof i.label === 'function' ? i.label() : i.label).startsWith(word)), on = has(mr.panel) ? mr.panel : mr.card, it = has(on); if (!it) throw new Error('no button ' + word);
+    P.now = side === 'right' ? null : P.now; const spot = mr.rig.worldToLocal(on.mesh.localToWorld(V((it.x + it.w / 2) / 1000 - on.width / 2, on.height / 2 - (it.y + it.h / 2) / 1000, 0)));
     const from = side === 'left' ? V(-0.25, 1.15, -0.05) : V(0.2, 1.15, -0.05); c.position.set(from.x, from.y, from.z); const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), spot.sub(from).normalize()); c.quaternion.set(q.x, q.y, q.z, q.w);
     await frames(3); await P.press(c, 'trigger'); if (side === 'left') { L.position.set(-0.3, 1, 0.1); await frames(2); }
   };
@@ -41,6 +42,21 @@ function player() {
   P.axis = async () => { await P.button('Axis'); const hole = V(0.25, 0.70, -0.35), d = V(0.15, -1, -0.1).normalize(), go = t => hole.clone().addScaledVector(d, 0.03 * Math.sin(t * 2)); P.hold(go(0), d); await frames(3); await P.press(L, 'trigger'); await during('axis', t => P.hold(go(t), d, 0.3 * Math.sin(t))); };
   P.touch = async (p, d = V().sub(X).add(V(0.1, -0.35, 0))) => { P.hold(p, d); await frames(3); await P.press(L, 'trigger'); await during('box', () => {}); };
   P.boxes = async (wrong = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]) => { await P.button('Box'); for (let i = 0; i < 4; i++) await P.touch(P.corner[i].clone().add(V(...wrong[i]).multiplyScalar(0.001))); };
+  /** the guide pins. good(y): a pin along the plan, y = its place from front to back; its tip is at the lateral cortex. up, back, turn: how much steeper (deg), shorter (mm), or turned to the back (deg) */
+  P.good = (y, { up = 0, short = 0, turn = 0, low = 0 } = {}) => {
+    const g = A.leg.cut, add = (a, b, k) => a.map((v, i) => v + k * b[i]), c = Math.cos(up * D), s = Math.sin(up * D), d = g.m.map((q, i) => (-q * Math.cos(turn * D) + g.a[i] * Math.sin(turn * D)) * c + g.n[i] * s), o = add(add(add(g.E, g.a, (y - g.E[1]) / g.a[1]), g.n, -low), d, -40), h = A.pins.path({ tip: o, dir: d });
+    return { tip: h ? add(h.leave, d, -short) : o, dir: d };
+  };
+  /** a place of the bone in the REAL box: the start point lies in the middle of the wall. So this is where the surgeon aims, whatever the page thinks */
+  P.real = p => { const w = A.wall, k = [p[0], -p[1], -p[2]].map((v, i) => v - w.at[i]), r = w.axes.map(a => a.reduce((s, v, i) => s + v * k[i], 0) / 1000); return P.at(...r); };
+  /** drills: the trigger is held while the rod goes in; the hand rests; then it lets go, and that shakes the rod by jerk mm */
+  P.drill = async (pin, { jerk = 0, rest = 8, from = 90, live } = {}) => {
+    const tip = P.real(pin.tip), dir = P.real(pin.tip.map((v, i) => v + 100 * pin.dir[i])).sub(tip).normalize(), go = back => P.hold(tip.clone().addScaledVector(dir, -back / 1000), dir);
+    go(from); await frames(3); R.updateButtonValue('trigger', 1); await frames(2); for (let i = 1; i <= 8; i++) { go(from * (1 - i / 8)); await frames(1); } await frames(rest); live && await live();
+    if (jerk) P.hold(tip.clone().add(V(0.6, -0.7, 0.4).normalize().multiplyScalar(jerk / 1000)), dir); R.updateButtonValue('trigger', 0); await frames(3); return A.pins.msg;
+  };
+  /** how far a pin of the page lies from the pin that was wanted: tip mm, direction deg, and mm across the pin at the tip */
+  P.miss = (i, pin) => { const p = A.pins.list[i], d = V(...p.tip).sub(V(...pin.tip)), n = V(...pin.dir), l = d.dot(n); return { tip: d.length(), along: l, side: Math.sqrt(Math.max(0, d.lengthSq() - l * l)), deg: V(...p.dir).angleTo(n) / D }; };
   /** how far the page is from the truth */
   P.truth = () => {
     const c = mr.xr.calib, a = c.read(), t = V(...a.slice(0, 3)), o = { tip: t.distanceTo(P.rod.tip) * 1000, tipSaid: a[3], msg: c.msg };
@@ -60,7 +76,7 @@ function player() {
 
 srv.listen(0, async () => {
   const iwer = fs.readFileSync(path.join(lib, 'node_modules/iwer/build/iwer.min.js'), 'utf8');
-  const big = which === 'pictures', b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), ctx = await b.newContext({ viewport: { width: big ? 1100 : 360, height: big ? 1100 : 640 } }), p = await ctx.newPage(), faults = [];
+  const big = /pictures/.test(which), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), ctx = await b.newContext({ viewport: { width: big ? 1100 : 360, height: big ? 1100 : 640 } }), p = await ctx.newPage(), faults = [];
   await ctx.addInitScript({ content: `${iwer}; window.quest = new IWER.XRDevice(IWER.metaQuest3); quest.installRuntime({ forceInstall: true }); quest.position.set(0, 1.6, 0.05); quest.quaternion.set(-0.2, 0, 0, 0.98); quest.controllers.left.position.set(-0.3, 1, 0.1); quest.controllers.right.position.set(0.3, 1, 0.1);` });
   p.on('pageerror', e => faults.push(e.message)); p.on('console', m => m.type() === 'error' && faults.push(m.text()));
   const load = async () => { await p.goto(`http://localhost:${srv.address().port}/carm.html`); await p.waitForSelector('body[data-ready][data-mr=ready]', { timeout: 25000 }); }, idle = () => p.waitForFunction(() => carmPage.idle, null, { timeout: 60000 });
