@@ -72,7 +72,13 @@ def numbers(work):
             note='The check of the guide pins. safe and edge: from, to. Outside edge = unsafe. Published: start, hinge, thick. Own choice, room for the hand and the headset: rest, tilt, twist, apart',
             thick_mm=2.5, length_mm=150.0, most=2, least_in_mm=10.0,
             start_mm=dict(safe=[35, 50], edge=[30, 55]), hinge_mm=dict(safe=[15, 25], highest=13.3),       # lowest edge: the widest part of the fibular head, found on the bone
-            rest_mm=dict(safe=[-3, 5], edge=[-6, 12]), tilt_deg=dict(safe=7, edge=15), twist_deg=dict(safe=4, edge=8), apart_mm=dict(safe=10, edge=6)))
+            rest_mm=dict(safe=[-3, 5], edge=[-6, 12]), tilt_deg=dict(safe=7, edge=15), twist_deg=dict(safe=4, edge=8), apart_mm=dict(safe=10, edge=6)),
+        saw=dict(                                                            # step 6, app/saw.js. The sources are in PROGRESS.md
+            note='The two cuts by hand. safe and edge: outside edge = unsafe. Published: artery, hinge_left (5 to 10; the far edge is the medial edge of the fibular head, found on the bone), block (10). Own choice: all other numbers, also the size of the blades',
+            blade=dict(flat=dict(wide_mm=20.0, long_mm=90.0, thick_mm=1.2), front=dict(wide_mm=10.0, long_mm=90.0, thick_mm=1.2)),
+            bite_mm=4.0, pins_near_mm=[-6.0, 2.0], pins_near_deg=10.0, lost_mm=8.0, lost_deg=15.0,
+            artery_mm=dict(safe=10, edge=5), hinge_left_mm=dict(safe=[5, 13], edge=3), turn_deg=dict(safe=10, edge=20), bone_left_mm=dict(safe=2, edge=5), tilt_deg=dict(safe=7, edge=15), into_block_mm=dict(safe=3, edge=5),
+            block_mm=dict(safe=10, edge=8), exit_mm=dict(safe=5, edge=2), lean_deg=dict(safe=7, edge=15), skew_deg=dict(safe=7, edge=15), past_mm=dict(safe=3, edge=6)))
     json.dump(out, open(PLAN, 'w'), indent=1)
     print(json.dumps(out, indent=1))
 

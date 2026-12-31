@@ -82,5 +82,75 @@
    "safe": 10,
    "edge": 6
   }
+ },
+ "saw": {
+  "note": "The two cuts by hand. safe and edge: outside edge = unsafe. Published: artery, hinge_left (5 to 10; the far edge is the medial edge of the fibular head, found on the bone), block (10). Own choice: all other numbers, also the size of the blades",
+  "blade": {
+   "flat": {
+    "wide_mm": 20.0,
+    "long_mm": 90.0,
+    "thick_mm": 1.2
+   },
+   "front": {
+    "wide_mm": 10.0,
+    "long_mm": 90.0,
+    "thick_mm": 1.2
+   }
+  },
+  "bite_mm": 4.0,
+  "pins_near_mm": [
+   -6.0,
+   2.0
+  ],
+  "pins_near_deg": 10.0,
+  "lost_mm": 8.0,
+  "lost_deg": 15.0,
+  "artery_mm": {
+   "safe": 10,
+   "edge": 5
+  },
+  "hinge_left_mm": {
+   "safe": [
+    5,
+    13
+   ],
+   "edge": 3
+  },
+  "turn_deg": {
+   "safe": 10,
+   "edge": 20
+  },
+  "bone_left_mm": {
+   "safe": 2,
+   "edge": 5
+  },
+  "tilt_deg": {
+   "safe": 7,
+   "edge": 15
+  },
+  "into_block_mm": {
+   "safe": 3,
+   "edge": 5
+  },
+  "block_mm": {
+   "safe": 10,
+   "edge": 8
+  },
+  "exit_mm": {
+   "safe": 5,
+   "edge": 2
+  },
+  "lean_deg": {
+   "safe": 7,
+   "edge": 15
+  },
+  "skew_deg": {
+   "safe": 7,
+   "edge": 15
+  },
+  "past_mm": {
+   "safe": 3,
+   "edge": 6
+  }
  }
 }

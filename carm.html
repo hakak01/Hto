@@ -35,9 +35,10 @@
   .slide { display: grid; grid-template-columns: 108px 44px 1fr 44px; gap: 8px; align-items: center; padding: 3px 10px; }
   .slide label { font-size: 15px; line-height: 1.2; } .slide output { display: block; font-weight: 700; color: #9fd4f2; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .slide button { font-size: 20px; } .slide input { width: 100%; height: 40px; margin: 0; accent-color: #6fb4dc; touch-action: pan-y; }
-  details { margin: 8px 12px 0; font-size: 14px; color: #a9b8c0; } summary { min-height: 40px; line-height: 40px; cursor: pointer; } ol, #pins details ul { margin: 0; padding-left: 20px; } #pins details ul { list-style: disc; font-size: 14px; } #pins details li { margin-bottom: 6px; } details a { color: #9fd4f2; } li { margin-bottom: 6px; } details p, p:empty { margin: 8px 0 0; } details b { color: #e6edf1; }
-  #pins p { margin: 2px 12px 6px; } #pins ul { list-style: none; margin: 0 12px 6px; padding: 0; font-size: 15px; } #pins li { margin: 0; } [data-grade="0"] { color: #9fe6b8; } [data-grade="1"] { color: #ffd770; } [data-grade="2"] { color: #ff8a7a; }
-  #pins-word { font-size: 22px; font-weight: 700; } #pins-word:empty, #pins-say:empty { display: none; } #pins-row[hidden] { display: none; }
+  details { margin: 8px 12px 0; font-size: 14px; color: #a9b8c0; } summary { min-height: 40px; line-height: 40px; cursor: pointer; } ol, #pins details ul, #saws details ul { margin: 0; padding-left: 20px; } #pins details ul, #saws details ul { list-style: disc; font-size: 14px; } #pins details li, #saws details li { margin-bottom: 6px; } details a { color: #9fd4f2; } li { margin-bottom: 6px; } details p, p:empty { margin: 8px 0 0; } details b { color: #e6edf1; }
+  #pins p, #saws p { margin: 2px 12px 6px; } #pins ul, #saws ul { list-style: none; margin: 0 12px 6px; padding: 0; font-size: 15px; } #pins li, #saws li { margin: 0; } [data-grade="0"] { color: #9fe6b8; } [data-grade="1"] { color: #ffd770; } [data-grade="2"] { color: #ff8a7a; }
+  #pins-word, #saws-word { font-size: 22px; font-weight: 700; } #pins-word:empty, #pins-say:empty, #saws-word:empty, #saws-say:empty { display: none; } #pins-row[hidden], #saws-row[hidden] { display: none; }
+  #saws-map canvas { display: block; width: calc(100% - 24px); max-width: 480px; margin: 6px 12px; border-radius: 8px; }
   p { margin: 10px 12px 0; color: #a9b8c0; font-size: 14px; }
   @media (max-height: 559px) and (min-width: 600px) {                /* a phone held sideways: pictures on the left, sliders on the right */
     main { max-width: none; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
@@ -72,7 +73,22 @@
       <li><b>Slope:</b> the two pins within 7° of the slope of the medial plateau. Unsafe above 15°. The degrees are our own.</li>
       <li><b>Parallel:</b> within 4°, unsafe above 8°. <b>Distance:</b> at least 10 mm, unsafe under 6 mm. Both are our own.</li>
     </ul>
-    <p>The depth of the saw and the tilt of the hinge line are not judged here. They belong to the cut.</p>
+    <p>The depth of the saw and the direction of the hinge line are judged with the cuts, below.</p>
+  </details></section>
+  <section id="saws"><h2 id="saws-n">Saw cuts</h2><p id="saws-word"></p><ul id="saws-list"></ul><p id="saws-say"></p>
+  <div class="row" id="saws-row" hidden><button id="saws-check">Check the cuts</button><button id="saws-out">Undo a cut</button></div>
+  <div id="saws-map" hidden><canvas width="800" height="800" aria-label="Map of the two cuts"></canvas><p>Blue: sawn. Red: bone that is left and should be cut. Orange: sawn, but should not be. Pale red or pale orange: so little that it is good. Green: where the flat cut should end. Red dots: the artery. White dashes: the blade where it was nearest to the artery.</p></div>
+  <details><summary>How the cuts are judged</summary>
+    <ul>
+      <li><b>Distance to the artery,</b> from the blade to the popliteal artery of this CT: safe 10 mm or more, unsafe under 5 mm (<a href="https://doi.org/10.1007/s11999-014-4007-x">Bisicchia 2015</a>). The scan was made with the knee straight. At 90° the artery lies further back (<a href="https://doi.org/10.1177/0363546510363664">Kim 2010</a>), so the real distance would be larger. A retractor behind the bone is not shown.</li>
+      <li><b>Start and hinge height of the flat cut:</b> the same limits as for the pins.</li>
+      <li><b>Depth:</b> safe if 5 mm of bone or more is left at the lateral cortex. Unsafe under 3 mm. Published: saw 5 to 10 mm less deep than the guide pin (<a href="https://doi.org/10.22038/ABJS.2025.81222.3703">Vaziri 2025</a>). The 3 mm are our own.</li>
+      <li><b>Front and back cortex cut to the hinge:</b> safe if the cut ends 13 mm or less before the lateral cortex. Unsafe if it does not reach the medial edge of the fibular head: then there were more hinge fractures (<a href="https://doi.org/10.1302/0301-620X.99B7.BJJ-2016-0927.R1">Ogawa 2017</a>). The 13 mm are our own.</li>
+      <li><b>Hinge line,</b> through the two ends of the cut: within 10° of straight front to back, unsafe above 20°. Each 10° changes the slope by about 1.6 to 1.7° (<a href="https://doi.org/10.1016/j.arthro.2021.01.063">Teng 2021</a>, <a href="https://doi.org/10.1177/10225536221101699">Jörgens 2022</a>). The limits are our own.</li>
+      <li><b>Tuberosity piece:</b> safe 10 mm thick or more (Vaziri 2025: at least 10 to 15 mm). Unsafe under 8 mm, our own.</li>
+      <li><b>Front cut:</b> parallel to the front cortex, as in <a href="https://doi.org/10.1007/s00167-009-0929-3">Pape 2010</a>. Within 7° from the side and from above, unsafe above 15°. It should end 5 mm or more below the joint line, and not go more than 3 mm past the flat cut. These numbers are our own.</li>
+      <li><b>Bone left in a cut:</b> up to 2 mm thick is good, above 5 mm unsafe. <b>Slope:</b> within 7° of the medial plateau, unsafe above 15°. <b>Flat cut into the tuberosity:</b> up to 3 mm is good, above 5 mm unsafe. All our own.</li>
+    </ul>
   </details></section>
   <section><h2>Headset (Meta Quest 3)</h2><div class="row"><button id="mr">Enter the headset view</button></div>
   <p id="mr-note"></p>
@@ -89,10 +105,17 @@
       <li><b>X-ray:</b> press left X, and left Y for the lateral view. If the pin is wrong, press B on the right controller (or "Take one out") and drill again.</li>
       <li><b>Guide pin 2:</b> about 2 cm behind the first one, or in front of it, and parallel to it in the AP view. In the lateral view the two pins show the slope.</li>
       <li><b>Check pins:</b> the card beside the X-ray says safe, borderline or unsafe, and why. Press it only when you are happy with the X-rays.</li>
+      <li><b>Flat cut:</b> press A on the right controller (or "Flat cut" on the saw card). The rod is now a saw blade 20 mm wide. Hold the controller upright, so that the blade stands front to back. If it lies the other way, press "Turn blade".</li>
+      <li>Put the blade below the pins, on the side of the foot. Hold the RIGHT trigger and push in. If the blade is close to the pins, it lies on them. From then on it stays in this cut, as a real blade does in its slot.</li>
+      <li>Saw until the orange line on the blade is at the bone: then 10 mm of bone are left. Pull back a little, move to the front or to the back, and push in again, until the front and the back cortex are cut. Let the trigger go to stop. Take X-rays with the blade in the bone.</li>
+      <li><b>Front cut:</b> press A again. The blade is 10 mm wide. Hold the controller upright, so that the blade lies along the leg. Saw behind the tuberosity from medial to lateral, from the flat cut upwards, and out on the lateral side.</li>
+      <li><b>Check cuts:</b> the saw card gives the word and the reasons, and a map shows both cuts. A mistake? B on the right controller (or "Undo cut") takes the whole cut back.</li>
     </ol>
     <p>It is easier to press the LEFT trigger, because then the rod does not shake. The left hand can turn the C-arm at the blue rings and slide it at the blue bar. Left stick: fine movement. Left X: X-ray. Left Y: AP or lateral. A grip on the monitor moves it.</p>
     <p>In the headset the C-arm comes from the lateral side, because you stand medial. The varus and the wedge are set here on the page, before you enter.</p>
-    <p>A short buzz: the pin is in. A long buzz: the pin has gone through the far cortex. Two buzzes: the pin was not put in, the card says why.</p>
+    <p>With a saw in the hand, the card shows the distance from the blade to the artery in mm. In theatre you do not have this number.</p>
+    <p>With the saw, a short buzz means that the blade has bitten into the bone. A long buzz: less than 5 mm to the artery, or through the lateral cortex.</p>
+    <p>With the drill, a short buzz: the pin is in. A long buzz: the pin has gone through the far cortex. Two buzzes: the pin was not put in, the card says why.</p>
   </details></section>
   <section><h2>Change the leg</h2><div id="leg"></div>
   <p id="time"></p>
@@ -103,6 +126,7 @@
 <script src="app/bend.js"></script>
 <script src="app/cut.js"></script>
 <script src="app/pins.js"></script>
+<script src="app/saw.js"></script>
 <script type="module" src="js/carm-page.js"></script>
 </body>
 </html>

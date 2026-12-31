@@ -1,9 +1,10 @@
 /* Test of the headset view of carm.html on a simulated Meta Quest 3 (iwer, made by Meta: npm install iwer, in a folder outside this repo).
-   node tools/quest_test.js <folder> <folder with node_modules/iwer> exact|noise|hands|panel|again|places|pins|drill_calm|drill_normal|drill_bad|pictures|pin_pictures
+   node tools/quest_test.js <folder> <folder with node_modules/iwer> exact|noise|hands|panel|again|places|pins|drill_calm|drill_normal|drill_bad|saw|saw_wrong|saw_calm|saw_normal|pictures|pin_pictures|saw_pictures
    The test plays a surgeon with a rod and a box whose size and place are known exactly, does Tip, Axis and Box with the triggers and the panel, and measures how far the page is from the truth.
    exact: perfect tracking, so any error is an error of the code. noise: shaking tracking and corners that are touched 1 to 2 mm wrong. hands: the C-arm by hand, the sticks, leaving the headset. panel: every button of the panel.
    pins: the guide pins with a perfect hand, wrong use, buttons. drill_...: the guide pins with a calm, a normal and a bad hand, six times each.
-   again: a new session, the zero point moves, wrong use. places: varus 0.4, 6, 12 and an open wedge. pictures, pin_pictures: screenshots mr_*.png in the folder, with the "real" rod and box drawn in brown and grey. */
+   saw: the two cuts with a perfect hand, buttons, leaving the headset. saw_wrong: wrong cuts and wrong use. saw_calm, saw_normal: the pins and both cuts with a calm and a normal hand.
+   again: a new session, the zero point moves, wrong use. places: varus 0.4, 6, 12 and an open wedge. pictures, pin_pictures, saw_pictures: screenshots mr_*.png in the folder, with the "real" rod and box drawn in brown and grey. */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), [, , out, lib, which] = process.argv, type = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
 const srv = http.createServer((q, r) => fs.readFile(path.join(root, decodeURIComponent(q.url.split('?')[0])), (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': type[path.extname(q.url)] || 'application/octet-stream', 'content-length': b.length }); r.end(b); }));
@@ -28,9 +29,9 @@ function player() {
   P.hold = (tip, dir, roll = 0) => { grip2ray ??= rel(); const q = new THREE.Quaternion().setFromAxisAngle(dir.clone().normalize(), roll).multiply(new THREE.Quaternion().setFromUnitVectors(P.rod.dir, dir.clone().normalize())), p = tip.clone().sub(P.rod.tip.clone().applyQuaternion(q)); P.now = [p, q]; pose(R, shaken(p, q).multiply(grip2ray)); };
   const old = mr.first ??= mr.update; mr.update = dt => { P.dt = dt; if (P.now) { const [p, q] = P.now; pose(R, shaken(p, q).multiply(grip2ray)); } P.each?.(dt); old(dt); };
   P.press = async (c, id, n = 2) => { c.updateButtonValue(id, 1); await frames(n); c.updateButtonValue(id, 0); await frames(2); };
-  /** presses a button of the panel or of the card of the pins with the ray of the left hand */
+  /** presses a button of the panel or of the two cards with the ray of the left hand */
   P.button = async (word, side = 'left') => {
-    const c = dev.controllers[side], has = q => q.items.find(i => i.type === 'button' && (typeof i.label === 'function' ? i.label() : i.label).startsWith(word)), on = has(mr.panel) ? mr.panel : mr.card, it = has(on); if (!it) throw new Error('no button ' + word);
+    const c = dev.controllers[side], has = q => q.items.find(i => i.type === 'button' && (typeof i.label === 'function' ? i.label() : i.label).startsWith(word)), on = [mr.panel, mr.card, mr.sawCard].find(has), it = on && has(on); if (!it) throw new Error('no button ' + word);
     P.now = side === 'right' ? null : P.now; const spot = mr.rig.worldToLocal(on.mesh.localToWorld(V((it.x + it.w / 2) / 1000 - on.width / 2, on.height / 2 - (it.y + it.h / 2) / 1000, 0)));
     const from = side === 'left' ? V(-0.25, 1.15, -0.05) : V(0.2, 1.15, -0.05); c.position.set(from.x, from.y, from.z); const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), spot.sub(from).normalize()); c.quaternion.set(q.x, q.y, q.z, q.w);
     await frames(3); await P.press(c, 'trigger'); if (side === 'left') { L.position.set(-0.3, 1, 0.1); await frames(2); }
@@ -57,6 +58,27 @@ function player() {
   };
   /** how far a pin of the page lies from the pin that was wanted: tip mm, direction deg, and mm across the pin at the tip */
   P.miss = (i, pin) => { const p = A.pins.list[i], d = V(...p.tip).sub(V(...pin.tip)), n = V(...pin.dir), l = d.dot(n); return { tip: d.length(), along: l, side: Math.sqrt(Math.max(0, d.lengthSq() - l * l)), deg: V(...p.dir).angleTo(n) / D }; };
+  /** the two cuts. Each is a list of straight pushes, a push is a blade { tip, dir, wide } where it ends, tibia frame. flat: along the plan; ys: the places from front to back; deep: mm too deep; tilt: deg, the back too low; low: mm too low; yaw: deg, the blade points to the back
+   *  front: along the plan, from the flat cut upwards; back: mm further back; lean: deg, the top further back; skew: deg, the lateral side further forward; short: mm; down: mm past the flat cut */
+  const add = (a, b, k) => a.map((v, i) => v + k * b[i]), dot = (a, b) => a.reduce((t, v, i) => t + v * b[i], 0), rot = (v, k, deg) => V(...v).applyAxisAngle(V(...k), deg * D).toArray(), cross = (a, b) => V(...a).cross(V(...b)).normalize().toArray();
+  P.flat = ({ ys = [-19, -10, 0, 6], deep = 0, tilt = 0, low = 0, yaw = 0 } = {}) => { const g = A.leg.cut, n = rot(g.n, g.m, -tilt); let a = cross(n, g.m); if (a[1] < 0) a = a.map(v => -v); return ys.map(y => { const d = rot(g.m.map(v => -v), n, yaw), t = add(add(add(g.H, g.n, -low), a, y / a[1]), g.m, -deep); return { tip: t, dir: d, wide: cross(n, d) }; }); };
+  P.front = ({ back = 0, lean = 0, skew = 0, short = 0, down = 0, up = [0, 8, 16, 24] } = {}) => { const g = A.leg.cut, L = [-1, 0, 0]; let q = rot(rot(g.p, L, lean), [0, 0, 1], skew), e = cross(g.n, q); if (e[0] > 0) e = e.map(v => -v); let u = cross(e, q); if (u[2] < 0) u = u.map(v => -v); return up.map(h => ({ tip: add(add(add(g.B, q, back), u, 5 - down + h), e, 34 - short), dir: e, wide: u })); };
+  /** the hand turned so that the blade is as wanted, "from" mm before the end of the push */
+  P.blade = (b, back = 0) => { const kind = A.saws.tool, dir = P.real(add(b.tip, b.dir, 100)).sub(P.real(b.tip)).normalize(), w = P.real(add(b.tip, b.wide, 100)).sub(P.real(b.tip)).normalize(), x = (kind === 'front') !== A.saws.turned ? w : dir.clone().cross(w), q = new THREE.Quaternion().setFromUnitVectors(P.rod.dir, dir), x0 = V(1, 0, 0).applyQuaternion(q); x0.addScaledVector(dir, -x0.dot(dir)).normalize();
+    let roll = Math.atan2(V().crossVectors(x0, x).dot(dir), x0.dot(x)); if (Math.abs(roll) > Math.PI / 2) roll -= Math.sign(roll) * Math.PI; P.hold(P.real(b.tip).addScaledVector(dir, -back / 1000), dir, roll); };          // a blade turned by 180 degrees is the same blade
+  /** saws: trigger, push in, pull back 45 mm, the next push; at the end the blade stays in. out: pull it out */
+  P.saw = async (kind, list, { out = true, each } = {}) => {
+    if (A.saws.tool !== kind) A.saws.choose(kind); P.blade(list[0], 80); await frames(5); R.updateButtonValue('trigger', 1); await frames(2);
+    for (const [i, b] of list.entries()) { for (let k = i ? 4 : 8; k >= 0; k--) { P.blade(b, k * 11); await frames(2); } await frames(6); each && await each(i); if (i < list.length - 1) for (let k = 1; k <= 4; k++) { P.blade(b, k * 11); await frames(2); } }
+    R.updateButtonValue('trigger', 0); await frames(3); if (out) { P.blade(list.at(-1), 120); await frames(8); } return A.saws.msg;
+  };
+  /** the result that the same cuts have with an exact hand and exact tracking: the truth. on: the pins that the blade should lie on */
+  P.wanted = (flat, front, on = []) => {
+    const Q = A.saws.rules, leg = A.saws.shape, make = (kind, list, pins) => { if (!list) return null; const c = Q.kerf(kind, list[0], pins); Q.vessel(c, leg.artery); for (const b of list) { let from = null; for (let k = 80; k >= 0; k -= 2) { const q = Q.lay(c, { ...b, tip: add(b.tip, b.dir, -k) }); Q.stroke(c, from, q); from = q; } } return c; };
+    const c = { flat: make('flat', flat, on), front: make('front', front, []) }; return { ...Q.check(c, leg), cuts: c };
+  };
+  /** the cuts of the page against the wanted ones: mm between the planes at the hinge (flat) or at the tuberosity (front), deg between them */
+  P.off = (kind, want) => { const c = A.saws.cuts[kind], w = want.cuts[kind], g = A.leg.cut, at = kind === 'flat' ? g.H : g.B, h = q => dot(add(at, q.O, -1), q.n); return { mm: Math.abs(h(c) - h(w)), deg: V(...c.n).angleTo(V(...w.n)) / D }; };
   /** how far the page is from the truth */
   P.truth = () => {
     const c = mr.xr.calib, a = c.read(), t = V(...a.slice(0, 3)), o = { tip: t.distanceTo(P.rod.tip) * 1000, tipSaid: a[3], msg: c.msg };

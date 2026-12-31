@@ -377,7 +377,77 @@ Checks (36 sets of pins, good and bad, at varus 0.4, 6 and 12; the other side is
 | Bad hand | the page refuses the box, so no pin can be put in |
 | Wrong use: third pin, no box, wedge open, trigger in the air, rod not seen, button under the ray | all refused with a reason |
 
-Limits: the numbers of the hands are a guess, not a measurement on the real Quest. The rod in the rice may bend or slip. The check looks at the pins only: the depth of the saw and the direction of the hinge line come with the cut (step 6).
+Limits: the numbers of the hands are a guess, not a measurement on the real Quest. The rod in the rice may bend or slip. The check looks at the pins only: the depth of the saw and the direction of the hinge line are judged with the cuts (next part).
+
+## Flat cut and front (tuberosity) cut by hand: built, waits for the test on the real Quest
+
+In the headset, after the pins: press A on the right controller. The rod becomes a saw blade. A changes the tool: drill, flat cut, front cut. The saw card on the left has the same buttons, and "Check cuts", "Undo cut" (also right B) and "Turn blade".
+
+- **Flat cut:** blade 20 mm wide. Hold the right trigger and push in below the pins. After 4 mm in the bone the plane is locked. If the blade is close to the pins, it lies on their lower side. The orange line on the blade is at the bone when 10 mm are left at the hinge.
+- **Front cut:** blade 10 mm wide, along the leg, behind the tuberosity, from the flat cut upwards, and out on the lateral side.
+- More than 8 mm or 15 deg away from the slot: "Out of the cut", nothing is sawn.
+- The slot is seen on the bone and on the X-ray: 1.2 mm of bone is taken out of the CT in the calculation, it is not a drawing. A blade in the bone is seen on the X-ray too. The slot is a clear line only if the C-arm looks along it (here tilt -9 deg), as in theatre.
+- The card shows the distance from the blade to the artery in mm while a saw is in the hand. Short buzz: the blade bites. Long buzz: less than 5 mm to the artery, or through the lateral cortex.
+- "Check cuts" gives the word, the reasons, a map of both cuts and the artery in 3D. With only one cut made, a good result says "SAFE SO FAR". After Exit the same result is on `carm.html`.
+- No cut before Tip, Axis and Box, none with an open wedge. A new varus or wedge takes the cuts away.
+
+| File | What it is |
+|---|---|
+| `app/saw.js` | The rules: plane of the cut, what is sawn, distance to the artery, the check |
+| `data/plan.json`, "saw" | The limits and the size of the blades |
+| `js/saw.js` | The saw in the room, the slot, the words, the map |
+| `tools/make_saw.py` | The checks against the CT and pictures 41 to 44 |
+
+| What is judged | Safe | Unsafe | From |
+|---|---|---|---|
+| Blade to the popliteal artery | 10 mm or more | under 5 mm | Bisicchia 2015, doi 10.1007/s11999-014-4007-x |
+| Start and hinge height | as for the pins | as for the pins | see the table of the pins |
+| Bone left at the hinge | 5 mm or more | under 3 mm | saw 5 to 10 mm less deep than the pin: Vaziri 2025, doi 10.22038/ABJS.2025.81222.3703. The 3 mm are our own |
+| Front and back cortex cut to the hinge | the cut ends 13 mm or less before the lateral cortex | it does not reach the medial edge of the fibular head | Ogawa 2017, doi 10.1302/0301-620X.99B7.BJJ-2016-0927.R1. The 13 mm are our own |
+| Hinge line, against straight front to back | within 10 deg | above 20 deg | 10 deg change the slope by about 1.6 to 1.7 deg: Teng 2021, doi 10.1016/j.arthro.2021.01.063; Joergens 2022, doi 10.1177/10225536221101699. The limits are our own |
+| Tuberosity piece | 10 mm thick or more | under 8 mm | 10 to 15 mm: Vaziri 2025. The 8 mm are our own |
+| Front cut parallel to the front cortex, from the side and from above | within 7 deg | above 15 deg | parallel: Pape 2010, doi 10.1007/s00167-009-0929-3. The degrees are our own |
+| Slope of the flat cut against the medial plateau | within 7 deg | above 15 deg | as for the pins |
+| Bone left in a cut | up to 2 mm thick | above 5 mm | our own |
+| Flat cut into the tuberosity piece | up to 3 mm | above 5 mm | our own |
+| Front cut past the flat cut | up to 3 mm | above 6 mm | our own |
+| Top of the front cut below the joint line | 5 mm or more | under 2 mm | our own |
+
+Vaziri was read in full, the others as abstracts, all through PubMed.
+
+Checks (36 pairs of cuts, good and bad, 12 each at varus 0.4, 6 and 12; the other side is separate Python code on the bent CT):
+
+| Check | Result |
+|---|---|
+| Outline of the bone in the plane of the cut, page against the CT (picture 42) | flat cut mean 0.06, 95 % under 0.20 mm; front cut mean 0.13, 95 % under 0.65 mm. 3 to 4 % of the outline has no clear edge on the CT (orange dots) |
+| Blade to the contrast in the artery | mean 0.07, worst 0.16 mm |
+| Bone left at the hinge | mean 0.16, worst 0.36 mm |
+| Start height / hinge height | mean 0.02, worst 0.04 mm / mean 0.09, worst 1.98 mm (95 % under 0.10 mm) |
+| Where the back cortex is cut to / the front cortex | mean 0.31, worst 1.59 mm / mean 0.83, worst 19.4 mm (95 % under 1.44 mm) |
+| Direction of the hinge line | mean 1.35 deg, 95 % under 3.7 deg, worst 24 deg |
+| Tuberosity piece, thickness / flat cut into it | worst 0.10 mm / worst 0.35 mm |
+| Bone left in the flat cut / in the front cut | worst 0.64 mm / worst 1.35 mm |
+| Medial edge of the fibular head | 17.4, 17.6, 17.6 mm lateral of the middle on the page; 17.4, 17.5, 17.6 mm on the CT |
+| Same grade in each line of the check | 552 of 558. The six others lie close to a limit |
+| Same word for the whole (safe, borderline, unsafe) | 36 of 36 (6 safe, 14 borderline, 16 unsafe) |
+| Slot on the X-ray against its place in space (picture 41) | mean 0.08, worst 0.19 mm; direction 0.08 deg; 1.20 mm wide |
+| What the slot takes away from the X-ray, 1500 rays, against separate code on the CT | r 0.992 to 0.997, the mean differs by 2 % or less |
+| Shadow of the blade on the X-ray, AP and lateral | middle at most 0.02 mm apart, 2 pixels or less different |
+| Simulated Quest, perfect hand | plane of the cut 0.00 mm and 0.00 deg off, the blade lies on both pins |
+| Calm hand (as in the table above), 12 pairs of cuts | flat cut worst 0.32 mm and 1.28 deg; front cut 0.19 mm and 0.13 deg; depth 0.50 mm; artery 0.34 mm |
+| Normal hand, 12 pairs of cuts | flat cut worst 1.10 mm and 2.71 deg; front cut 0.95 mm and 0.55 deg; depth 1.08 mm; artery 1.13 mm |
+| Bad hand | the page refuses the box, so no cut can be made |
+| Wrong use: too deep, too short, too low, turned blade, hand off the slot, no box, wedge open, one cut only | the right words each time |
+| Old tests of the pins, the box, the C-arm page and the buttons made again | all as before |
+
+The two big differences have a reason. 19.4 mm and 24 deg: one bad pair without a front cut, where the blade leaves a strip of just about 1.5 mm at the front. This is the limit for "cut" or "not cut", so one program says cut and the other not. The word is "unsafe" with both. 1.98 mm: a cut through a step in the lateral cortex. The slope and the two directions of the front cut were the same with both programs, but this proves only the formula, because both start from the same hand.
+
+Limits:
+
+- The CT was made with the knee straight. At 90 deg the artery lies further back (Kim 2010, doi 10.1177/0363546510363664), so in theatre the distance should be larger. On this knee the contrast in the artery is 13.3 mm behind the back cortex at the cut (measured on the CT). So a blade that goes more than about 3 mm through the back cortex is already "borderline".
+- No retractor and no soft tissue. Only the artery is measured, not the vein or the nerve.
+- The numbers of the hands are a guess, not a measurement on the real Quest. The real rod is thin: the width of the blade is only seen.
+- At the moment when the saw bites, the page needs longer for one picture. How this feels on the real Quest is not known.
 
 ## Next step
 
@@ -385,8 +455,9 @@ The whole plan with its nine steps is in `SPEC.md`. The order is:
 
 1. **Test of step 4 by the user** on the real Quest 3 with the real rod and box. Needed from the user: the number on the Box button, and what the green line says when the tip touches the wall from two directions
 2. **Test of step 5 by the user:** two pins with the real rod in the rice. Needed: what the card says, and whether the pin on the X-ray lies where the rod was
-3. The user confirms or changes the limits of the check (table above)
-4. **Step 6:** flat cut and tuberosity cut by hand, with the distance to the artery
+3. **Test of step 6 by the user:** both cuts with the real rod. Needed: what the saw card says, whether the blade stays in the slot without jumping, and whether the picture stops for a moment when the saw bites
+4. The user confirms or changes the limits of the pins and of the cuts (tables above) and the list "Chosen by Claude in step 6" in `SPEC.md`
+5. **Step 7:** opening of the wedge with the gap, live change of the slope, and hinge crack
 
 ## Later
 
@@ -439,6 +510,12 @@ The guide pins (each step under a minute; the three shots can run side by side):
     python tools/make_pins.py <folder> shots 0       (then shots 1, shots 2, check, xray, limits)
     node tools/quest_test.js <folder> <folder with node_modules/iwer> pins           (then drill_calm, drill_normal, drill_bad, pin_pictures)
     python tools/make_pins.py <folder> pictures
+
+The cuts with the saw (each step about a minute; the three shots can run side by side):
+
+    python tools/make_saw.py <folder> shots 0        (then shots 1, shots 2, check, xray)
+    node tools/quest_test.js <folder> <folder with node_modules/iwer> saw            (then saw_wrong, saw_calm, saw_normal, saw_pictures; 1 to 3 minutes each)
+    python tools/make_saw.py <folder> pictures
 
 After a change to `knee_surfaces.glb`, run `surfaces` again, then `volume` of `make_carm.py`. Do not round the numbers: that makes tiny triangles cross.
 
