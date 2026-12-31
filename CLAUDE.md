@@ -18,6 +18,7 @@ The user is a surgeon with no coding experience. Use simple English. ACCURACY co
 
 ## Where things are
 
+- `README.md`: the front page on GitHub, with the links that open the simulator (https://hakak01.github.io/Hto/ and `carm.html` there). GitHub Pages publishes them from the default branch.
 - `SPEC.md`: the goal, the nine steps with their status, and the decisions. Read it first.
 - `PROGRESS.md`: what is done, what comes next, known faults. Read it first too, after `SPEC.md`.
 - `data/scan.json`: the chosen knee, its place in space, joint line, landmarks and measurements.
