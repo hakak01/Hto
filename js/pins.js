@@ -48,9 +48,9 @@ export class GuidePins {
   get color() { return this.result ? COLOR[this.result.grade] : '#c8d8dc'; }
   get lines() { return this.result ? this.result.list.map(q => ({ text: `${MARK[q.grade]} ${q.words}`, color: COLOR[q.grade], grade: q.grade })) : []; }
 
-  /** on an X-ray from the front, after the check: where the hinge may lie (green safe, yellow borderline) and where these pins put it. at(p) gives the place on the picture */
-  drawZone(g, at) {
-    const r = this.result; if (!r?.zone) return;
+  /** on an X-ray from the front, after the check: where the hinge may lie (green safe, yellow borderline) and where these pins, or the flat cut, put it. at(p) gives the place on the picture. r: the result of the pins or of the flat cut */
+  drawZone(g, at, r) {
+    if (!r?.zone) return;
     const line = (row, col, w) => { g.beginPath(); row.forEach((p, i) => (i ? g.lineTo(...at(p)) : g.moveTo(...at(p)))); g.strokeStyle = col; g.lineWidth = w; g.stroke(); };
     for (const { row } of r.zone) line(row, '#000', 17); for (const { row, grade } of r.zone) line(row, ['#35d07f', '#ffd400'][grade], 11);
     g.font = '600 34px system-ui, sans-serif'; g.lineJoin = 'round'; g.textAlign = 'right';

@@ -11,14 +11,14 @@ export class Leg3D {
   /** leg: a LegCT; bones: the scene of data/knee_surfaces.glb; skin: the scene of data/leg_skin.glb (both in patient mm) */
   constructor(leg, bones, skin) {
     this.leg = leg; this.root = new THREE.Group(); this.root.rotation.x = Math.PI; this.part = {};
-    const bone = new THREE.MeshStandardMaterial({ color: 0xead9bb, roughness: 0.7 });
+    const bone = new THREE.MeshStandardMaterial({ color: 0xead9bb, roughness: 0.7 }), red = new THREE.MeshStandardMaterial({ color: 0xd8302a, roughness: 0.6 });
     this.skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c0a4, roughness: 0.9, transparent: true, opacity: 0.42, depthWrite: false });
     const find = (scene, name) => { let m = null; scene.traverse(o => { if (o.isMesh && (!name || o.name === name || o.parent.name === name)) m ??= o; }); return m; };
-    for (const n of ['tibia', 'fibula', 'femur', 'patella', 'skin']) {
+    for (const n of ['tibia', 'fibula', 'femur', 'patella', 'artery', 'skin']) {
       const g = find(n === 'skin' ? skin : bones, n === 'skin' ? '' : n).geometry, at = g.attributes.position.array, own = new Float32Array(at.length);
       for (let i = 0; i < at.length; i += 3) { const k = leg.toKnee([at[i], at[i + 1], at[i + 2]]); own[i] = k[0]; own[i + 1] = -k[1]; own[i + 2] = -k[2]; }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', attr(own.slice(), 3)); geo.setIndex(g.index); geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, n === 'skin' ? this.skinMat : bone); mesh.frustumCulled = false; if (n === 'skin') mesh.renderOrder = 2;
+      const mesh = new THREE.Mesh(geo, n === 'skin' ? this.skinMat : n === 'artery' ? red : bone); mesh.frustumCulled = false; if (n === 'skin') mesh.renderOrder = 2; if (n === 'artery') mesh.visible = false;
       this.root.add(mesh);
       this.part[n] = { mesh, own, normal: geo.attributes.normal.array.slice(), bent: new Float32Array(at.length), bentN: new Float32Array(at.length), weight: new Float32Array(at.length / 3).fill(1) };
     }
@@ -35,7 +35,7 @@ export class Leg3D {
   update(plan) {
     const { leg, part } = this, { bend, saw } = leg, { varus, angle, turn } = leg.state, g = leg.cut;
     if (this.varus !== varus) {
-      for (const n of ['tibia', 'fibula', 'skin']) { const p = part[n]; bend.surface(turn, p.own, p.bent, p.normal, p.bentN); }
+      for (const n of ['tibia', 'fibula', 'artery', 'skin']) { const p = part[n]; bend.surface(turn, p.own, p.bent, p.normal, p.bentN); }
       this.varus = varus; this.split = null;
     }
     if (!this.split && (angle || plan)) {                                          // the sawing takes a moment, so only when it is needed
@@ -48,8 +48,8 @@ export class Leg3D {
       if (down) for (let i = 2; i < p.length; i += 3) p[i] -= down;
       a.position.needsUpdate = a.normal.needsUpdate = true;
     };
-    const s = part.skin; for (let i = 0; i < s.weight.length; i++) s.weight[i] = saw.soft(g, s.bent[3 * i], s.bent[3 * i + 1], s.bent[3 * i + 2]);
-    put(s.mesh, s.bent, s.weight, s.bentN); put(part.fibula.mesh, part.fibula.bent, part.fibula.weight, part.fibula.bentN, saw.slide(g, angle));
+    for (const s of [part.skin, part.artery]) { for (let i = 0; i < s.weight.length; i++) s.weight[i] = saw.soft(g, s.bent[3 * i], s.bent[3 * i + 1], s.bent[3 * i + 2]); put(s.mesh, s.bent, s.weight, s.bentN); }
+    put(part.fibula.mesh, part.fibula.bent, part.fibula.weight, part.fibula.bentN, saw.slide(g, angle));
     const open = !!angle; part.tibia.mesh.visible = !open; this.sawn.visible = this.faces.visible = open;
     if (open) { put(this.sawn, this.split.pos, this.split.weight, this.split.extra[0]); put(this.faces, this.split.cap.pos, this.split.cap.weight, this.split.cap.normal); }
     else put(part.tibia.mesh, part.tibia.bent, part.tibia.weight, part.tibia.bentN);
@@ -68,6 +68,9 @@ export class Leg3D {
     set(this.cutLine, cut); set(this.hingeLine, out.hinge);
     return out;
   }
+
+  /** the artery is shown only after the check of the cuts: in theatre it is not seen either */
+  showArtery(on) { this.part.artery.mesh.visible = on; }
 
   showPlan(on) { this.cutLine.visible = this.hingeLine.visible = on && !!this.plan; }
 }

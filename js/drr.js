@@ -1,6 +1,6 @@
 // Digitally reconstructed radiographs (DRR) from the CT volume.
 // GPU ray-casting gives the X-ray line integral; the CPU then applies C-arm style image processing.
-// From hakak01/Distal-femur (js/drr.js), without the nail, the twist drill and the boxes. The metal cylinders stay: step 5 needs them for guide pins.
+// From hakak01/Distal-femur (js/drr.js), without the nail and the twist drill. The metal cylinders are the guide pins. New here: the slot of the saw in the bone, and its blade.
 // The CT is the bent and opened leg from js/leg-ct.js. All positions are in the knee frame, mm.
 import * as THREE from 'three';
 
@@ -9,6 +9,7 @@ const STRIPS = 8;        // image is rendered in strips over several frames
 const L_MAX = 24;        // range of the encoded line integral
 const MAX_CYL = 10;
 const M_MAX = 6;         // range of the encoded metal line integral
+const STEEL = 0.9;       // weakening by steel, per mm
 
 const vertexShader = /* glsl */`
   out vec2 vUv;
@@ -35,6 +36,14 @@ const fragmentShader = /* glsl */`
   uniform vec3 uCylB[${MAX_CYL}];
   uniform float uCylR[${MAX_CYL}];
   uniform float uCylMu[${MAX_CYL}];
+  // the slots of the saw: a plane through O with the axes U, V, N, half as thick as the blade, and a map of what is sawn
+  uniform int uNSlot;
+  uniform vec3 uSlotO[2], uSlotU[2], uSlotV[2], uSlotN[2];
+  uniform float uSlotHalf[2];
+  uniform vec4 uSlotGrid[2];   // first corner and size of the map, mm
+  uniform sampler2D uSlot0, uSlot1;
+  // the blade: the middle of its edge, the way it points, its width; length, width, thickness. Length 0: no blade
+  uniform vec3 uTip, uDir, uWide, uBlade;
   in vec2 vUv;
   layout(location = 0) out highp vec4 fragOut;
 
@@ -84,6 +93,31 @@ const fragmentShader = /* glsl */`
     return uMuW * max(0.0, 1.0 + g * hu / 1000.0);
   }
 
+  // the ray between two flat faces, lo <= dot(p - A, n) <= hi
+  vec2 between(vec2 iv, vec3 S, vec3 dir, vec3 A, vec3 n, float lo, float hi) {
+    float s = dot(S - A, n), d = dot(dir, n);
+    if (abs(d) < 1e-6) return s < lo || s > hi ? vec2(1.0, 0.0) : iv;
+    float a = (lo - s) / d, b = (hi - s) / d;
+    return vec2(max(iv.x, min(a, b)), min(iv.y, max(a, b)));
+  }
+  // the bone that the saw has taken away: what it weakened more than soft tissue does
+  float gone(int k, vec3 dir, vec2 iv) {
+    iv = between(iv, uSrc, dir, uSlotO[k], uSlotN[k], -uSlotHalf[k], uSlotHalf[k]);
+    float l = iv.y - iv.x, sum = 0.0;
+    if (l <= 0.0) return 0.0;
+    int n = int(clamp(ceil(l / 0.5), 1.0, 250.0));
+    float dt = l / float(n);
+    for (int i = 0; i < 250; i++) {
+      if (i >= n) break;
+      vec3 p = uSrc + dir * (iv.x + (float(i) + 0.5) * dt), r = p - uSlotO[k];
+      vec2 q = (vec2(dot(r, uSlotU[k]), dot(r, uSlotV[k])) - uSlotGrid[k].xy) / uSlotGrid[k].zw;
+      if (any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(1.0)))) continue;
+      float on = k == 0 ? textureLod(uSlot0, q, 0.0).r : textureLod(uSlot1, q, 0.0).r;
+      if (on > 0.0) sum += max(0.0, muOf(textureLod(uVol, (p - uCorner) / uSize, 0.0).r) - 1.05 * uMuW) * dt;
+    }
+    return sum;
+  }
+
   void main() {
     vec3 D = uDetC + (vUv.x * 2.0 - 1.0) * uDetU + (vUv.y * 2.0 - 1.0) * uDetV;
     vec3 dir = D - uSrc;
@@ -105,11 +139,17 @@ const fragmentShader = /* glsl */`
         L += mu * uStep;
         t += uStep;
       }
+      for (int k = 0; k < 2; k++) if (k < uNSlot) L = max(0.0, L - gone(k, dir, vec2(ta, tb)));
     }
     float M = 0.0;
     for (int k = 0; k < ${MAX_CYL}; k++) {
       if (k >= uNCyl) break;
       M += uCylMu[k] * ivLen(cylIv(uSrc, dir, len, uCylA[k], uCylB[k], uCylR[k]));
+    }
+    if (uBlade.x > 0.0) {
+      vec2 iv = between(vec2(0.0, len), uSrc, dir, uTip, uDir, -uBlade.x, 0.0);
+      iv = between(iv, uSrc, dir, uTip, uWide, -0.5 * uBlade.y, 0.5 * uBlade.y);
+      M += ${STEEL.toFixed(2)} * ivLen(between(iv, uSrc, dir, uTip, cross(uDir, uWide), -0.5 * uBlade.z, 0.5 * uBlade.z));
     }
     float q = floor(clamp(L / ${L_MAX.toFixed(1)}, 0.0, 1.0) * 65535.0 + 0.5);
     float hi = floor(q / 256.0);
@@ -168,6 +208,9 @@ export class DRR {
       uCylB: { value: Array.from({ length: MAX_CYL }, () => new THREE.Vector3()) },
       uCylR: { value: new Array(MAX_CYL).fill(1) },
       uCylMu: { value: new Array(MAX_CYL).fill(0) },
+      uNSlot: { value: 0 }, ...Object.fromEntries(['uSlotO', 'uSlotU', 'uSlotV', 'uSlotN'].map(k => [k, { value: [new THREE.Vector3(), new THREE.Vector3()] }])),
+      uSlotHalf: { value: [0, 0] }, uSlotGrid: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uSlot0: { value: null }, uSlot1: { value: null },
+      uTip: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3() }, uWide: { value: new THREE.Vector3() }, uBlade: { value: new THREE.Vector3() },
     };
 
     this.material = new THREE.ShaderMaterial({
@@ -211,9 +254,17 @@ export class DRR {
     this.onImage = null; // callback(view)
   }
 
-  /** Start a shot. screen = 'AP' | 'LAT'; geom (patient frame, mm); metal = {cyl:[]}; info for the overlay. */
+  /** the map of a slot as a picture for the graphics card. It is copied, so sawing on does not change a shot that is being made */
+  slotMap(k, { map, size: [w, h] }) {
+    const u = this.uniforms['uSlot' + k]; if (!u.value) { u.value = new THREE.DataTexture(new Uint8Array(w * h), w, h, THREE.RedFormat, THREE.UnsignedByteType); u.value.unpackAlignment = 1; }
+    const d = u.value.image.data; for (let i = 0; i < d.length; i++) d[i] = map[i] ? 255 : 0; u.value.needsUpdate = true;
+  }
+
+  /** Start a shot. screen = 'AP' | 'LAT'; geom (knee frame, mm); metal = {cyl:[], slots:[], blade} (js/pins.js and js/saw.js, steel()); info for the overlay. */
   shoot(screen, geom, metal = { cyl: [] }, info = {}) {
-    const u = this.uniforms;
+    const u = this.uniforms, slots = metal.slots ?? [], b = metal.blade;
+    u.uNSlot.value = slots.length; slots.forEach((s, k) => { for (const c of ['O', 'U', 'V', 'N']) u['uSlot' + c].value[k].copy(s[c]); u.uSlotHalf.value[k] = s.half; u.uSlotGrid.value[k].set(...s.grid); this.slotMap(k, s); });
+    u.uBlade.value.set(...(b ? b.size : [0, 0, 0])); if (b) { u.uTip.value.copy(b.tip); u.uDir.value.copy(b.dir); u.uWide.value.copy(b.wide); }
     u.uSrc.value.copy(geom.src);
     u.uDetC.value.copy(geom.det);
     u.uDetU.value.copy(geom.U);
@@ -222,7 +273,7 @@ export class DRR {
     u.uNCyl.value = cyl.length;
     cyl.forEach((c, i) => {
       u.uCylA.value[i].copy(c.a); u.uCylB.value[i].copy(c.b);
-      u.uCylR.value[i] = c.r; u.uCylMu.value[i] = c.mu ?? 0.9;
+      u.uCylR.value[i] = c.r; u.uCylMu.value[i] = c.mu ?? STEEL;
     });
     // more, smaller strips in VR keep the headset frame rate smooth
     this.job = { view: screen, info, strip: 0, strips: this.renderer.xr.isPresenting ? 16 : STRIPS };

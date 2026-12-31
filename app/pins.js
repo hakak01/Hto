@@ -6,6 +6,7 @@
    path()    where the line of a pin enters the bone and where it leaves it
    plane()   the plane of the saw that follows the pins. With one pin: through this pin, parallel to the slope of the medial plateau
    widest()  the height of the widest part of the fibular head
+   level()   a plane against the limits of the start and of the hinge. Also used by app/saw.js
    check()   safe, borderline or unsafe, with the reasons in words. The hinge lies where the plan puts it: "hinge_width" before the lateral cortex, front view.
    The numbers (mm, deg) are only for the checks in tools/: the surgeon sees the words. */
 (function (root) {
@@ -60,14 +61,9 @@
       return { M: add(c[0], w, 0.5), n, twist: Math.abs(out[0] - out[1]), apart };
     }
 
-    /* pins: one or two; pos, idx: the bent tibia; wide: height of the widest part of the fibular head on the bent leg */
-    function check(pins, pos, idx, wide) {
-      const paths = pins.map(p => path(p, pos, idx)), list = [], say = (key, grade, words, value) => list.push({ key, grade, words, value });
-      const done = more => { const grade = Math.max(...list.map(q => q.grade)); return { grade, word: WORD[grade], list, paths, ...more }; };
-      const name = i => pins.length > 1 ? `Pin ${i + 1}` : 'Pin';
-      if (paths.some(p => !p)) { paths.forEach((p, i) => { if (!p) say('tip', 2, `${name(i)}: misses the tibia`, null); }); return done({}); }
-      const g = plane(pins, paths), { M, n } = g, height = (x, y) => M[2] - (n[0] * (x - M[0]) + n[1] * (y - M[1])) / n[2];
-
+    /* a plane against the limits: where it starts on the medial cortex (E), where the hinge would lie (H), both in words; and the pictures of it. Used for the pins and for the flat cut of the saw */
+    function level({ M, n }, pos, idx, wide) {
+      const list = [], say = (key, grade, words, value) => list.push({ key, grade, words, value }), height = (x, y) => M[2] - (n[0] * (x - M[0]) + n[1] * (y - M[1])) / n[2];
       const cut = path({ tip: [100, 0, height(100, 0)], dir: unit([-1, 0, n[0] / n[2]]) }, pos, idx), E = cut ? cut.enter : [NaN, 0, NaN];         // the start: on the medial cortex, in the middle from front to back, like the hinge
       const start = plan.medial_joint_z_mm - E[2], word = (v, safe, low, high) => (v < safe[0] ? low : high);
       { const k = rate(start, L.start_mm.safe, L.start_mm.edge); say('start', k, !cut ? 'Start: not on the bone' : k ? `Start: ${k < 2 ? 'a little ' : ''}too ${word(start, L.start_mm.safe, 'high', 'low')}` : 'Start height: good', start); }
@@ -76,6 +72,21 @@
       if (before(lo) < 0 && before(hi) > 0) { for (let i = 0; i < 18; i++) { const x = (lo + hi) / 2; if (before(x) < 0) lo = x; else hi = x; } H = [hi, 0, height(hi, 0)]; }
       const deep = H ? plan.lateral_joint_z_mm - H[2] : NaN, floor = plan.lateral_joint_z_mm - wide;
       { const k = rate(deep, L.hinge_mm.safe, [L.hinge_mm.highest, floor]); say('hinge', k, !H ? 'Hinge: the pins do not reach it' : k ? `Hinge: ${k < 2 ? 'a little ' : ''}too ${word(deep, L.hinge_mm.safe, 'near the joint', 'low')}` : 'Hinge height: good', deep); }
+
+      /* for the picture: the hinge line that this plane gives, front to back; and where a hinge is safe, borderline or unsafe, in the middle from front to back */
+      const back = unit([0, n[2], -n[1]]), zone = [], end = plan.lateral_joint_z_mm;
+      for (const [a, b, k] of [[L.hinge_mm.highest, L.hinge_mm.safe[0], 1], [...L.hinge_mm.safe, 0], [L.hinge_mm.safe[1], floor, 1]]) { const row = []; for (let i = 0; i <= 6; i++) { const z = end - a - (b - a) * i / 6; row.push([lateral(pos, idx, z) + plan.hinge_width_mm, 0, z]); } zone.push({ grade: k, row }); }
+      return { list, E, H, hinge: H && [add(H, back, -18), add(H, back, 14)], zone };
+    }
+
+    /* pins: one or two; pos, idx: the bent tibia; wide: height of the widest part of the fibular head on the bent leg */
+    function check(pins, pos, idx, wide) {
+      const paths = pins.map(p => path(p, pos, idx)), list = [], say = (key, grade, words, value) => list.push({ key, grade, words, value });
+      const done = more => { const grade = Math.max(...list.map(q => q.grade)); return { grade, word: WORD[grade], list, paths, ...more }; };
+      const name = i => pins.length > 1 ? `Pin ${i + 1}` : 'Pin';
+      if (paths.some(p => !p)) { paths.forEach((p, i) => { if (!p) say('tip', 2, `${name(i)}: misses the tibia`, null); }); return done({}); }
+      const g = plane(pins, paths), at = level(g, pos, idx, wide), { M, n } = g;
+      list.push(...at.list);
 
       paths.forEach((p, i) => {
         const miss = p.leave[0] - lateral(pos, idx, p.leave[2]) > plan.hinge_width_mm;                                      // it leaves the bone before it comes to the hinge
@@ -89,10 +100,7 @@
         { const k = rate(g.twist, [0, L.twist_deg.safe], [0, L.twist_deg.edge]); say('twist', k, k ? `Pins: ${k < 2 ? 'not quite' : 'not'} parallel` : 'Pins: parallel', g.twist); }
         say('apart', near, near ? 'Pins: too close to each other' : 'Pins: far enough apart', g.apart);
       }
-      /* for the picture: the hinge line that these pins give, front to back; and where a hinge is safe, borderline or unsafe, in the middle from front to back */
-      const back = unit([0, n[2], -n[1]]), zone = [], end = plan.lateral_joint_z_mm;
-      for (const [a, b, k] of [[L.hinge_mm.highest, L.hinge_mm.safe[0], 1], [...L.hinge_mm.safe, 0], [L.hinge_mm.safe[1], floor, 1]]) { const row = []; for (let i = 0; i <= 6; i++) { const z = end - a - (b - a) * i / 6; row.push([lateral(pos, idx, z) + plan.hinge_width_mm, 0, z]); } zone.push({ grade: k, row }); }
-      return done({ M, n, E, H, hinge: H && [add(H, back, -18), add(H, back, 14)], zone, twist: g.twist, apart: g.apart });
+      return done({ M, n, ...at, list, twist: g.twist, apart: g.apart });
     }
 
     /* the height of the widest part of the fibular head, front view: between 8 and 30 mm below its tip */
@@ -107,7 +115,7 @@
       return tip - 8 - span.findIndex(([a, b]) => b - a > most - 0.5) / 2;
     }
 
-    return { path, plane, check, lateral, widest, limits: L };
+    return { path, plane, level, check, lateral, widest, limits: L };
   }
   Pins.WORD = WORD;
   root.Pins = Pins;
