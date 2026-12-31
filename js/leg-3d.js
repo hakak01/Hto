@@ -28,15 +28,16 @@ export class Leg3D {
     this.cutLine = line(0xff4fc3); this.hingeLine = line(0xffd400);
     for (const m of [this.sawn, this.faces, this.cutLine, this.hingeLine]) { m.frustumCulled = false; this.root.add(m); }
     this.cutLine.renderOrder = this.hingeLine.renderOrder = 3; this.cutLine.visible = this.hingeLine.visible = false;
-    this.varus = null; this.split = null;
+    this.varus = null; this.split = this.of = null;
   }
 
-  /** the shape that the CT has now. plan: also work out the lines of the cut */
-  update(plan) {
-    const { leg, part } = this, { bend, saw } = leg, { varus, angle, turn } = leg.state, g = leg.cut;
+  /** the shape that leg.pose() has set. plan: also work out the lines of the cut. quick: the artery is left out while it is not shown (the wedge is just being opened) */
+  update(plan, quick = false) {
+    const { leg, part } = this, { bend, saw } = leg, { varus, angle, turn } = leg.state, g = leg.wedge;
+    if (this.of !== g) { this.of = g; this.split = this.soft = null; }
     if (this.varus !== varus) {
       for (const n of ['tibia', 'fibula', 'artery', 'skin']) { const p = part[n]; bend.surface(turn, p.own, p.bent, p.normal, p.bentN); }
-      this.varus = varus; this.split = null;
+      this.varus = varus; this.split = this.soft = null;
     }
     if (!this.split && (angle || plan)) {                                          // the sawing takes a moment, so only when it is needed
       const p = part.tibia; this.split = saw.split(p.bent, p.mesh.geometry.index.array, [[p.bentN, 3]], g, triangulate);
@@ -48,7 +49,8 @@ export class Leg3D {
       if (down) for (let i = 2; i < p.length; i += 3) p[i] -= down;
       a.position.needsUpdate = a.normal.needsUpdate = true;
     };
-    for (const s of [part.skin, part.artery]) { for (let i = 0; i < s.weight.length; i++) s.weight[i] = saw.soft(g, s.bent[3 * i], s.bent[3 * i + 1], s.bent[3 * i + 2]); put(s.mesh, s.bent, s.weight, s.bentN); }
+    if (!this.soft) { this.soft = true; for (const s of [part.skin, part.artery]) for (let i = 0; i < s.weight.length; i++) s.weight[i] = saw.soft(g, s.bent[3 * i], s.bent[3 * i + 1], s.bent[3 * i + 2]); }
+    for (const s of [part.skin, part.artery]) if (!quick || s !== part.artery || s.mesh.visible) put(s.mesh, s.bent, s.weight, s.bentN);
     put(part.fibula.mesh, part.fibula.bent, part.fibula.weight, part.fibula.bentN, saw.slide(g, angle));
     const open = !!angle; part.tibia.mesh.visible = !open; this.sawn.visible = this.faces.visible = open;
     if (open) { put(this.sawn, this.split.pos, this.split.weight, this.split.extra[0]); put(this.faces, this.split.cap.pos, this.split.cap.weight, this.split.cap.normal); }

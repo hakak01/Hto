@@ -225,6 +225,7 @@ def judge(F, A, bone, plan, art, fib, wide):
                 break
         ends.append(np.array(last))
     b, f = ends
+    F.ends = f, b                                                              # front, back: the hinge line (tools/make_open.py)
     far = fib - bone.lateral((F.o + F.e.T @ [-30, 0])[2])
     for key, q in (('back', b), ('front', f)):
         s = F.o + q @ F.e

@@ -297,7 +297,7 @@ The button "Enter the headset view" is on `carm.html`. It works only in the brow
 - The room moves to the leg, never the leg. So the X-ray and its checks stay valid.
 - In the headset the C-arm stands on the lateral side, because the surgeon stands medial. AP is the same beam as on the page. The true lateral had to be found again: orbit 79, wig-wag -1.5. There the front of the knee is on the RIGHT of the picture; on the phone page it is on the left.
 - Rod and box are kept for the next visit, but the button says "check": the headset can lose its zero point, so test with the tip first.
-- Varus and wedge are set on the page, before entering.
+- Varus is set on the page, before entering. The wedge is opened in the headset (step 7) or on the page.
 
 | File | What it is |
 |---|---|
@@ -339,7 +339,7 @@ In the headset, after Tip, Axis and Box: put the rod tip on the wall of the box,
 - Letting go of the trigger shakes the rod. So the pin takes the mean place of the rod from 0.3 to 0.12 s before that.
 - A pin is seen on the next X-ray, as in theatre, or at once with Live. It is steel in the X-ray: a cylinder in the calculation from the CT, not a drawing.
 - Short buzz: the pin is in. Long buzz: through the far cortex. Two buzzes: not put in, and the card says why.
-- No pin before Tip, Axis and Box, none with an open wedge. A new varus or wedge takes the pins out. After Exit the pins stay, and `carm.html` can check them too.
+- No pin before Tip, Axis and Box, none with an open wedge. A new varus takes the pins out, and so does opening the planned cut with the slider on the page. After Exit the pins stay, and `carm.html` can check them too.
 - If Tip, Axis or Box had a high error, the check says "not sure".
 
 | File | What it is |
@@ -389,7 +389,7 @@ In the headset, after the pins: press A on the right controller. The rod becomes
 - The slot is seen on the bone and on the X-ray: 1.2 mm of bone is taken out of the CT in the calculation, it is not a drawing. A blade in the bone is seen on the X-ray too. The slot is a clear line only if the C-arm looks along it (here tilt -9 deg), as in theatre.
 - The card shows the distance from the blade to the artery in mm while a saw is in the hand. Short buzz: the blade bites. Long buzz: less than 5 mm to the artery, or through the lateral cortex.
 - "Check cuts" gives the word, the reasons, a map of both cuts and the artery in 3D. With only one cut made, a good result says "SAFE SO FAR". After Exit the same result is on `carm.html`.
-- No cut before Tip, Axis and Box, none with an open wedge. A new varus or wedge takes the cuts away.
+- No cut before Tip, Axis and Box, none with an open wedge. A new varus takes the cuts away.
 
 | File | What it is |
 |---|---|
@@ -449,6 +449,75 @@ Limits:
 - The numbers of the hands are a guess, not a measurement on the real Quest. The real rod is thin: the width of the blade is only seen.
 - At the moment when the saw bites, the page needs longer for one picture. How this feels on the real Quest is not known.
 
+## Opening of the wedge with gap and slope: built, waits for the test on the real Quest
+
+In the headset, after both cuts: press A until the card says "Wedge". Hold the RIGHT trigger: the own cuts open, 1 mm in a second, one short buzz at each mm. Hold right B: it closes, 3 mm in a second. The card shows the gap in front and behind, the slope before and now, and the planned gap. "Front −" and "Front +" change the front gap by 0.5 mm, the back gap stays. "Check wedge" gives the word and the reasons. A picture of the gaps from the medial side, to scale, and of the load line takes the place of the pin card.
+
+- On `carm.html` the same with the sliders "Open wedge" and "Front gap". Without own cuts the planned cut opens. With own cuts these open, and pins and cuts stay. A new varus closes the wedge and takes the pins and the cuts away.
+- **Three gaps.** Start gap ("Open wedge"): at the start point on the medial cortex. Front gap: at the medial end of the front cut. Back gap: at the back medial corner. Measured straight from edge to edge.
+- **How the slope changes.** The bone turns round the hinge line. If this line runs straight from front to back, the slope stays. If the cut goes less deep at the back, or if the front gap is made larger, the hinge line turns and the slope goes up. The slope is that of the medial plateau against the line from the knee centre to the ankle centre.
+- Refused, with a reason: a cut is missing, a cut is not through, the front cut goes into the joint, no hinge is left, the flat cut is much too short, the hinge line is turned by more than 25 deg.
+- While the wedge is open the pins and the saw lines are hidden, and nothing can be drilled, sawn or undone.
+- In the headset the X-ray follows only when a new X-ray is taken, as in theatre, or with Live.
+
+| File | What it is |
+|---|---|
+| `app/open.js` | The rules: hinge line, the three gaps, the slope, the check. The one place where they are defined |
+| `data/plan.json`, "open" | The limits |
+| `js/wedge.js` | The wedge in the room, the words, the picture of the gaps |
+| `tools/make_open.py` | The checks against the CT and pictures 45 to 48 |
+
+| What is judged | Safe | Unsafe | From |
+|---|---|---|---|
+| Load line, % of the plateau from the medial edge | 50 to 67 % | under 45 % or above 70 % | from 50 %: ESSKA consensus 2022 (read only in web summaries); worse scores above 67 %: Lee 2022, doi 10.1177/03635465221102144; worse from 70 %: Itou 2026, doi 10.1007/s00402-026-06540-9. The 45 % is our own |
+| Change of the slope | up to 2 deg | above 4 deg | our own. 12 deg or more: more new ACL injuries after ACL reconstruction (Webb 2013, doi 10.1177/0363546513503288). In cadavers 4.4 deg more brought the tibia 3.6 mm forward (Giffin 2004, doi 10.1177/0363546503258880) |
+| Gap at the start point | up to 11 mm | never, above 11 mm "borderline" | more hinge fractures: Lee 2021, doi 10.1177/23259671211035372 |
+| MPTA | up to 95 deg | never, above 95 deg "borderline" | ESSKA consensus 2022 (read only in web summaries) |
+
+Published numbers, all found with PubMed (Li 2025 read in full, the others as abstracts), against this knee, worked out by separate code on the CT:
+
+| What | Published | This knee |
+|---|---|---|
+| Front gap in % of the back gap when the hinge line is straight and the slope stays | 67 (Song 2007, PMID 17983114), two thirds (Chae 2008, doi 10.1016/j.knee.2007.11.001), 65.8 (Li 2025, doi 10.3389/fbioe.2025.1525542). About one half: Noyes 2005, doi 10.1177/0363546504269034 | 66.5 |
+| The same with the hinge line turned by −15, −10, −5, +5, +10, +15 deg | 48.4, 54.8, 60.6, 70.9, 76.1, 81.5 (Li 2025) | 52.0, 56.8, 61.6, 71.5, 76.9, 82.7 |
+| Slope for each 10 deg of turn, 10 deg wedge | 1.6 deg (Teng 2021, doi 10.1016/j.arthro.2021.01.063) | 1.4 deg |
+| Slope for each 10 deg of turn, 8 deg wedge | 1.8 deg (Li 2025) | 1.1 deg. The reason for the difference is not known |
+| Slope for each mm more in front, same back gap | about 2 deg (Noyes 2005) | 1.5 deg |
+| Front gap as large as the back gap, 9 mm wedge | | slope 4.1 deg up |
+
+Not all papers agree: in Han 2016 (doi 10.1186/s12891-016-1066-z) the slope did not go up with a larger front gap.
+
+Checks (45 openings asked for: 36 pairs of cuts by hand, good and bad, and 9 times the planned cut, at varus 0.4, 6 and 12, some with more or less gap in front. 31 opened, 14 were refused. The other side is separate Python code on the bent and opened CT):
+
+| Check | Result |
+|---|---|
+| Start, front and back gap | mean 0.03, 0.06, 0.05 mm; worst 0.09, 0.38, 0.29 mm |
+| The same gaps measured between the edges of the drawn bone | the same numbers |
+| Planned gap | mean 0.04, worst 0.09 mm |
+| Change of the slope | mean 0.20, 95 % under 0.44, worst 0.89 deg |
+| Load line / leg axis / MPTA | mean 0.15 %, worst 1.35 % / mean 0.03, worst 0.30 deg / mean 0.10, worst 0.43 deg |
+| Middle of the hinge / direction of the hinge line | worst 0.37 mm / mean 1.12, 95 % under 3.1, worst 4.2 deg |
+| Drawn bone against the edge on the opened CT (picture 46), 205,000 points | 95 % under 0.30 mm |
+| Closed, overlapping | all closed. Tibia and fibula 1.6 mm3 at most, tibia with femur or artery 0. The two faces of the front cut press into each other by 0.49 mm at most |
+| Edges on the X-ray against the drawn bone, 6 pictures, AP and lateral (picture 45), 9084 points | mean 0.23, 95 % under 0.55 mm |
+| Simulated Quest: trigger held for 6.01 s | 6.01 mm open, 6 buzzes. Gaps in the room and on the card the same |
+| Simulated Quest: front cortex, then back cortex, cut 9 mm short, 6 mm open | slope 1.3 deg down, then 1.1 deg up: the right way round |
+| Wrong use: no cut, one cut, saw, drill or undo while open | all refused with a reason |
+| All old tests made again | all as before. Pictures 12 to 17 are the same files |
+
+The largest differences (0.89 deg, 1.35 %, 0.38 mm) are all one pair of cuts with a hinge line turned by 14 deg: there the two programs put the ends of the hinge line in slightly different places (2.8 deg apart). The word was "unsafe" with a load line at 87 %.
+
+**A fault found and mended by this check:** the page took the front cut as the front end of the hinge. On this knee the front cut crosses the hinge line about 7 mm outside the bone. So the middle of the hinge lay 3.6 mm too far in front, and the load line was up to 1.6 % wrong when the front gap was changed. Now the hinge ends where the bone ends.
+
+Limits:
+
+- **The hinge never cracks yet.** The page only warns above 11 mm.
+- The bone does not push back. A real bone needs force, and it can bend at the hinge. The simulator is geometry only.
+- The hinge line can be turned by up to 30 deg either way with the front gap, so that the mistake "same gap in front and behind" can be made. Li 2025 tested up to 15 deg only.
+- The gap is the opening of the bone. The 1.2 mm that the saw takes away are not added.
+- The kneecap height, the ligaments (MCL) and the plate are not in it.
+- In the headset the first moment of the opening, when the bone is cut in two, took 0.15 s on this computer. How this feels on the real Quest is not known.
+
 ## Next step
 
 The whole plan with its nine steps is in `SPEC.md`. The order is:
@@ -456,8 +525,9 @@ The whole plan with its nine steps is in `SPEC.md`. The order is:
 1. **Test of step 4 by the user** on the real Quest 3 with the real rod and box. Needed from the user: the number on the Box button, and what the green line says when the tip touches the wall from two directions
 2. **Test of step 5 by the user:** two pins with the real rod in the rice. Needed: what the card says, and whether the pin on the X-ray lies where the rod was
 3. **Test of step 6 by the user:** both cuts with the real rod. Needed: what the saw card says, whether the blade stays in the slot without jumping, and whether the picture stops for a moment when the saw bites
-4. The user confirms or changes the limits of the pins and of the cuts (tables above) and the list "Chosen by Claude in step 6" in `SPEC.md`
-5. **Step 7:** opening of the wedge with the gap, live change of the slope, and hinge crack
+4. **Test of step 7 by the user:** open the own cuts with the trigger. Needed: whether 1 mm in a second is a good speed, whether the picture stops for a moment at the start, and whether the card can be read
+5. The user confirms or changes the limits of the pins, of the cuts and of the wedge (tables above) and the lists "Chosen by Claude" in `SPEC.md`
+6. **Rest of step 7: the hinge crack.** The user decides when the hinge breaks. A proposal is in `SPEC.md`
 
 ## Later
 
@@ -516,6 +586,12 @@ The cuts with the saw (each step about a minute; the three shots can run side by
     python tools/make_saw.py <folder> shots 0        (then shots 1, shots 2, check, xray)
     node tools/quest_test.js <folder> <folder with node_modules/iwer> saw            (then saw_wrong, saw_calm, saw_normal, saw_pictures; 1 to 3 minutes each)
     python tools/make_saw.py <folder> pictures
+
+The opening of the wedge (each step under a minute; the shots can run side by side, the checks one after the other):
+
+    python tools/make_open.py <folder> shots 0       (then shots 1, shots 2, check 0, check 1, check 2, sum, published, xray)
+    node tools/quest_test.js <folder> <folder with node_modules/iwer> wedge          (then wedge_pictures; 1 to 2 minutes each)
+    python tools/make_open.py <folder> pictures <folder of wedge_pictures>
 
 After a change to `knee_surfaces.glb`, run `surfaces` again, then `volume` of `make_carm.py`. Do not round the numbers: that makes tiny triangles cross.
 

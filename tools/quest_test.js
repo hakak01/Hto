@@ -1,9 +1,10 @@
 /* Test of the headset view of carm.html on a simulated Meta Quest 3 (iwer, made by Meta: npm install iwer, in a folder outside this repo).
-   node tools/quest_test.js <folder> <folder with node_modules/iwer> exact|noise|hands|panel|again|places|pins|drill_calm|drill_normal|drill_bad|saw|saw_wrong|saw_calm|saw_normal|pictures|pin_pictures|saw_pictures
+   node tools/quest_test.js <folder> <folder with node_modules/iwer> exact|noise|hands|panel|again|places|pins|drill_calm|drill_normal|drill_bad|saw|saw_wrong|saw_calm|saw_normal|wedge|pictures|pin_pictures|saw_pictures|wedge_pictures
    The test plays a surgeon with a rod and a box whose size and place are known exactly, does Tip, Axis and Box with the triggers and the panel, and measures how far the page is from the truth.
    exact: perfect tracking, so any error is an error of the code. noise: shaking tracking and corners that are touched 1 to 2 mm wrong. hands: the C-arm by hand, the sticks, leaving the headset. panel: every button of the panel.
    pins: the guide pins with a perfect hand, wrong use, buttons. drill_...: the guide pins with a calm, a normal and a bad hand, six times each.
    saw: the two cuts with a perfect hand, buttons, leaving the headset. saw_wrong: wrong cuts and wrong use. saw_calm, saw_normal: the pins and both cuts with a calm and a normal hand.
+   wedge: the opening with the trigger, front gap, check, wrong use, short cuts, leaving the headset.
    again: a new session, the zero point moves, wrong use. places: varus 0.4, 6, 12 and an open wedge. pictures, pin_pictures, saw_pictures: screenshots mr_*.png in the folder, with the "real" rod and box drawn in brown and grey. */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), [, , out, lib, which] = process.argv, type = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };

@@ -30,6 +30,31 @@
       }
     }
 
+    /* the outline of the bone in the plane through o, square to n: short lines, not in order */
+    function outline(o, n, pos, idx) {
+      const rim = [];
+      for (let t = 0; t < idx.length; t += 3) {
+        const c = [];
+        for (let k = 0; k < 3; k++) {
+          const i = 3 * idx[t + k], j = 3 * idx[t + (k + 1) % 3], p = [pos[i], pos[i + 1], pos[i + 2]], q = [pos[j], pos[j + 1], pos[j + 2]];
+          const u = dot(sub(p, o), n), v = dot(sub(q, o), n);
+          if ((u > 0) !== (v > 0)) c.push(add(p, sub(q, p), u / (u - v)));
+        }
+        if (c.length === 2) rim.push(c);
+      }
+      return rim;
+    }
+
+    /* where the corner between the two cuts comes out of the bone, and where its line passes the hinge line. Needs the two planes, the hinge and the outline of the first cut */
+    function corners(g, rim) {
+      let c = unit(cross(g.p, g.n)); if (c[0] < 0) c = c.map(q => -q); g.c = c;                        // c: along the corner between the two cuts, to the medial side
+      g.Q = add(g.B, c, -dot(sub(g.B, g.H), g.m) / dot(c, g.m));               // Q: where this corner (or its line, drawn on) passes the hinge line
+      const far = q => dot(sub(q, g.B), g.p), tips = rim.filter(([v, w]) => (far(v) > 0) !== (far(w) > 0)).map(([v, w]) => add(v, sub(w, v), far(v) / (far(v) - far(w)))).sort((v, w) => dot(w, g.m) - dot(v, g.m));
+      g.corner = [tips[0], tips[tips.length - 1]];                             // medial and lateral end of the corner between the two cuts
+      g.short = dot(sub(g.corner[1], g.H), g.m);                               // above 0: the corner comes out on the lateral side of the tuberosity this far before the hinge, and the first cut goes on through the cortex to the hinge; below 0: it comes out beyond the hinge
+      Object.defineProperty(g, 'rim', { value: rim, configurable: true }); return g;      // not listed when g is written to a file
+    }
+
     function plane(pos, idx) {
       const zE = plan.medial_joint_z_mm - plan.start_below_medial_joint_mm, zH = plan.lateral_joint_z_mm - plan.hinge_below_lateral_joint_mm;
       let E = [-1e9, 0, 0], lateral = 1e9;
@@ -42,29 +67,15 @@
          (shaft to tuberosity, "cortex_tilt" to the tibial axis) and lies "block" mm behind it. It goes through the bone from the medial to the lateral side */
       const g = { E, H, a, n, m, lateral, depth: dot(sub(E, H), m), tilt: Math.atan2(-m[2], m[0]) / RAD };
       let front = null, back = null;
-      const near = [], rim = [];                                               // rim: outline of the first cut, piece by piece. near: outline of the cut near the tuberosity line, both sides of x = tuberosity
-      for (let t = 0; t < idx.length; t += 3) {
-        const c = [];
-        for (let k = 0; k < 3; k++) {
-          const i = 3 * idx[t + k], j = 3 * idx[t + (k + 1) % 3], p = [pos[i], pos[i + 1], pos[i + 2]], q = [pos[j], pos[j + 1], pos[j + 2]];
-          const u = dot(sub(p, E), n), v = dot(sub(q, E), n);
-          if ((u > 0) !== (v > 0)) c.push(add(p, sub(q, p), u / (u - v)));
-        }
-        if (c.length === 2) rim.push(c);
-        if (c.length === 2 && (c[0][0] > plan.tuberosity_x_mm) !== (c[1][0] > plan.tuberosity_x_mm)) near.push(add(c[0], sub(c[1], c[0]), (plan.tuberosity_x_mm - c[0][0]) / (c[1][0] - c[0][0])));
-      }
+      const near = [], rim = outline(E, n, pos, idx), X = plan.tuberosity_x_mm;       // near: the outline of the cut at the tuberosity line, where it crosses x = tuberosity
+      for (const [p, q] of rim) if ((p[0] > X) !== (q[0] > X)) near.push(add(p, sub(q, p), (X - p[0]) / (q[0] - p[0])));
       for (const p of near) { if (!front || p[1] < front[1]) front = p; if (!back || p[1] > back[1]) back = p; }
       const t = plan.cortex_tilt_deg * RAD, [z0, z1] = plan.tuberosity_z_mm;
       g.u = [0, -Math.sin(t), Math.cos(t)]; g.p = [0, Math.cos(t), Math.sin(t)];                       // u: up along the front cortex and the front cut; p: square to them, backwards
       g.skin = 1e9; for (let i = 0; i < pos.length; i += 3) if (pos[i + 2] > z0 && pos[i + 2] < z1) g.skin = Math.min(g.skin, dot([pos[i], pos[i + 1], pos[i + 2]], g.p));      // the line along the front cortex touches the tuberosity
       g.front = front; g.back = back; g.base = g.skin + plan.block_mm - dot(front, g.p);               // base: bone in front of the front cut where it starts, at the tuberosity line
       g.B = add(front, a, g.base / dot(a, g.p)); g.angle = Math.acos(dot(a, g.u)) / RAD;               // B: start of the front cut at the tuberosity line; angle: between the two cuts, seen from the side
-      let c = unit(cross(g.p, n)); if (c[0] < 0) c = c.map(q => -q); g.c = c;                          // c: along the corner between the two cuts, to the medial side
-      g.Q = add(g.B, c, -dot(sub(g.B, H), m) / dot(c, m));                     // Q: where this corner (or its line, drawn on) passes the hinge line
-      const far = q => dot(sub(q, g.B), g.p), tips = rim.filter(([v, w]) => (far(v) > 0) !== (far(w) > 0)).map(([v, w]) => add(v, sub(w, v), far(v) / (far(v) - far(w)))).sort((v, w) => dot(w, m) - dot(v, m));
-      g.corner = [tips[0], tips[tips.length - 1]];                             // medial and lateral end of the corner between the two cuts
-      g.short = dot(sub(g.corner[1], H), m);                                   // above 0: the corner comes out on the lateral side of the tuberosity this far before the hinge, and the first cut goes on through the cortex to the hinge; below 0: it comes out beyond the hinge
-      return g;
+      return corners(g, rim);
     }
 
     /* how much a point of the lower piece turns with it: 1, but less in the bridge beside the hinge.
@@ -205,11 +216,11 @@
 
     /* turns points round the hinge line; angle in radians, above 0 opens the medial side */
     function move(g, angle, from, weight, to, nFrom, nTo) {
-      const { H, m, n } = g;
+      const { H, m, n } = g; let was = NaN, c = 1, s = 0;                       // most points turn by the same angle: its sine and cosine are worked out once
       for (let i = 0, k = 0; i < from.length; i += 3, k++) {
         const block = weight[k] === 2, t = block ? angle : angle * weight[k];
         if (!t) { for (let c = 0; c < 3; c++) { to[i + c] = from[i + c]; if (nFrom) nTo[i + c] = nFrom[i + c]; } continue; }
-        const x = from[i] - H[0], y = from[i + 1] - H[1], z = from[i + 2] - H[2], c = Math.cos(t), s = Math.sin(t);
+        const x = from[i] - H[0], y = from[i + 1] - H[1], z = from[i + 2] - H[2]; if (t !== was) { was = t; c = Math.cos(t); s = Math.sin(t); }
         const p = x * m[0] + y * m[1] + z * m[2], q = x * n[0] + y * n[1] + z * n[2], dp = block ? q * s : p * c + q * s - p, dq = block ? q * c - q : q * c - p * s - q;
         for (let e = 0; e < 3; e++) to[i + e] = from[i + e] + m[e] * dp + n[e] * dq;
         if (!nFrom) continue;
@@ -260,7 +271,7 @@
       return { mm: Math.sqrt(best), bone: q[0], artery: q[1] };
     }
 
-    return { plane, split, move, wedge, leg, gap, lower, soft, film, slide, nearest };
+    return { plane, outline, corners, split, move, wedge, leg, gap, lower, soft, film, slide, nearest };
   }
   root.Cut = Cut;
   if (typeof module !== 'undefined') module.exports = Cut;

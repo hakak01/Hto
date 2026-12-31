@@ -82,7 +82,7 @@
         nTo[i] = x / l; nTo[i + 1] = y / l; nTo[i + 2] = z / l;
       }
     }
-    return { make, measure, plan, turnFor, surface, read, ankle_y: ankle[1] };
+    return { make, measure, plan, turnFor, surface, read, ankle_y: ankle[1], plateau: { medial: P.medial_plateau_centre, lateral: P.lateral_plateau_centre } };
   }
   root.Bend = Bend;
   if (typeof module !== 'undefined') module.exports = Bend;

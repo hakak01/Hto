@@ -28,6 +28,7 @@ The user is a surgeon with no coding experience. Use simple English. ACCURACY co
 - `carm.html`, `js/`, `data/carm.json`, `data/carm_ct.bin.gz`, `data/leg_skin.glb`, `tools/make_carm.py`, `tools/carm_page.js`: the moving C-arm with X-rays from the CT, and their checks. `lib/three/` is three.js r176 for this page.
 - `app/pins.js`, `js/pins.js`, `tools/make_pins.py`: the two guide pins and the hinge check (safe, borderline, unsafe), and their checks. The limits are in `data/plan.json`, "pins".
 - `app/saw.js`, `js/saw.js`, `tools/make_saw.py`: the two cuts by hand (flat cut, front cut), the distance to the artery and the check, and their checks. The limits are in `data/plan.json`, "saw".
+- `app/open.js`, `js/wedge.js`, `tools/make_open.py`: the opening of the wedge (front and back gap, slope, load line) and its check, and their checks. The limits are in `data/plan.json`, "open".
 - `js/mr.js`, `js/box.js`, `js/calib.js`, `js/xr.js`, `js/panel.js`: the headset view of `carm.html` (rod, box, buttons). `tools/quest_test.js`, `tools/quest_steps.js`: its test on a simulated Quest 3.
 - `pictures/`: check pictures of the surfaces. Make them again after any change to the surfaces.
 - `CREDITS.md`: where the scans come from and their licences.

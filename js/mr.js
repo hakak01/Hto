@@ -1,5 +1,5 @@
 // The headset view (Meta Quest 3, mixed reality) of the C-arm page: the leg on the real box, the C-arm in the real room, an X-ray monitor with buttons, the rod in the hand.
-// From hakak01/Distal-femur (setupMR in js/main.js), without nail and screws. The rod is the drill for the two guide pins (js/pins.js): hold the right trigger, push, let go. Then it is the saw for the two cuts (js/saw.js). The surgeon stands on the medial side, so here the C-arm comes from the lateral side.
+// From hakak01/Distal-femur (setupMR in js/main.js), without nail and screws. The rod is the drill for the two guide pins (js/pins.js): hold the right trigger, push, let go. Then it is the saw for the two cuts (js/saw.js). With the tool "Wedge" the trigger opens the cut (js/wedge.js). The surgeon stands on the medial side, so here the C-arm comes from the lateral side.
 import * as THREE from 'three';
 import { XRSystem, arSupported } from './xr.js';
 import { Panel } from './panel.js';
@@ -32,10 +32,10 @@ export function boneGauge(body) {
 
 /** app: what js/carm-page.js gives */
 export async function setupHeadset(app) {
-  const { renderer, scene, cam, turn, carm, leg, body, pins, saws, limb, joint, state, room } = app, $ = id => document.getElementById(id), tell = m => { $('mr-note').textContent = m; };
+  const { renderer, scene, cam, turn, carm, leg, body, pins, saws, wedge, limb, joint, state, room } = app, $ = id => document.getElementById(id), tell = m => { $('mr-note').textContent = m; };
   if (!await arSupported()) { $('mr').onclick = () => tell('This works only in the browser of the Meta Quest 3. Open this page there.'); return null; }
   const rig = new THREE.Group(); scene.add(rig);                                              // he and the real room. It moves, the leg does not
-  let skin = 'off', arm = true, key = '', line = '', wait = 0;
+  let skin = 'off', arm = true, key = '', numbers = '', line = '', wait = 0;
 
   /* ---- the monitor: X-ray above, buttons below; a grip on either moves both ---- */
   const pic = document.createElement('canvas'); pic.width = pic.height = 1024; const tex = new THREE.CanvasTexture(pic); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -50,7 +50,7 @@ export async function setupHeadset(app) {
   const text = (y, label, color) => ({ type: 'label', x: 14, y, w: 372, h: 26, size: 20, label, get color() { return color?.(); } });
   const half = k => { const words = (calib().msg || (calib().err() === 'none' ? 'Start with Tip, then Axis, then Box' : box().old ? 'Do Box again, or check that the green frame lies on the box' : '')).split(' '); let a = ''; while (words.length && (a + ' ' + words[0]).length <= 37) a = `${a} ${words.shift()}`.trim(); return k ? words.join(' ') : a; };
   const alarm = () => /HIGH|lost|redo|moved\.|Wrong/i.test(calib().msg) ? '#ff8a7a' : '#ffe08a';
-  const xr = new XRSystem(renderer, rig, cam, () => [panel, card, sawCard].filter(p => p.mesh.visible), () => arm && !hidden() ? handles : [], () => map.visible ? [screen, map] : [screen]); xr.calib = new RodCalib(xr);
+  const xr = new XRSystem(renderer, rig, cam, () => [panel, card, sawCard].filter(p => p.mesh.visible), () => arm && !hidden() ? handles : [], () => [screen, map, gapMap].filter(m => m.visible)); xr.calib = new RodCalib(xr);
   const move = move => { rig.attach(monitor); move(); rig.updateMatrixWorld(true); scene.attach(monitor); carm.floor = rig.position.y; carm.apply(); };          // the monitor stays where it is in the real room; the C-arm stands on the real floor
   const place = (c, q) => move(() => {
     const w = wallOnBone(leg), B = new THREE.Matrix4().makeBasis(...w.axes.map(a => new THREE.Vector3(...a)));
@@ -76,18 +76,20 @@ export async function setupHeadset(app) {
     { type: 'label', x: 16, y: 112, w: 370, h: 26, size: 18, label: () => pins.msg, get color() { return '#ffe08a'; } }, { type: 'label', x: 16, y: 138, w: 370, h: 34, size: 28, weight: 700, label: () => pins.word, get color() { return pins.color; } }, ...Array.from({ length: 8 }, (_, i) => row(i))] });
   card.mesh.position.x = -0.41; card.mesh.userData.moveRoot = monitor; monitor.add(card.mesh);
 
-  /* ---- below it the card of the saw: which tool the rod is, and the result of the two cuts. With a saw in the hand, the map of the cuts takes the place of the card of the pins ---- */
-  const tool = (x, k, label) => ({ type: 'button', x, y: 44, w: 120, h: 56, size: 20, label, onPress: () => take(k), active: () => saws.tool === k }), does = (x, label, color, onPress) => ({ type: 'button', x, y: 106, w: 120, h: 56, size: 19, label, color, onPress });
+  /* ---- below it the card of the saw: which tool the rod is, and the result of the two cuts. With a saw in the hand, the map of the cuts takes the place of the card of the pins; with the wedge, the picture of the gaps does ---- */
+  const opening = () => saws.tool === 'wedge', tool = (x, w, k, label) => ({ type: 'button', x, y: 44, w, h: 56, size: 18, label, onPress: () => take(k), active: () => saws.tool === k }), does = (x, saw, open, color) => ({ type: 'button', x, y: 106, w: 122, h: 56, size: 17, get color() { return color; }, label: () => (opening() ? open[0] : saw[0]), onPress: () => (opening() ? open[1] : saw[1])() });
   const put = (y, size, label, color, weight) => ({ type: 'label', x: 16, y, w: 370, h: 26, size, weight, label, get color() { return color(); } });
   const sawCard = new Panel({ width: 0.4, height: 0.51, items: [
-    { type: 'label', x: 16, y: 8, w: 370, h: 30, size: 24, weight: 600, label: () => saws.title }, tool(10, 'drill', 'Drill'), tool(140, 'flat', 'Flat cut'), tool(270, 'front', 'Front cut'),
-    does(10, 'Check cuts', '#2f6fb3', tap('saws-check')), does(140, 'Undo cut', undefined, tap('saws-out')), does(270, 'Turn blade', undefined, () => saws.turn()),
-    put(168, 18, () => saws.msg, () => '#ffe08a'), put(194, 22, () => saws.near ?? '', () => saws.nearColor ?? '#c8d8dc', 600), put(222, 28, () => saws.word, () => saws.color, 700), ...Array.from({ length: 9 }, (_, i) => put(256 + 26 * i, 17, () => rows()[i]?.text ?? '', () => rows()[i]?.color))] });
-  function rows() { return saws.short(9); }
-  sawCard.mesh.position.set(-0.41, -0.465, 0); sawCard.mesh.userData.moveRoot = monitor; const mapTex = new THREE.CanvasTexture(saws.map); mapTex.colorSpace = THREE.SRGBColorSpace; mapTex.anisotropy = 4;
-  const map = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ map: mapTex, toneMapped: false })); map.position.copy(card.mesh.position); map.userData.moveRoot = monitor; map.visible = false; monitor.add(sawCard.mesh, map);
+    { type: 'label', x: 16, y: 8, w: 370, h: 30, size: 24, weight: 600, label: () => (opening() ? wedge.title : saws.title) }, tool(10, 80, 'drill', 'Drill'), tool(98, 94, 'flat', 'Flat cut'), tool(200, 102, 'front', 'Front cut'), tool(310, 80, 'wedge', 'Wedge'),
+    does(10, ['Check cuts', tap('saws-check')], ['Check wedge', tap('wedge-check')], '#2f6fb3'), does(140, ['Undo cut', tap('saws-out')], ['Front \u2212', () => tilt(-1)]), does(270, ['Turn blade', () => saws.turn()], ['Front +', () => tilt(1)]),
+    put(168, 18, () => (opening() ? wedge.msg : saws.msg), () => '#ffe08a'), put(194, 22, () => (opening() ? wedge.gapLine : saws.near ?? ''), () => (opening() ? '#9fd4f2' : saws.nearColor ?? '#c8d8dc'), 600), put(222, 28, () => (opening() ? wedge.word : saws.word), () => (opening() ? wedge : saws).color, 700), ...Array.from({ length: 9 }, (_, i) => put(256 + 26 * i, 17, () => rows()[i]?.text ?? '', () => rows()[i]?.color))] });
+  function rows() { return opening() ? [{ text: wedge.slopeLine, color: wedge.slopeColor }, { text: wedge.planLine, color: '#c8d8dc' }, ...wedge.lines] : saws.short(9); }
+  const picture = canvas => { const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); m.position.copy(card.mesh.position); m.userData.moveRoot = monitor; m.visible = false; monitor.add(m); return m; };
+  sawCard.mesh.position.set(-0.41, -0.465, 0); sawCard.mesh.userData.moveRoot = monitor; monitor.add(sawCard.mesh); const map = picture(saws.map), gapMap = picture(wedge.map);
   /** the rod becomes another tool */
-  function take(k) { if (drill.on || saws.on) return; saws.choose(k); }
+  function take(k) { if (drill.on || saws.on || wide.on) return; saws.choose(k); }
+  /** more or less gap in front, the back gap stays */
+  function tilt(k) { if (wide.on || !wedge.step(k, state.plan)) return; body.showPlan(state.plan); if (state.live) app.shoot(); }
 
   /* ---- the green frame: the wall of the box and the start point, so that he sees whether they lie on the real box ---- */
   const green = new THREE.MeshBasicMaterial({ color: 0x3ddc84 }), wall = new THREE.Group(); wall.visible = false; rig.add(wall);
@@ -126,7 +128,8 @@ export async function setupHeadset(app) {
   };
   function drilling(dt) {
     const s = calib().right(), b = s?.source.gamepad?.buttons, on = !!b?.[0]?.pressed, first = on && !down.drill, out = !!b?.[5]?.pressed, swap = !!b?.[4]?.pressed; down.drill = on;
-    if (swap && !down.swap && !hidden() && calib().load(s) && !drill.on && !saws.on) { saws.next(); xr.pulse(s, 0.4, 40); } down.swap = swap;           // right A: the next tool
+    if (swap && !down.swap && !hidden() && calib().load(s) && !drill.on && !saws.on && !wide.on) { saws.next(); xr.pulse(s, 0.4, 40); } down.swap = swap;           // right A: the next tool
+    if (opening()) { widening(s, dt, on, first, out); down.busy = hidden(); return; }
     if (saws.tool !== 'drill') { sawing(s, dt, on, first, out); down.busy = hidden(); return; }
     if (out && !down.out && !drill.on && !hidden()) { pins.takeOut(); xr.pulse(s, 0.4, 40); if (state.live) app.shoot(); } down.out = out;
     if (first && !s.hit && !s.held && !hidden() && !down.busy && calib().load(s)) {
@@ -156,8 +159,20 @@ export async function setupHeadset(app) {
     const feel = saws.follow(app.rod(), dt); if (feel === 'bite') xr.pulse(s, 1, 60); if (feel === 'danger') xr.pulse(s, 0.9, 400);
     if (state.live && saws.live && !(saws.seen && Math.hypot(...saws.live.tip.map((v, i) => v - saws.seen[i])) < 1)) { saws.seen = saws.live.tip; app.shoot(); }
   }
+  /* ---- the wedge: hold the right trigger, it opens slowly; hold right B, it closes. A short buzz at each mm. The bones move at once, the X-ray only when one is taken (or with Live) ---- */
+  const wide = { on: false, gap: 0, wait: 0 };
+  function widening(s, dt, on, first, out) {
+    if (first && !s.hit && !s.held && !hidden() && !down.busy) { if (wedge.source() || !wedge.own && !wedge.open) { wedge.say(wedge.own ? wedge.why : 'Make the two cuts first'); calib().fail(s, calib().msg); } else wide.on = 1; }
+    if (out && !down.out && !hidden() && wedge.open && !wide.on) wide.on = -1; down.out = out;
+    if (!wide.on) return; if (!wide.busy) { wide.busy = true; wide.gap = wedge.gap; wide.wait = 0; }
+    const go = s && !hidden() && (wide.on > 0 ? on : out), was = wide.gap, rate = leg.plan.open.speed_mm_s;
+    if (go) wide.gap = Math.min(leg.plan.open.most_gap_mm, Math.max(0, was + dt * (wide.on > 0 ? rate : -3 * rate)));
+    if (Math.floor(was) !== Math.floor(wide.gap)) xr.pulse(s, 0.35, 30);
+    const end = !go || !wide.gap; if (!end && (wide.wait -= dt) > 0) return; wide.wait = 0.1;                      // moving all the points of the bone takes a moment, so not in every picture
+    wedge.to(wide.gap, state.plan, !end); if (end) { wide.on = false; wide.busy = false; body.showPlan(state.plan); if (state.live) app.shoot(); } else if (state.live) app.shoot();
+  }
   /** the distance to the artery, on the card, while a saw is in the hand */
-  function nearLine() { const a = saws.tool === 'drill' ? null : saws.artery(), q = leg.plan.saw.artery_mm, t = a === null ? '' : `Artery: ${Math.floor(a)} mm`; if (t === (saws.near ?? '')) return; saws.near = t; saws.nearColor = a === null ? undefined : a >= q.safe ? '#9fe6b8' : a >= q.edge ? '#ffd770' : '#ff8a7a'; sawCard.draw(); }
+  function nearLine() { const a = !saws.sawing ? null : saws.artery(), q = leg.plan.saw.artery_mm, t = a === null ? '' : `Artery: ${Math.floor(a)} mm`; if (t === (saws.near ?? '')) return; saws.near = t; saws.nearColor = a === null ? undefined : a >= q.safe ? '#9fe6b8' : a >= q.edge ? '#ffd770' : '#ff8a7a'; sawCard.draw(); }
 
   /* ---- how far the rod tip is from the wall of the box and from the bone: the test of the match ---- */
   const gauge = boneGauge(body);
@@ -179,7 +194,11 @@ export async function setupHeadset(app) {
     if ((wait -= dt) < 0) { wait = 0.15; report(); nearLine(); }
   }
   /** called when the page has something new to show */
-  function changed() { if (!renderer.xr.isPresenting) return; const k = [app.pictures, state.plan, $('note').textContent, $('zoom').textContent, state.live, pins.title, pins.msg, pins.word, saws.title, saws.msg, saws.word, saws.tool, saws.on].join(); if (k !== key) { key = k; drawScreen(); panel.draw(); map.visible = saws.tool !== 'drill' && !!saws.result; card.mesh.visible = !map.visible; mapTex.needsUpdate = true; card.draw(); sawCard.draw(); } }
+  function changed() {
+    if (!renderer.xr.isPresenting) return; const k = [app.pictures, state.plan, $('note').textContent, $('zoom').textContent, state.live, pins.title, pins.msg, pins.word, saws.title, saws.msg, saws.word, saws.tool, saws.on].join(), w = opening() ? [wedge.title, wedge.msg, wedge.word, wedge.gapLine, wedge.slopeLine].join() : '', all = k !== key;
+    if (all) { key = k; drawScreen(); panel.draw(); map.visible = saws.sawing && !!saws.result; gapMap.visible = opening(); card.mesh.visible = !map.visible && !opening(); map.material.map.needsUpdate = true; card.draw(); }
+    if (w && (all || w !== numbers)) { wedge.paint(); gapMap.material.map.needsUpdate = true; } if (all || w !== numbers) { numbers = w; sawCard.draw(); }          // while the wedge opens only its own card and picture are drawn again
+  }
 
   /* ---- into the headset and back ---- */
   const page = {};
@@ -193,12 +212,12 @@ export async function setupHeadset(app) {
     renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { box().old = true; calib().say('The headset moved its zero point. Press Box to redo'); });
   };
   xr.onEnd = () => {
-    drill.on = false; pins.hold(null); saws.choose('drill'); for (const c of xr.controllers) { xr.drop(c); c.moving = null; } calib().armed = false; calib().cap = null; carm.release();
+    drill.on = wide.on = wide.busy = false; pins.hold(null); saws.choose('drill'); for (const c of xr.controllers) { xr.drop(c); c.moving = null; } calib().armed = false; calib().cap = null; carm.release();
     scene.add(cam); cam.position.copy(page.pos); cam.quaternion.copy(page.quat); cam.fov = page.fov; cam.zoom = 1; turn.enabled = true;
     for (const o of room) o.visible = true; scene.background = page.sky; scene.fog = page.fog; monitor.visible = wall.visible = false; limb.visible = carm.root.visible = true;
     mat.opacity = was.opacity; mat.visible = mat.transparent = true; mat.depthWrite = false; mat.needsUpdate = true;
     Object.assign(PRESETS, page.presets); carm.floor = 0; carm.configure(carm.isoBase); carm.set(page.carm); app.fit(); app.shoot();
   };
   $('mr').onclick = () => { if (!xr.session) xr.enter().catch(e => tell(`The headset view did not start: ${e.message}`)); };
-  return { xr, rig, monitor, panel, card, sawCard, map, drill, update, changed, place, wall };
+  return { xr, rig, monitor, panel, card, sawCard, map, gapMap, drill, wide, update, changed, place, wall };
 }

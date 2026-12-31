@@ -21,6 +21,8 @@ export class SawCuts {
 
   get open() { return !!this.leg.state.angle; }
   get made() { return this.order.length; }
+  /** is the tool in the hand a saw? */
+  get sawing() { return this.tool in NAME; }
   /** the bent leg, for the rules. Worked out once for each shape of the leg */
   get shape() {
     if (this.bones?.varus !== this.leg.state.varus) { const [pos, idx] = this.pins.tibia, f = this.body.part.fibula, r = this.rules; this.bones = { varus: this.leg.state.varus, pos, idx, g: this.leg.cut, wide: r.pins.widest(f.bent, f.mesh.geometry.index.array), fibula: r.fibulaEdge(f.bent), side: r.lateral(pos, idx), artery: this.body.part.artery.bent }; }
@@ -31,10 +33,10 @@ export class SawCuts {
 
   say(m) { this.msg = m; this.changed(); }
   choose(tool) {
-    this.stop(); this.tool = tool; this.past = []; this.stand = null; if (tool === 'drill') this.hold(null); else { const d = tool === 'flat' ? this.depth : null, s = this.mesh[tool].userData.stop; s.visible = d > 0; if (d > 0) s.position.y = -d; }
-    this.say(tool === 'drill' ? '' : this.cuts[tool] ? `${NAME[tool]}: go on, or undo it` : `${NAME[tool]}: hold the trigger, push in`);
+    this.stop(); this.tool = tool; this.past = []; this.stand = null; if (!(tool in NAME)) this.hold(null); else { const d = tool === 'flat' ? this.depth : null, s = this.mesh[tool].userData.stop; s.visible = d > 0; if (d > 0) s.position.y = -d; }
+    this.say(!(tool in NAME) ? '' : this.cuts[tool] ? `${NAME[tool]}: go on, or undo it` : `${NAME[tool]}: hold the trigger, push in`);
   }
-  next() { this.choose({ drill: 'flat', flat: 'front', front: 'drill' }[this.tool]); }
+  next() { this.choose({ drill: 'flat', flat: 'front', front: 'wedge', wedge: 'drill' }[this.tool]); }
   turn() { this.turned = !this.turned; this.past = []; this.say('Blade turned by 90°'); }
 
   /** shows the blade. b: { tip, dir, wide }, or null. col: 0 stands still, 1 saws, 2 is out of the cut */
@@ -78,7 +80,7 @@ export class SawCuts {
 
   /** the slot in the surface of the bone: a dark line, as wide as the blade is thick. Two bands at a right angle, so that it is seen from every side, also where the blade comes out at a flat angle */
   ribbon(k) {
-    const c = this.cuts[k], m = this.slot[k]; m.visible = !!c; if (!c) return; const { U0, V0, CELL, NU, NV } = this.rules.grid, o = [], h = c.size.thick_mm / 2;
+    const c = this.cuts[k], m = this.slot[k]; m.visible = !!c && !this.open; if (!c) return; const { U0, V0, CELL, NU, NV } = this.rules.grid, o = [], h = c.size.thick_mm / 2;
     for (const [a, b, n] of c.bone.rim) {
       const r = a.map((v, i) => (v + b[i]) / 2 - c.O[i]), i = Math.floor((r[0] * c.e1[0] + r[1] * c.e1[1] + r[2] * c.e1[2] - U0) / CELL), j = Math.floor((r[0] * c.e2[0] + r[1] * c.e2[1] + r[2] * c.e2[2] - V0) / CELL); if (i < 0 || j < 0 || i >= NU || j >= NV || !c.sawn[j * NU + i]) continue;
       const l = a.map((v, x) => b[x] - v), z = Math.hypot(...l) || 1, t = l.map(v => v / z), q = [c.n[1] * t[2] - c.n[2] * t[1], c.n[2] * t[0] - c.n[0] * t[2], c.n[0] * t[1] - c.n[1] * t[0]], side = q[0] * n[0] + q[1] * n[1] + q[2] * n[2] < 0 ? -1 : 1, out = q.map(v => v * side);      // out: in the plane of the cut, away from the bone
@@ -88,8 +90,12 @@ export class SawCuts {
     m.geometry.dispose(); m.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(o), 3));
   }
 
+  /** with the wedge open the cut is a real gap, so the dark lines are not shown */
+  slots() { for (const k in NAME) this.slot[k].visible = !!this.cuts[k] && !this.open; }
+
   /** takes out the cut of the saw in the hand, or else the last one */
   undo() {
+    if (this.open && this.made) { this.say('Close the wedge first'); return; }
     const k = this.cuts[this.tool] ? this.tool : this.order.at(-1); if (!k) { this.say('No cut to undo'); return; } this.on = false; this.from = this.stand = null; this.cuts[k] = null; this.order = this.order.filter(n => n !== k); this.ribbon(k); this.version++; this.result = null; this.body.showArtery(false); this.say(`${NAME[k]} undone`);
   }
   clear(msg) { this.hold(null); this.bones = null; if (!this.made) return; this.cuts = { flat: null, front: null }; this.order = []; this.on = false; this.stand = null; for (const k in NAME) this.ribbon(k); this.version++; this.result = null; this.body.showArtery(false); this.say(msg); }
@@ -110,7 +116,7 @@ export class SawCuts {
   /** for the X-ray, knee frame: the slots, and the blade if it is in the hand */
   steel() {
     const flip = p => new THREE.Vector3(p[0], -p[1], -p[2]), { U0, V0, CELL, NU, NV } = this.rules.grid;
-    const slots = Object.values(this.cuts).filter(Boolean).map(c => ({ O: flip(c.O), U: flip(c.e1), V: flip(c.e2), N: flip(c.n), half: c.size.thick_mm / 2, map: c.sawn, grid: [U0, V0, NU * CELL, NV * CELL], size: [NU, NV] }));
+    const slots = (this.open ? [] : Object.values(this.cuts).filter(Boolean)).map(c => ({ O: flip(c.O), U: flip(c.e1), V: flip(c.e2), N: flip(c.n), half: c.size.thick_mm / 2, map: c.sawn, grid: [U0, V0, NU * CELL, NV * CELL], size: [NU, NV] }));
     const b = this.live, s = this.rule.blade[this.tool]; return { slots, blade: b && s ? { tip: flip(b.tip), dir: flip(b.dir), wide: flip(b.wide), size: [s.long_mm, s.wide_mm, s.thick_mm] } : null };
   }
 

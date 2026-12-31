@@ -1,6 +1,7 @@
 // The CT of the leg, bent into varus and with the wedge open.
 // The rules are those of app/bend.js and app/cut.js. This file only turns them round: for every voxel of the new
 // leg it finds where that voxel was in the real CT, and reads the CT there. So the X-ray is always made from the CT.
+// pose() gives the new shape to the bones in the room at once; film() works out the CT for the X-ray, bit by bit, in tick(). set() does both.
 //
 // Frames, mm:  tibia frame (app/): x medial, y backwards, z up.   Knee frame (this page, as in Distal-femur): x to the
 // patient's left (medial), y to the front, z to the foot.  knee = (x, -y, -z): half a turn, not a mirror.
@@ -143,48 +144,52 @@ export class LegCT {
     for (let t = 0; t < idx.length; t += 3) if (this.own[3 * idx[t] + 2] > -75) this.near.push(idx[t], idx[t + 1], idx[t + 2]);
   }
 
-  /** the opening angle (radians) of a gap in mm at the start point of the cut */
-  angleFor(gap) { return 2 * Math.asin(gap / (2 * this.cut.depth)); }
-
-  /** work out where every point was. varus: leg varus, degrees; gap: opening at the start point, mm */
-  set(varus, gap) {
-    const { bend, saw, map, u } = this, o = [0, 0, 0, 1], turn = bend.turnFor(varus), b = bend.make(turn);
-    if (!this.state || this.state.varus !== varus) {
-      bend.surface(turn, this.own, this.bent); this.cut = saw.plane(this.bent, this.near); this.before = bend.measure(turn);
-      this.fill(map.bend, (x, z, out) => { b.point(x, z, o); out[0] = o[0]; out[1] = o[1]; }, 0);
-    }
-    const angle = gap > 0 ? this.angleFor(gap) : 0, g = this.cut;
-    if (angle) {
-      const H = g.H, q = [], w = [0], at = (c, h) => H.map((v, i) => v + c * g.m[i] + h * g.n[i]), flat = (p, out) => { const r = p.map((v, i) => v - H[i]); out[0] = r[0] * g.m[0] + r[1] * g.m[1] + r[2] * g.m[2]; out[1] = r[0] * g.n[0] + r[1] * g.n[1] + r[2] * g.n[2]; };
-      const turned = weight => (c, h, out) => { const p = at(c, h); w[0] = weight(...p); saw.move(g, angle, p, w, q); flat(q, out); };
-      this.fill(map.open, turned((x, y, z) => saw.lower(g, x, y, z, true)), 0, angle); this.fill(map.open, turned((x, y, z) => saw.soft(g, x, y, z)), 2, angle);
-      for (const [k, v] of [['uH', H], ['uM', g.m], ['uN', g.n], ['uA', g.a], ['uB', g.B], ['uP', g.p]]) u[k].value.fromArray(v);
-      u.uAngle.value = angle; u.uSlide.value = saw.slide(g, angle);
-    }
-    u.uIsOpen.value = !!angle;
-    const foot = saw.move(g, angle, [b.point(0, -200, o)[0], 0, o[1]], [1], []);                                                   // the box follows the shaft
-    this.corner.x = -WIDE / 2 + foot[0] / 2; u.uCorner.value.copy(this.corner);
-    this.state = { varus, gap, angle, turn, leg: saw.leg(g, angle, this.before) };
-    this.job = { layer: 0 };
+  /** the leg takes a new shape. varus: leg varus, degrees; angle: opening of the wedge, radians; g: the cut that opens, from app/cut.js or app/open.js. Without g: the planned cut */
+  pose(varus, angle = 0, g = null, gap = 0) {
+    const { bend, saw } = this;
+    if (!this.state || this.state.varus !== varus) { const turn = bend.turnFor(varus); bend.surface(turn, this.own, this.bent); this.cut = saw.plane(this.bent, this.near); this.before = bend.measure(turn); this.turn = turn; g = null; }
+    this.wedge = (angle && g) || this.cut; this.state = { varus, gap, angle, turn: this.turn, leg: saw.leg(this.wedge, angle, this.before) }; this.stale = true;
   }
 
-  /** fills one map: for every point the place where it was before "move" */
-  fill(m, move, at, angle = 0) {
+  /** the CT of the shape that the leg has now: tick() works on it */
+  film() {
+    const { bend, saw, map, u } = this, o = [0, 0, 0, 1], { varus, angle, turn } = this.state, b = bend.make(turn), g = this.wedge, fills = []; this.stale = false;
+    if (this.filmed !== varus) { this.filmed = null; fills.push(() => this.fill(map.bend, (x, z, out) => { b.point(x, z, o); out[0] = o[0]; out[1] = o[1]; }, 0)); }
+    if (angle) {
+      const H = g.H, q = [], w = [0], at = (c, h) => H.map((v, i) => v + c * g.m[i] + h * g.n[i]), flat = (p, out) => { const r = p.map((v, i) => v - H[i]); out[0] = r[0] * g.m[0] + r[1] * g.m[1] + r[2] * g.m[2]; out[1] = r[0] * g.n[0] + r[1] * g.n[1] + r[2] * g.n[2]; };
+      for (const [weight, k] of [[(c, h) => saw.lower(g, ...at(c, h), true), 0], [(c, h) => saw.soft(g, ...at(c, h)), 2]]) fills.push(() => this.fill(map.open, (c, h, out) => { w[0] = weight(c, h); saw.move(g, angle, at(c, h), w, q); flat(q, out); }, k, angle, weight));
+    }
+    const foot = saw.move(g, angle, [b.point(0, -200, o)[0], 0, o[1]], [1], []), corner = -WIDE / 2 + foot[0] / 2;                       // the box follows the shaft
+    const ready = () => {                                                       // all at once, so that a picture is never half old and half new
+      if (angle) { for (const [k, v] of [['uH', g.H], ['uM', g.m], ['uN', g.n], ['uA', g.a], ['uB', g.B], ['uP', g.p]]) u[k].value.fromArray(v); u.uAngle.value = angle; u.uSlide.value = saw.slide(g, angle); }
+      u.uIsOpen.value = !!angle; this.corner.x = corner; u.uCorner.value.copy(this.corner); this.filmed = varus;
+    };
+    this.job = { layer: 0, work: function* () { for (const f of fills) yield* f(); ready(); }() };
+  }
+
+  /** both, for the planned cut. gap: opening at the start point, mm */
+  set(varus, gap) { this.pose(varus); if (gap > 0) this.pose(varus, 2 * Math.asin(gap / (2 * this.cut.depth)), null, gap); this.film(); }
+
+  /** fills one map: for every point the place where it was before "move". weight(c, h): how much a point turns with the shaft (map of the opening).
+   *  Most points stay, or turn with the shaft as one piece, or slide with the tuberosity block: for them the place is known at once. Only the bone and the soft parts that bend need small steps */
+  *fill(m, move, at, angle = 0, weight = null) {
     const d = m.t.image.data, c = Math.cos(angle), s = Math.sin(angle);
     for (let j = m.h - 1; j >= 0; j--) {
-      let last = null;
+      let last = null; if (j % 4 === 0) yield;
       for (let i = 0; i < m.w; i++) {
-        const x = m.x + i, y = m.y + j;
-        const got = (last && back(move, x, y, last)) || back(move, x, y, angle ? [x * c - y * s, y * c + x * s] : [x, y]);
+        const x = m.x + i, y = m.y + j, turned = angle ? [x * c - y * s, y * c + x * s] : [x, y]; let got = null;
+        if (weight) { const slid = [x - y * s / c, y / c]; got = weight(x, y) === 0 ? [x, y] : weight(...turned) === 1 ? turned : weight(...slid) === 2 ? slid : null; }
+        got ||= (last && back(move, x, y, last)) || back(move, x, y, turned);
         last = got; d.set(got || [900, 900], 4 * (j * m.w + i) + at);
       }
     }
     m.t.needsUpdate = true;
   }
 
-  /** makes some layers of the new CT. Returns true when all are done. Call once per frame */
-  tick(layers = LAYERS) {
+  /** makes some layers of the new CT. Returns true when all are done. Call once per picture. ms: how long the maps may take in one call */
+  tick(layers = LAYERS, ms = Infinity) {
     const j = this.job; if (!j) return true;
+    for (const t0 = performance.now(); j.work;) { if (j.work.next().done) j.work = null; else if (performance.now() - t0 > ms) return false; }
     const r = this.renderer, xr = r.xr.enabled, was = r.getRenderTarget(); r.xr.enabled = false;
     for (let k = 0; k < layers && j.layer < this.dims[2]; k++, j.layer++) {
       this.u.uZ.value = this.corner.z + (j.layer + 0.5) * MM; r.setRenderTarget(this.rt, j.layer); r.render(this.scene, this.cam);
