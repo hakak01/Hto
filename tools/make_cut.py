@@ -67,7 +67,12 @@ def numbers(work):
         tuberosity_x_mm=L['tibial_tuberosity']['tibia_frame_mm'][0],
         cortex_tilt_deg=round(front_cortex()[0], 1), tuberosity_z_mm=[-60, -30], block_mm=12.0,
         gap_warning_mm=11.0, hinge_height_warning_mm=13.3, front_exit_warning_mm=5.0, front_base_warning_mm=3.0,
-        bridge_deg=80.0, soft_mm=[20.0, -30.0])
+        bridge_deg=80.0, soft_mm=[20.0, -30.0],
+        pins=dict(                                                           # step 5, app/pins.js. The sources are in PROGRESS.md
+            note='The check of the guide pins. safe and edge: from, to. Outside edge = unsafe. Published: start, hinge, thick. Own choice, room for the hand and the headset: rest, tilt, twist, apart',
+            thick_mm=2.5, length_mm=150.0, most=2, least_in_mm=10.0,
+            start_mm=dict(safe=[35, 50], edge=[30, 55]), hinge_mm=dict(safe=[15, 25], highest=13.3),       # lowest edge: the widest part of the fibular head, found on the bone
+            rest_mm=dict(safe=[-3, 5], edge=[-6, 12]), tilt_deg=dict(safe=7, edge=15), twist_deg=dict(safe=4, edge=8), apart_mm=dict(safe=10, edge=6)))
     json.dump(out, open(PLAN, 'w'), indent=1)
     print(json.dumps(out, indent=1))
 

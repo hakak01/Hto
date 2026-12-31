@@ -35,7 +35,9 @@
   .slide { display: grid; grid-template-columns: 108px 44px 1fr 44px; gap: 8px; align-items: center; padding: 3px 10px; }
   .slide label { font-size: 15px; line-height: 1.2; } .slide output { display: block; font-weight: 700; color: #9fd4f2; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .slide button { font-size: 20px; } .slide input { width: 100%; height: 40px; margin: 0; accent-color: #6fb4dc; touch-action: pan-y; }
-  details { margin: 8px 12px 0; font-size: 14px; color: #a9b8c0; } summary { min-height: 40px; line-height: 40px; cursor: pointer; } ol { margin: 0; padding-left: 20px; } li { margin-bottom: 6px; } details p, p:empty { margin: 8px 0 0; } details b { color: #e6edf1; }
+  details { margin: 8px 12px 0; font-size: 14px; color: #a9b8c0; } summary { min-height: 40px; line-height: 40px; cursor: pointer; } ol, #pins details ul { margin: 0; padding-left: 20px; } #pins details ul { list-style: disc; font-size: 14px; } #pins details li { margin-bottom: 6px; } details a { color: #9fd4f2; } li { margin-bottom: 6px; } details p, p:empty { margin: 8px 0 0; } details b { color: #e6edf1; }
+  #pins p { margin: 2px 12px 6px; } #pins ul { list-style: none; margin: 0 12px 6px; padding: 0; font-size: 15px; } #pins li { margin: 0; } [data-grade="0"] { color: #9fe6b8; } [data-grade="1"] { color: #ffd770; } [data-grade="2"] { color: #ff8a7a; }
+  #pins-word { font-size: 22px; font-weight: 700; } #pins-word:empty, #pins-say:empty { display: none; } #pins-row[hidden] { display: none; }
   p { margin: 10px 12px 0; color: #a9b8c0; font-size: 14px; }
   @media (max-height: 559px) and (min-width: 600px) {                /* a phone held sideways: pictures on the left, sliders on the right */
     main { max-width: none; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
@@ -60,6 +62,18 @@
     <div class="row"><button id="shoot">X-ray</button><button id="live" aria-pressed="false">Live</button><button id="plan" aria-pressed="false">Show plan</button></div>
   </div>
   <section><h2>Move the C-arm</h2><div id="moves"></div></section>
+  <section id="pins"><h2 id="pins-n">Guide pins</h2><p id="pins-word"></p><ul id="pins-list"></ul><p id="pins-say"></p>
+  <div class="row" id="pins-row" hidden><button id="pins-check">Check the pins</button><button id="pins-out">Take one out</button></div>
+  <details><summary>How the pins are judged</summary>
+    <ul>
+      <li><b>Start on the medial cortex:</b> safe 35 to 50 mm below the medial joint surface. Unsafe above 30 or below 55 mm. Published: 4 cm (<a href="https://doi.org/10.22038/ABJS.2025.81222.3703">Vaziri 2025</a>), 4 to 5 cm (<a href="https://doi.org/10.1007/s00064-013-0269-9">Hinterwimmer 2014</a>).</li>
+      <li><b>Hinge height,</b> 10 mm before the lateral cortex: safe 15 to 25 mm below the lateral joint surface. Unsafe above 13.3 mm (<a href="https://doi.org/10.1007/s00167-023-07544-3">Yoshida 2023</a>), or below the widest part of the fibular head (cadavers: 6 of 9 lateral cortex fractures with a cut below it, none of 9 with a cut above it, <a href="https://doi.org/10.1007/s00167-011-1706-7">Han 2013</a>). Best about 15 mm in women and 20 mm in men (<a href="https://doi.org/10.1016/j.arthro.2022.07.018">Morita 2023</a>), at the upper tibiofibular joint (<a href="https://doi.org/10.1302/0301-620X.99B10.BJJ-2017-0103.R1">Nakamura 2017</a>).</li>
+      <li><b>End of the pin:</b> safe from 5 mm before to 3 mm through the lateral cortex. Unsafe 12 mm before or 6 mm through. That a pin should end at the lateral cortex, because of the peroneal nerve, is published (Vaziri 2025). The mm are our own.</li>
+      <li><b>Slope:</b> the two pins within 7° of the slope of the medial plateau. Unsafe above 15°. The degrees are our own.</li>
+      <li><b>Parallel:</b> within 4°, unsafe above 8°. <b>Distance:</b> at least 10 mm, unsafe under 6 mm. Both are our own.</li>
+    </ul>
+    <p>The depth of the saw and the tilt of the hinge line are not judged here. They belong to the cut.</p>
+  </details></section>
   <section><h2>Headset (Meta Quest 3)</h2><div class="row"><button id="mr">Enter the headset view</button></div>
   <p id="mr-note"></p>
   <details><summary>What you need, and what to do</summary>
@@ -71,9 +85,14 @@
       <li><b>Axis:</b> put the rod in a tight straight hole (a metal tube, or a hole drilled in wood). Press a trigger, then slide it in and out for 5 seconds.</li>
       <li><b>Box:</b> touch the four corners of the wall with the rod tip, in the order that the panel says. Press a trigger at each corner and hold still.</li>
       <li><b>Test:</b> touch the wall with the tip, with the rod from two different directions. The green line on the panel must say 0 to 2 mm to the wall both times. If not, do Tip and Box again.</li>
+      <li><b>Guide pin 1:</b> put the rod tip on the wall of the box. Hold the RIGHT trigger and push the rod into the rice. The pin follows the rod. Let go, and the pin stays in the bone.</li>
+      <li><b>X-ray:</b> press left X, and left Y for the lateral view. If the pin is wrong, press B on the right controller (or "Take one out") and drill again.</li>
+      <li><b>Guide pin 2:</b> about 2 cm behind the first one, or in front of it, and parallel to it in the AP view. In the lateral view the two pins show the slope.</li>
+      <li><b>Check pins:</b> the card beside the X-ray says safe, borderline or unsafe, and why. Press it only when you are happy with the X-rays.</li>
     </ol>
     <p>It is easier to press the LEFT trigger, because then the rod does not shake. The left hand can turn the C-arm at the blue rings and slide it at the blue bar. Left stick: fine movement. Left X: X-ray. Left Y: AP or lateral. A grip on the monitor moves it.</p>
     <p>In the headset the C-arm comes from the lateral side, because you stand medial. The varus and the wedge are set here on the page, before you enter.</p>
+    <p>A short buzz: the pin is in. A long buzz: the pin has gone through the far cortex. Two buzzes: the pin was not put in, the card says why.</p>
   </details></section>
   <section><h2>Change the leg</h2><div id="leg"></div>
   <p id="time"></p>
@@ -83,6 +102,7 @@
 </main>
 <script src="app/bend.js"></script>
 <script src="app/cut.js"></script>
+<script src="app/pins.js"></script>
 <script type="module" src="js/carm-page.js"></script>
 </body>
 </html>

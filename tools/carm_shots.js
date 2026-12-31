@@ -1,6 +1,6 @@
 /* Takes X-rays with the real page (carm.html) for the checks in make_carm.py.
    node tools/carm_shots.js <folder> jobs.json
-   Each job: { name, varus, gap, orbit, tilt, wig, up, head, med, mag, far: true, room: true, beads: [[patient mm], ...] or null, png: true, cyl: [{a, b, r}] (knee frame, mm) }.
+   Each job: { name, varus, gap, orbit, tilt, wig, up, head, med, mag, far: true, room: true, beads: [[patient mm], ...] or null, png: true, cyl: [{a, b, r}] (knee frame, mm), pins: [{tip, dir}] (guide pins of the page, tibia frame; the check of the pins comes back in <name>.json) }.
    Writes <name>.f32 (512 x 512, sum of the X-ray weakening), <name>.json (tube, detector, times) and, if asked, <name>.png (the picture on the screen),
    <name>.room.json (what the page shows: bones and skin in the room, knee frame mm; the C-arm model; the lines of the plan, in space and on the picture). */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
@@ -33,7 +33,8 @@ srv.listen(0, async () => {
       carm.configure(carm.isoBase, 'right', j.far ? 'lateral' : 'medial');              // far: the machine stands on the lateral side, as in the headset
       carm.set({ orbit: j.orbit, tilt: j.tilt || 0, wig: j.wig || 0, up: j.up || 0, head: j.head || 0, med: j.med || 0 }); carm.mag = j.mag || 1;
       const g = beam(), v = carm.screen();
-      drr.shoot(v, g, { cyl: (j.cyl || []).map(c => ({ a: V(c.a), b: V(c.b), r: c.r })) }, { label: carm.viewName(), angles: carm.angleText() }); while (drr.busy) drr.tick();
+      const { pins, body } = window.carmPage; let hinge = null; if (j.pins) { body.update(false); pins.list = j.pins; pins.check(); hinge = { ...pins.result, zone: undefined, wide: pins.rules.widest(body.part.fibula.bent, body.part.fibula.mesh.geometry.index.array) }; }
+      drr.shoot(v, g, { cyl: j.pins ? pins.steel() : (j.cyl || []).map(c => ({ a: V(c.a), b: V(c.b), r: c.r })) }, { label: carm.viewName(), angles: carm.angleText() }); while (drr.busy) drr.tick();
       const t2 = performance.now(), q = new Uint8Array(drr.Lv[v].buffer), m = new Uint8Array(drr.Mv[v].buffer), pack = q => { let s = ''; for (let i = 0; i < q.length; i += 32768) s += String.fromCharCode(...q.subarray(i, i + 32768)); return btoa(s); };
       let room = null;
       if (j.room) {
@@ -44,7 +45,7 @@ srv.listen(0, async () => {
         const film = list => list.map(e => e.map(p => onFilm(flip(p), g)));
         room = { meshes: Object.fromEntries(Object.entries(meshes).map(([n, m]) => [n, pts(m)])), tube: at(-0.62), detector: at(0.38), cut: body.plan.cut.map(e => e.map(p => flip(p).toArray())), hinge: body.plan.hinge.map(e => e.map(p => flip(p).toArray())), start: flip(body.plan.E).toArray(), cutFilm: film(body.plan.cut), hingeFilm: film(body.plan.hinge) };
       }
-      return { room, L: pack(q), M: j.cyl ? pack(m) : null, png: j.png ? drr.canvases[v].toDataURL() : null, about: { ...j, src: g.src.toArray(), det: g.det.toArray(), U: g.U.toArray(), V: g.V.toArray(), depth: leg.cut.depth, angle: leg.state.angle, plan_ms: t1 - t0, all_ms: t2 - t0, varus_after: leg.state.leg.varus } };
+      return { room, L: pack(q), M: j.cyl || j.pins ? pack(m) : null, png: j.png ? drr.canvases[v].toDataURL() : null, about: { ...j, hinge, turn: leg.state.turn, src: g.src.toArray(), det: g.det.toArray(), U: g.U.toArray(), V: g.V.toArray(), depth: leg.cut.depth, angle: leg.state.angle, plan_ms: t1 - t0, all_ms: t2 - t0, varus_after: leg.state.leg.varus } };
     }, j);
     fs.writeFileSync(`${out}/${j.name}.f32`, Buffer.from(got.L, 'base64')); fs.writeFileSync(`${out}/${j.name}.json`, JSON.stringify(got.about));
     if (got.room) fs.writeFileSync(`${out}/${j.name}.room.json`, JSON.stringify(got.room));

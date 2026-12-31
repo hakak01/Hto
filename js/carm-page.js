@@ -6,6 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LegCT } from './leg-ct.js';
 import { Leg3D } from './leg-3d.js';
 import { DRR } from './drr.js';
+import { GuidePins } from './pins.js';
 import { CArm, PRESETS, LIMITS, SID, SOD, DET_R } from './carm.js';
 
 const $ = id => document.getElementById(id), HEIGHT = 1.0;           // height of the joint line above the floor, m
@@ -59,8 +60,17 @@ async function start() {
 
   /* ---- what the page knows ---- */
   const state = { varus: leg.varus.slider.start_deg, gap: 0, live: false, plan: false }, time = {};
-  let mr = null, posed = 0, t0 = 0, moved = true, wanted = true, clock = 0, glow = 0, last = 0, shot = null, asked = null;        // shot: from where the picture on the screen was taken
-  const place = () => ['orbit', 'tilt', 'wig', 'up', 'head', 'med'].map(k => carm.state[k].toFixed(2)).join() + '/' + carm.mag;
+  let mr = null, posed = 0, t0 = 0, moved = true, wanted = true, clock = 0, glow = 0, last = 0, shot = null, asked = null, shape = '';        // shape: the leg that the pins are in. shot: from where the picture on the screen was taken
+  const place = () => ['orbit', 'tilt', 'wig', 'up', 'head', 'med'].map(k => carm.state[k].toFixed(2)).join() + '/' + carm.mag + '/' + pins.version;
+
+  /* ---- the guide pins: put in with the headset (js/mr.js), seen and checked here too ---- */
+  const pins = new GuidePins(leg, body, window.Pins, () => { drawPlan(); show(); });
+  function showPins() {
+    const n = pins.list.length, r = pins.result; $('pins-say').textContent = pins.msg || (r ? '' : n ? '' : 'No pin yet. The pins are put in with the headset.');
+    $('pins-row').hidden = !n; $('pins-n').textContent = pins.title; $('pins-word').textContent = pins.word; $('pins-word').dataset.grade = r?.grade ?? '';
+    $('pins-list').replaceChildren(...pins.lines.map(q => { const li = document.createElement('li'); li.textContent = q.text; li.dataset.grade = q.grade; return li; }));
+  }
+  $('pins-check').onclick = () => pins.check(); $('pins-out').onclick = () => { pins.takeOut(); if (state.live) wanted = true; };
 
   const show = () => {
     for (const k in MOVES) { $(k).value = carm.state[k]; $(k + '-v').textContent = MOVES[k][2](carm.state[k]); $(k).setAttribute('aria-valuetext', $(k + '-v').textContent); }
@@ -70,7 +80,7 @@ async function start() {
     $('zoom').textContent = `Zoom ${carm.mag}×`;
     const busy = moved || leg.job, old = shot && shot.place !== place() && !state.live;
     $('note').textContent = busy ? 'Working' : old ? 'Old picture' : state.live ? 'Live' : ''; $('note').className = busy ? 'busy' : old ? 'old' : 'live'; $('shoot').className = old && !busy ? 'due' : '';
-    ray.scale.set(DET_R / carm.mag, 1, DET_R / carm.mag); paint = true; mr?.changed();
+    ray.scale.set(DET_R / carm.mag, 1, DET_R / carm.mag); showPins(); paint = true; mr?.changed();
   };
 
   /* ---- the plan on the X-ray: lines in space, seen from the tube, on the picture that is on the screen ---- */
@@ -79,14 +89,15 @@ async function start() {
     return [(q.dot(b.U) / b.U.lengthSq() + 1) / 2, (1 - q.dot(b.V) / b.V.lengthSq()) / 2];
   }
   function drawPlan() {
-    const c = $('lines'), g = c.getContext('2d'), S = c.width; g.clearRect(0, 0, S, S); if (!state.plan || !shot?.plan) return;
+    const c = $('lines'), g = c.getContext('2d'), S = c.width; g.clearRect(0, 0, S, S); const zone = pins.result && shot?.front, plan = state.plan && shot?.plan; if (!zone && !plan) return;
     g.save(); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 3, 0, 7); g.clip(); g.lineCap = 'round';
-    const at = p => onFilm(new THREE.Vector3(p[0], -p[1], -p[2]), shot.beam).map(q => q * S);
+    const at = p => onFilm(new THREE.Vector3(p[0], -p[1], -p[2]), shot.beam).map(q => q * S); if (zone) pins.drawZone(g, at);
+    if (!plan) { g.restore(); return; }
     const draw = (list, col, w) => { g.beginPath(); for (const [a, b] of list) { g.moveTo(...at(a)); g.lineTo(...at(b)); } g.strokeStyle = col; g.lineWidth = w; g.stroke(); };
     draw(shot.plan.cut, 'rgba(255,60,180,.95)', 2.5); draw(shot.plan.hinge, '#000', 7); draw(shot.plan.hinge, '#ffd400', 5);           // thin, so that they do not hide the bone
     g.font = '600 34px system-ui, sans-serif'; g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = '#000';
     const word = (t, p, col, dx, dy, side) => { const [x, y] = at(p); g.textAlign = side; g.fillStyle = col; g.strokeText(t, x + dx, y + dy); g.fillText(t, x + dx, y + dy); };
-    word('hinge', shot.plan.hinge[0][0], '#ffd400', -14, -22, 'right'); word('cut', shot.plan.E, '#ff6ccb', 14, 40, 'left');
+    word('hinge', shot.plan.hinge[0][0], '#ffd400', -14, zone ? -64 : -22, 'right'); word('cut', shot.plan.E, '#ff6ccb', 14, 40, 'left');
     g.restore();
   }
 
@@ -108,17 +119,17 @@ async function start() {
   $('plan').onclick = () => { state.plan = !state.plan; if (state.plan && !body.plan && !moved && !leg.job) { body.update(true); if (shot) shot.plan = body.plan; } body.showPlan(state.plan); drawPlan(); show(); };
 
   /* ---- the headset view (js/mr.js) uses all of this ---- */
-  const app = window.carmPage = { leg, body, drr, carm, state, time, beam, THREE, renderer, scene, cam, turn, limb, joint, room, fit, onFilm, pictures: 0, shoot: () => { wanted = true; }, get shot() { return shot; }, get idle() { return !moved && !wanted && !leg.job && !drr.busy && !carm.anim; } };       // also for the checks in tools/
+  const app = window.carmPage = { leg, body, pins, drr, carm, state, time, beam, THREE, renderer, scene, cam, turn, limb, joint, room, fit, onFilm, pictures: 0, shoot: () => { wanted = true; }, get shot() { return shot; }, get idle() { return !moved && !wanted && !leg.job && !drr.busy && !carm.anim; } };       // also for the checks in tools/
 
   const loop = now => {
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
     if (carm.anim) { carm.update(dt); if (state.live) wanted = true; show(); }
     if (moved && !drr.busy) {
-      moved = false; t0 = performance.now(); leg.set(state.varus, state.gap); body.update(state.plan); body.showPlan(state.plan); time.plan = performance.now() - t0; wanted = true; show();
+      moved = false; t0 = performance.now(); leg.set(state.varus, state.gap); body.update(state.plan); { const now = [state.varus, state.gap].join(); if (shape && shape !== now) pins.clear('The leg was changed, so the pins are out'); shape = now; } body.showPlan(state.plan); time.plan = performance.now() - t0; wanted = true; show();
     }
     if (leg.tick() && wanted && !drr.busy) {
-      wanted = false; glow = 0.35; asked = { place: place(), beam: beam(), plan: body.plan };
-      drr.shoot(carm.screen(), asked.beam, { cyl: [] }, { label: carm.viewName(), angles: carm.angleText() + (carm.mag > 1 ? `  ×${carm.mag}` : '') });
+      wanted = false; glow = 0.35; asked = { place: place(), beam: beam(), plan: body.plan, front: carm.screen() === 'AP' };
+      drr.shoot(carm.screen(), asked.beam, { cyl: pins.steel() }, { label: carm.viewName(), angles: carm.angleText() + (carm.mag > 1 ? `  ×${carm.mag}` : '') });
     }
     drr.tick();
     if (glow > 0) { glow -= dt; paint = true; } ray.material.opacity = glow > 0 ? 0.4 : renderer.xr.isPresenting ? 0 : 0.12;          // in the headset the field is seen only while the X-ray is on
