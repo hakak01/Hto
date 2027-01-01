@@ -1,11 +1,12 @@
 /* Test of the headset view of carm.html on a simulated Meta Quest 3 (iwer, made by Meta: npm install iwer, in a folder outside this repo).
-   node tools/quest_test.js <folder> <folder with node_modules/iwer> exact|noise|hands|panel|again|places|pins|drill_calm|drill_normal|drill_bad|saw|saw_wrong|saw_calm|saw_normal|pictures|pin_pictures|saw_pictures
+   node tools/quest_test.js <folder> <folder with node_modules/iwer> exact|corners|noise|hands|panel|again|places|pins|drill_calm|drill_normal|drill_bad|saw|saw_wrong|saw_calm|saw_normal|pictures|box_pictures|pin_pictures|saw_pictures
    After the name of the test an address can follow, as index.html makes it: '?start=45&high=21&wide=5'. Then the same test runs with this plan.
    The test plays a surgeon with a rod and a box whose size and place are known exactly, does Tip, Axis and Box with the triggers and the panel, and measures how far the page is from the truth.
    exact: perfect tracking, so any error is an error of the code. noise: shaking tracking and corners that are touched 1 to 2 mm wrong. hands: the C-arm by hand, the sticks, leaving the headset. panel: every button of the panel.
    pins: the guide pins with a perfect hand, wrong use, buttons. drill_...: the guide pins with a calm, a normal and a bad hand, six times each.
    saw: the two cuts with a perfect hand, buttons, leaving the headset. saw_wrong: wrong cuts and wrong use. saw_calm, saw_normal: the pins and both cuts with a calm and a normal hand.
-   again: a new session, the zero point moves, wrong use. places: varus 0.4, 6, 12 and an open wedge. pictures, pin_pictures, saw_pictures: screenshots mr_*.png in the folder, with the "real" rod and box drawn in brown and grey. */
+   corners: the four corners of the box in all 24 orders, wrong corners, taking one back, other places of the head.
+   again: a new session, the zero point moves, wrong use. places: varus 0.4, 6, 12 and an open wedge. pictures, box_pictures, pin_pictures, saw_pictures: screenshots mr_*.png in the folder, with the "real" rod and box drawn in brown and grey. */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), [, , out, lib, which, address = ''] = process.argv, type = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
 const srv = http.createServer((q, r) => fs.readFile(path.join(root, decodeURIComponent(q.url.split('?')[0])), (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': type[path.extname(q.url.split('?')[0])] || 'application/octet-stream', 'content-length': b.length }); r.end(b); }));
@@ -43,7 +44,7 @@ function player() {
   P.tip = async () => { await P.button('Tip'); const dent = V(0.25, 0.76, -0.35), turn = t => { const a = t * 2.4, k = 0.55 * Math.min(1, t); return V(Math.sin(a) * k, -1, Math.cos(a * 1.3) * k - 0.25); }; P.hold(dent, turn(0)); await frames(3); await P.press(L, 'trigger'); await during('tip', t => P.hold(dent, turn(t), Math.sin(t * 1.7) * 0.8)); };
   P.axis = async () => { await P.button('Axis'); const hole = V(0.25, 0.70, -0.35), d = V(0.15, -1, -0.1).normalize(), go = t => hole.clone().addScaledVector(d, 0.03 * Math.sin(t * 2)); P.hold(go(0), d); await frames(3); await P.press(L, 'trigger'); await during('axis', t => P.hold(go(t), d, 0.3 * Math.sin(t))); };
   P.touch = async (p, d = V().sub(X).add(V(0.1, -0.35, 0))) => { P.hold(p, d); await frames(3); await P.press(L, 'trigger'); await during('box', () => {}); };
-  P.boxes = async (wrong = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]) => { await P.button('Box'); for (let i = 0; i < 4; i++) await P.touch(P.corner[i].clone().add(V(...wrong[i]).multiplyScalar(0.001))); };
+  P.boxes = async (wrong = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]) => { await P.button('Box'); for (const i of [1, 0, 3, 2]) await P.touch(P.corner[i].clone().add(V(...wrong[i]).multiplyScalar(0.001))); };
   /** the guide pins. good(y): a pin along the plan, y = its place from front to back; its tip is at the lateral cortex. up, back, turn: how much steeper (deg), shorter (mm), or turned to the back (deg) */
   P.good = (y, { up = 0, short = 0, turn = 0, low = 0 } = {}) => {
     const g = A.leg.cut, add = (a, b, k) => a.map((v, i) => v + k * b[i]), c = Math.cos(up * D), s = Math.sin(up * D), d = g.m.map((q, i) => (-q * Math.cos(turn * D) + g.a[i] * Math.sin(turn * D)) * c + g.n[i] * s), o = add(add(add(g.E, g.a, (y - g.E[1]) / g.a[1]), g.n, -low), d, -40), h = A.pins.path({ tip: o, dir: d });

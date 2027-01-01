@@ -30,7 +30,7 @@ const sawing = hand => async ({ run, enter, all, say, mm, p }) => {
   for (const q of got) console.log(`      ${q.guided ? 'with pins' : 'free'}: flat ${q.flat ? mm(q.flat.mm) + ' mm ' + mm(q.flat.deg) + ' deg' : 'none'}, front ${q.front ? mm(q.front.mm) + ' mm ' + mm(q.front.deg) + ' deg' : 'none'}, depth ${mm(q.depth)}, artery ${mm(q.artery)}, tuberosity piece ${mm(q.block)} mm off; ${q.word}, exact hand ${q.want}. ${q.bad.join(' | ')}`);
   const ok = got.filter(q => q.flat && q.front), top = f => Math.max(...ok.map(f)); say(ok.length === got.length && got.length === 4 && top(q => Math.max(q.flat.mm, q.front.mm, Math.abs(q.depth), Math.abs(q.artery))) < most, `${name} (tracking shakes ${move} mm, ${deg} deg; corners touched ${wrong} mm wrong), ${ok.length} pairs of cuts, worst: flat cut ${mm(top(q => q.flat.mm))} mm ${mm(top(q => q.flat.deg))} deg, front cut ${mm(top(q => q.front.mm))} mm ${mm(top(q => q.front.deg))} deg, depth ${mm(top(q => Math.abs(q.depth)))}, artery ${mm(top(q => Math.abs(q.artery)))} mm`);
 };
-const pictures = (pins, cuts) => async ({ run, enter, all, p, out, idle, say }) => {
+const pictures = (pins, cuts, box) => async ({ run, enter, all, p, out, idle, say }) => {
   const fs = require('fs');
   await enter(); await run(() => {
     const { THREE, mr } = carmPage, B = play.box, add = (g, c, o = {}) => { const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, ...o })); mr.rig.add(m); return m; };
@@ -40,10 +40,17 @@ const pictures = (pins, cuts) => async ({ run, enter, all, p, out, idle, say }) 
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.07, 6, 12), new THREE.MeshStandardMaterial({ color: 0x2a2d30 })); body.rotation.x = Math.PI / 2; s.grip.add(rod, body);
     /** a photo of the room, from a place in the room (m) */
     play.photo = (from, to, fov = 40, S = 900) => { const { renderer, scene } = carmPage, c = new THREE.PerspectiveCamera(fov, 1, 0.01, 20), rt = new THREE.WebGLRenderTarget(2 * S, 2 * S, { samples: 0 }); rt.texture.colorSpace = THREE.SRGBColorSpace; mr.rig.add(c); c.position.set(...from); c.up.set(0, 1, 0).transformDirection(mr.rig.matrixWorld); c.lookAt(mr.rig.localToWorld(new THREE.Vector3(...to))); c.updateMatrixWorld(true);
-      const was = renderer.getRenderTarget(); renderer.xr.enabled = false; scene.background = new THREE.Color(0xc9d2d6); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, c); const px = new Uint8Array(16 * S * S); renderer.readRenderTargetPixels(rt, 0, 0, 2 * S, 2 * S, px); renderer.setRenderTarget(was); renderer.xr.enabled = true; scene.background = null; c.removeFromParent(); rt.dispose();
+      if (!play.guide) mr.guide.card.visible = false; const was = renderer.getRenderTarget(); renderer.xr.enabled = false; scene.background = new THREE.Color(0xc9d2d6); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, c); const px = new Uint8Array(16 * S * S); renderer.readRenderTargetPixels(rt, 0, 0, 2 * S, 2 * S, px); renderer.setRenderTarget(was); renderer.xr.enabled = true; scene.background = null; c.removeFromParent(); rt.dispose();
       const k = document.createElement('canvas'); k.width = k.height = 2 * S; const g = k.getContext('2d'), im = g.createImageData(2 * S, 2 * S); for (let y = 0; y < 2 * S; y++) im.data.set(px.subarray((2 * S - 1 - y) * 8 * S, (2 * S - y) * 8 * S), y * 8 * S); for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; g.putImageData(im, 0, 0); const q = document.createElement('canvas'); q.width = q.height = S; q.getContext('2d').drawImage(k, 0, 0, S, S); return q.toDataURL('image/png'); };
   });
   const photo = async (name, from, to, fov) => fs.writeFileSync(`${out}/mr_${name}.png`, Buffer.from((await p.evaluate(([a, b, c]) => play.photo(a, b, c), [from, to, fov])).split(',')[1], 'base64')), eyes = [0.02, 1.55, 0.08];
+  if (box) {          // what he sees while he touches the four corners
+    const hold = (i, near = 0) => p.evaluate(async ([i, near]) => { const X = play.box.X; play.hold(play.corner[i].clone().addScaledVector(X, near), X.clone().negate().add({ x: 0.1, y: -0.35, z: 0 })); await play.frames(30); }, [i, near]), touch = i => p.evaluate(i => play.touch(play.corner[i]), i), card = async name => fs.writeFileSync(`${out}/card_${name}.png`, Buffer.from((await run(() => carmPage.mr.guide.canvas.toDataURL('image/png'))).split(',')[1], 'base64')), look = [0.05, 0.9, -0.45];
+    await run(() => { play.guide = true; }); await run(() => play.tip()); await run(() => play.axis()); await run(() => play.button('Box')); await hold(1); await photo('box_1', eyes, look, 60); await card(1); await touch(1); await hold(0); await photo('box_2', eyes, look, 60); await card(2); await touch(0); await hold(3); await photo('box_3', eyes, look, 60); await card(3);
+    await touch(1); await run(() => play.frames(8)); await card('same_corner'); await touch(3); await hold(2); await photo('box_4', eyes, look, 60); await card(4); await touch(2); await run(() => play.frames(8)); await photo('box_5_done', eyes, look, 60); await card('done');
+    await run(() => play.button('Box')); await touch(3); await touch(1); await run(() => play.frames(8)); await card('other_order'); await touch(0); await p.evaluate(() => play.touch(play.corner[2].clone().add({ x: 0, y: 0.02, z: 0 }))); await run(() => play.frames(8)); await card('wrong');
+    return say(true, 'pictures of the box guide written');
+  }
   if (cuts) {
     const film = async name => fs.writeFileSync(`${out}/film_${name}.png`, Buffer.from((await run(() => { const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.drawImage(document.getElementById('film'), 0, 0, 1024, 1024); g.drawImage(document.getElementById('lines'), 0, 0); return c.toDataURL('image/png'); })).split(',')[1], 'base64'));
     const xray = async (v, name) => { await p.evaluate(w => play.button(w), v); await p.waitForTimeout(1300); await idle(); await run(() => play.frames(3)); await film(name); };
@@ -98,6 +105,32 @@ module.exports = {
     }
   },
 
+  async corners({ run, truth, enter, say, mm }) {
+    await enter(); await run(() => play.tip()); await run(() => play.axis()); const msg = () => run(() => carmPage.mr.xr.calib.msg), n = () => run(() => carmPage.mr.xr.calib.box.pts.length), card = () => run(() => { const { guide, xr } = carmPage.mr; return { on: guide.card.visible, balls: guide.balls.filter(m => m.visible).length, warn: xr.calib.box.warn, title: xr.calib.box.result?.title }; });
+    const at = (...v) => run(new Function(`return play.touch(play.at(${v.map(q => q / 1000).join()}))`)); const near = () => run(() => { const g = carmPage.mr.guide, b = g.balls.filter(m => m.visible).at(-1), c = g.card.position, t = g.tip(), h = g.head(); return { ball: b ? Math.min(...play.corner.map(q => q.distanceTo(b.position))) * 1000 : -1, up: Math.round((c.y - t.y) * 1000), angle: c.clone().sub(h).angleTo(t.clone().sub(h)) * 180 / Math.PI }; });
+    // as the card says
+    say(!(await card()).on, 'no card before the button Box is pressed'); await run(() => play.button('Box')); const seen = [await msg()]; for (const [x, y, z] of [[0, 50, 100], [0, 50, -100], [0, -50, -100], [0, -50, 100]]) { await at(x, y, z); seen.push(await msg()); if (seen.length < 5) { const c = await card(), q = await near(); if (!c.on || c.balls !== seen.length - 1 || q.ball > 0.1 || q.angle > 30) say(false, `card ${JSON.stringify([c, q])}`); } }
+    say(['TOP LEFT', 'TOP RIGHT', 'BOTTOM RIGHT', 'BOTTOM LEFT'].every((w, i) => seen[i].startsWith(`Corner ${i + 1} of 4: ${w}.`)), 'the card asks: ' + seen.slice(0, 4).map(q => q.split('.')[0]).join(', ')); let t = await truth(), c = await card();
+    say(start(t) < 0.1 && t.wallTurn < 0.05 && t.upTurn < 0.05 && c.title === 'Box done' && c.on && !c.balls, `touched as the card says: leg ${mm(start(t))} mm and ${mm(Math.max(t.wallTurn, t.upTurn))} deg off. Card: "${c.title}"`); await run(async () => { let s = 0; await new Promise(ok => { play.each = dt => { s += dt; if (s > 7.5) { play.each = null; ok(); } }; }); }); say(!(await card()).on, 'the card goes away by itself');
+    // all 24 orders, with the head in five places; no noise, then the corners up to 2 mm wrong: the order must not change the result
+    const all = await run(() => {
+      const { mr, THREE } = carmPage, box = mr.xr.calib.box, s = mr.xr.calib.right(), old = box.head, perm = a => a.length < 2 ? [a] : a.flatMap((v, i) => perm([...a.slice(0, i), ...a.slice(i + 1)]).map(q => [v, ...q])), out = { done: 0, wrong: 0, mm: 0, deg: 0, spread: 0, free: 0 }; let first = null;
+      for (const noise of [0, 2]) for (const [x, y, z] of [[0.45, 0.75, 0], [0.5, 0.8, 0.35], [0.5, 0.8, -0.35], [0.15, 0.6, 0.1], [0.9, 0.4, 0]]) { box.head = () => play.at(x, y, z); first = null;
+        for (const o of perm([0, 1, 2, 3])) { box.begin(); const p = play.corner.map((q, i) => q.clone().add(new THREE.Vector3(Math.sin(i * 7), Math.sin(i * 5 + 1), Math.cos(i * 3)).multiplyScalar(noise / 1000))); o.forEach((i, k) => { box.touch(s, Array(20).fill(p[i])); if (k === 2 && !box.follows()) out.free++; });
+          if (!box.result?.ok) { out.wrong++; continue; } out.done++; const r = play.truth(); if (!noise) { out.mm = Math.max(out.mm, Math.hypot(...r.start)); out.deg = Math.max(out.deg, r.wallTurn, r.upTurn); } const d = box.data; first ??= d; out.spread = Math.max(out.spread, ...d.c.map((v, i) => Math.abs(v - first.c[i]) * 1000), ...d.q.map((v, i) => Math.abs(v - first.q[i]) * 1000)); } }
+      box.head = old; box.begin(); return out; });
+    say(all.done === 240 && !all.wrong && all.mm < 0.1 && all.deg < 0.05, `all 24 orders, head in 5 places: ${all.done} of 240 accepted, leg at most ${mm(all.mm)} mm and ${mm(all.deg)} deg off`); say(all.spread < 1e-6, `corners up to 2 mm wrong: every order gives the same place (difference ${all.spread.toExponential(0)} mm)`);
+    // by hand in another order, and wrong touches
+    await run(() => play.button('Box')); await at(0, -50, -100); await at(0, 50, 100); const free = await msg(); say(/one without a ball/.test(free), `another order: "${free}"`); await at(0, 50, -100); await at(0, -50, 100); t = await truth(); say(start(t) < 0.1 && t.wallTurn < 0.05, `another order by hand: leg ${mm(start(t))} mm off`);
+    await run(() => play.button('Box')); await at(0, 50, 100); await at(2, 49, 101); say(await n() === 1 && /done already/.test(await msg()), `the same corner twice: "${await msg()}", not counted. Card: "${(await card()).warn}"`);
+    await at(0, 50, -100); await at(-140, 50, -100); say(await n() === 2 && /BOTTOM corner/.test(await msg()), `a back corner of the top: "${await msg()}", not counted. Card: "${(await card()).warn}"`);
+    await at(0, -50, -80); await run(() => play.press(quest.controllers.right, 'b-button')); say(await n() === 2 && /^Corner 3 of 4: BOTTOM RIGHT/.test(await msg()) && (await card()).balls === 2, `right B takes a wrong touch back: "${await msg()}"`); await at(0, -50, -100); await at(0, -50, 100); t = await truth(); say(start(t) < 0.1, `after these mistakes: leg ${mm(start(t))} mm off`);
+    const kept = await run(() => JSON.stringify(carmPage.mr.xr.calib.box.data)), same = async () => await run(() => JSON.stringify(carmPage.mr.xr.calib.box.data)) === kept;
+    await run(() => play.button('Box')); for (const v of [[0, 50, 100], [0, 50, -100], [-140, -50, -100], [-140, -50, 100]]) await at(...v); say(/Press Box to redo/.test(await msg()) && await same(), `front edge and back edge: "${await msg()}", the old place is kept`);
+    await run(async () => { await play.button('Box'); quest.position.set(0.05, 1.5, -0.46); for (const i of [1, 0, 3, 2]) await play.touch(play.corner[i]); }); say(/in front of the wall/.test(await msg()) && await same(), `the head above the wall: "${await msg()}", the old place is kept`); await run(() => quest.position.set(0, 1.6, 0.05));
+    await run(async () => { await play.button('Box'); await play.button('Box'); }); say(!(await card()).on && await msg() === 'Cancelled', 'Box pressed twice: cancelled, the card is gone');
+  },
+
   async hands({ run, enter, all, say, mm, p, idle }) {
     const film = v => p.evaluate(v => Array.from(carmPage.drr.Lv[v]), v), most = (a, b) => a.reduce((m, q, i) => Math.max(m, Math.abs(q - b[i])), 0), arm = () => run(() => { const { orbit, tilt, wig, up, head, med } = carmPage.carm.state; return [orbit, tilt, wig, up, head, med].map(v => +v.toFixed(1)).join(' '); }), press = w => p.evaluate(w => play.button(w), w);
     const before = await film('AP'), was = await arm(); await enter(); await idle();
@@ -141,9 +174,8 @@ module.exports = {
 
   async again({ run, truth, enter, all, say, mm, p, load }) {
     await enter(); await all(); const msg = () => run(() => carmPage.mr.xr.calib.msg), label = () => run(() => carmPage.mr.xr.calib.box.label()), data = () => run(() => JSON.stringify(carmPage.mr.xr.calib.box.data)), kept = await data();
-    await run(async () => { await play.button('Box'); for (const i of [1, 0, 3, 2]) await play.touch(play.corner[i]); }); say(/Wrong order/.test(await msg()) && await data() === kept, `corners in the wrong order: "${await msg()}", the old place is kept`);
-    await run(() => play.boxes([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, -14, 14]])); say(/fourth corner is/.test(await msg()) && await data() === kept, `last corner 20 mm wrong: "${await msg()}", the old place is kept`);
-    await run(() => play.boxes([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, -4, 4]])); say(await label() === 'HIGH', `last corner 5.7 mm wrong: "${await msg()}", button "${await label()}"`); await run(() => play.boxes());
+    await run(() => play.boxes([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, -14, 14]])); say(/One corner is about 20 mm wrong/.test(await msg()) && await data() === kept, `one corner 20 mm wrong: "${await msg()}", the old place is kept`);
+    await run(() => play.boxes([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, -4, 4]])); say(await label() === 'HIGH', `one corner 5.7 mm wrong: "${await msg()}", button "${await label()}"`); await run(() => play.boxes());
     await run(async () => { await play.button('Box'); play.hold(play.corner[0], play.box.X.clone().negate()); await play.frames(3); await play.press(quest.controllers.left, 'trigger'); let k = 0; await new Promise(ok => { play.each = () => { play.hold(play.corner[0].clone().add({ x: 0.002 * ++k, y: 0, z: 0 }), play.box.X.clone().negate()); if (!carmPage.mr.xr.calib.cap && k > 3) { play.each = null; ok(); } }; }); }); say(/The rod moved/.test(await msg()), `rod moves during a touch: "${await msg()}"`); await run(() => play.button('Box'));
     await run(async () => { const old = carmPage.mr.xr.calib.read(); await play.button('Tip'); play.hold(play.at(0.1, 0, 0), play.box.Y.clone().negate()); await play.press(quest.controllers.left, 'trigger'); await new Promise(ok => { play.each = () => { if (!carmPage.mr.xr.calib.cap) { play.each = null; ok(); } }; }); window.same = JSON.stringify(old) === JSON.stringify(carmPage.mr.xr.calib.read()); }); say(/Turn the hand more/.test(await msg()) && await run(() => window.same), `Tip without turning the hand: "${await msg()}", the old tip is kept`);
     await run(() => play.exit()); await p.waitForFunction(() => !carmPage.renderer.xr.isPresenting); await load(); await enter(); let t = await truth(); say(await label() === 'check' && start(t) < 0.1, `new visit: tip, axis and box are still there (leg ${mm(start(t))} mm off), the button says "${await label()}"`);
@@ -242,5 +274,5 @@ module.exports = {
   },
   saw_calm: sawing('calm'), saw_normal: sawing('normal'),
 
-  pictures: pictures(false), pin_pictures: pictures(true), saw_pictures: pictures(true, true),
+  pictures: pictures(false), box_pictures: pictures(false, false, true), pin_pictures: pictures(true), saw_pictures: pictures(true, true),
 };

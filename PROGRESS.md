@@ -323,24 +323,28 @@ The button "Enter the headset view (MR)" is at the top of `carm.html`. It works 
 On 1 January 2027 the user could not find the headset view: `index.html`, which the main link opens, had no link to it, and on `carm.html` the button was below the visible part of the window. Now `index.html` has the button "Headset view (MR)" in the title line (full address, because this page is also a claude.ai artifact), and the button on `carm.html` is at the top. Pressed before the scan is loaded, it says "Still loading".
 
 1. **Tip:** rod tip in a small dent, turn the hand for 5 seconds. **Axis:** rod in a tight hole, slide for 5 seconds.
-2. **Box:** touch the four corners of the long wall. The page knows a wall from three corners, so the fourth one shows the error in mm. Over 5 mm or 3 deg it says HIGH, over 15 mm it refuses.
+2. **Box:** touch the four corners of the long wall: 1 top left, 2 top right, 3 bottom right, 4 bottom left (pictures 47 and 48). The page knows a wall from three corners, so the fourth one shows the error in mm. Over 5 mm or 3 deg it says HIGH, over 15 mm it refuses.
 3. **Test:** the green line on the panel says how far the tip is from the wall and from the bone.
 
 - The wall is the medial cortex at the start point of the cut. It goes through the start point and follows the cortex 10 mm up and down. The leg turns to the wall by itself: 17.3 deg at varus 0.4, 9.2 deg at varus 6, 0.1 deg at varus 12.
 - Farther away the bone leaves the flat wall: the medial edge of the plateau and the medial condyle stand out of the box (picture 34). This is correct, a flat wall cannot follow the bone.
 - The room moves to the leg, never the leg. So the X-ray and its checks stay valid.
 - In the headset the C-arm stands on the lateral side, because the surgeon stands medial. AP is the same beam as on the page. The true lateral had to be found again: orbit 79, wig-wag -1.5. There the front of the knee is on the RIGHT of the picture; on the phone page it is on the left.
+- **Changed on 1 January 2027, because the user did not understand which corners to touch and in which order.** Before, the order was fixed (top right, top left, bottom left, bottom right), other orders were refused, and the words stood only on the big panel, which he does not see when he looks at the box. Now a card with a picture floats above the rod tip (`js/guide.js`): the next corner blinks, and a green ball stays at each corner that is done. **Any order works:** the height tells top from bottom, his eyes tell left from right. Right B takes the last touch back. The same corner twice and a back corner of the top are not counted, and the card says why. The card also shows the result.
+- If his head is less than 5 cm in front of the wall (mean of the four touches), left and right are not sure, so the page refuses: "Stand in front of the wall".
+- **The page cannot know if he touches the short end wall** instead of the long one. Then the leg is turned by 90 deg. He sees it: the green frame lies on the wrong wall.
 - Rod and box are kept for the next visit, but the button says "check": the headset can lose its zero point, so test with the tip first.
 - Varus and wedge are set on the page, before entering.
 
 | File | What it is |
 |---|---|
 | `js/mr.js` | The headset view: screen, buttons, green frame on the wall, C-arm by hand, distance of the tip |
-| `js/box.js` | The wall on the bone, and the leg on the real box |
+| `js/box.js` | The wall on the bone, the sorting of the four corners, and the leg on the real box |
+| `js/guide.js` | The card with the picture of the corners, and the green balls. The same picture is in the help on `carm.html` |
 | `js/calib.js`, `js/xr.js`, `js/panel.js` | Tip, axis and corners; controllers; buttons. From `hakak01/Distal-femur`, shortened and changed |
 | `tools/quest_test.js`, `tools/quest_steps.js` | The test on a simulated Quest 3 |
 
-Checks on the simulated Quest (pictures 33 to 35). The simulated rod and box have a known true place:
+Checks on the simulated Quest (pictures 33 to 35, 47, 48). The simulated rod and box have a known true place:
 
 | Check | Result |
 |---|---|
@@ -351,7 +355,10 @@ Checks on the simulated Quest (pictures 33 to 35). The simulated rod and box hav
 | Normal hands (0.5 mm, 0.3 deg; corners 1.5 mm wrong) | tip 0.12 mm, axis 0.20 deg, leg 0.29 mm and 0.57 deg wrong. The page says 4.2 mm |
 | Bad hands (1.5 mm, 0.8 deg; corners 3 mm wrong) | tip 0.65 mm wrong, the box is refused |
 | Distance of the tip on the panel against a separate calculation with all triangles | within 0.05 mm |
-| All buttons, both hands, wrong order, wrong corner, moved rod, new visit, lost zero point | all work or give a warning |
+| All buttons, both hands, wrong corner, moved rod, new visit, lost zero point | all work or give a warning |
+| The four corners as the card says, by hand | leg 0.00 mm and 0.00 deg wrong |
+| All 24 possible orders, head in 5 places | 240 of 240 accepted (with exact corners and with corners up to 2 mm wrong), leg 0.00 mm wrong with exact corners, and the order changes nothing |
+| Same corner twice, back corner of the top, B after a wrong touch, front edge with back edge, head above the wall | not counted, taken back or refused, each with the right words |
 
 The shaking in these tests is a guess of Claude, not a measurement.
 

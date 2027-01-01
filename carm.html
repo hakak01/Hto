@@ -36,6 +36,7 @@
   .slide { display: grid; grid-template-columns: 108px 44px 1fr 44px; gap: 8px; align-items: center; padding: 3px 10px; }
   .slide label { font-size: 15px; line-height: 1.2; } .slide output { display: block; font-weight: 700; color: #9fd4f2; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .slide button { font-size: 20px; } .slide input { width: 100%; height: 40px; margin: 0; accent-color: #6fb4dc; touch-action: pan-y; }
+  #corners { display: block; width: 100%; max-width: 420px; height: auto; margin: 6px 0; }
   details { margin: 8px 12px 0; font-size: 14px; color: #a9b8c0; } summary { min-height: 40px; line-height: 40px; cursor: pointer; } ol, #pins details ul, #saws details ul { margin: 0; padding-left: 20px; } #pins details ul, #saws details ul { list-style: disc; font-size: 14px; } #pins details li, #saws details li { margin-bottom: 6px; } details a { color: #9fd4f2; } li { margin-bottom: 6px; } details p, p:empty { margin: 8px 0 0; } details b { color: #e6edf1; }
   #pins p, #saws p { margin: 2px 12px 6px; } #pins ul, #saws ul { list-style: none; margin: 0 12px 6px; padding: 0; font-size: 15px; } #pins li, #saws li { margin: 0; } [data-grade="0"] { color: #9fe6b8; } [data-grade="1"] { color: #ffd770; } [data-grade="2"] { color: #ff8a7a; }
   #pins-word, #saws-word { font-size: 22px; font-weight: 700; } #pins-word:empty, #pins-say:empty, #saws-word:empty, #saws-say:empty { display: none; } #pins-row[hidden], #saws-row[hidden] { display: none; }
@@ -102,7 +103,9 @@
       <li>This long wall is the <b>medial side</b> of the right leg. You stand medial. The knee is at your right, the foot at your left.</li>
       <li><b>Tip:</b> put the rod tip in a small dent (a pen mark pressed into wood). Press a trigger, then turn the hand to all sides for 5 seconds.</li>
       <li><b>Axis:</b> put the rod in a tight straight hole (a metal tube, or a hole drilled in wood). Press a trigger, then slide it in and out for 5 seconds.</li>
-      <li><b>Box:</b> touch the four corners of the wall with the rod tip, in the order that the panel says. Press a trigger at each corner and hold still.</li>
+      <li><b>Box:</b> stand in front of the wall that faces you. Touch its four corners with the rod tip: <b>1</b> top left, <b>2</b> top right, <b>3</b> bottom right, <b>4</b> bottom left. At each corner press the LEFT trigger and hold still until a green ball is there (about one second).
+        <canvas id="corners" width="1280" height="640" role="img" aria-label="A box on a table. Corners of the wall that faces you: 1 top left, 2 top right, 3 bottom right, 4 bottom left. The foot is at your left, the knee at your right."></canvas>
+        In the headset a card with this picture floats above the rod tip. The next corner blinks, and a green ball stays at each corner that is done. Another order works too. A wrong touch? Press B on the right controller, and touch again.</li>
       <li><b>Test:</b> touch the wall with the tip, with the rod from two different directions. The green line on the panel must say 0 to 2 mm to the wall both times. If not, do Tip and Box again.</li>
       <li><b>Guide pin 1:</b> put the rod tip on the wall of the box. Hold the RIGHT trigger and push the rod into the rice. The pin follows the rod. Let go, and the pin stays in the bone.</li>
       <li><b>X-ray:</b> press left X, and left Y for the lateral view. If the pin is wrong, press B on the right controller (or "Take one out") and drill again.</li>

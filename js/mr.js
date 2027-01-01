@@ -5,6 +5,7 @@ import { XRSystem, arSupported } from './xr.js';
 import { Panel } from './panel.js';
 import { RodCalib } from './calib.js';
 import { Box, wallOnBone } from './box.js';
+import { BoxGuide } from './guide.js';
 import { RodDrill } from './pins.js';
 import { PRESETS } from './carm.js';
 
@@ -49,7 +50,7 @@ export async function setupHeadset(app) {
   const btn = (n, label, onPress, more) => ({ type: 'button', x: 10 + (n % 3) * 130, y: 12 + Math.floor(n / 3) * 76, w: 120, h: 66, size: 20, label, onPress, ...more });
   const text = (y, label, color) => ({ type: 'label', x: 14, y, w: 372, h: 26, size: 20, label, get color() { return color?.(); } });
   const half = k => { const words = (calib().msg || (calib().err() === 'none' ? 'Start with Tip, then Axis, then Box' : box().old ? 'Do Box again, or check that the green frame lies on the box' : '')).split(' '); let a = ''; while (words.length && (a + ' ' + words[0]).length <= 37) a = `${a} ${words.shift()}`.trim(); return k ? words.join(' ') : a; };
-  const alarm = () => /HIGH|lost|redo|moved\.|Wrong/i.test(calib().msg) ? '#ff8a7a' : '#ffe08a';
+  const alarm = () => /HIGH|lost|redo|moved\.|Wrong|already|Not the/i.test(calib().msg) ? '#ff8a7a' : '#ffe08a';
   const xr = new XRSystem(renderer, rig, cam, () => [panel, card, sawCard].filter(p => p.mesh.visible), () => arm && !hidden() ? handles : [], () => map.visible ? [screen, map] : [screen]); xr.calib = new RodCalib(xr);
   const move = move => { rig.attach(monitor); move(); rig.updateMatrixWorld(true); scene.attach(monitor); carm.floor = rig.position.y; carm.apply(); };          // the monitor stays where it is in the real room; the C-arm stands on the real floor
   const place = (c, q) => move(() => {
@@ -57,7 +58,8 @@ export async function setupHeadset(app) {
     rig.quaternion.setFromRotationMatrix(B).multiply(q.clone().invert());                    // the wall of the box = the wall on the bone
     rig.position.fromArray(w.at).multiplyScalar(0.001).add(joint).sub(c.clone().applyQuaternion(rig.quaternion)); app.wall = w; frame();
   });
-  xr.calib.box = new Box(xr.calib, place, () => rig.worldToLocal(cam.getWorldPosition(new THREE.Vector3())));
+  const eyes = () => rig.worldToLocal(cam.getWorldPosition(new THREE.Vector3())); xr.calib.box = new Box(xr.calib, place, eyes);
+  const guide = new BoxGuide(xr.calib, rig, () => { const s = calib().right(), t = s?.grip.visible && calib().tipWorld(s); return t ? rig.worldToLocal(t) : null; }, eyes);       // which corner comes next
   const panel = new Panel({ width: 0.4, height: 0.51, items: [
     btn(0, 'X-ray', tap('shoot'), { color: '#2f6fb3' }), btn(1, 'Live', tap('live'), { active: () => state.live }), btn(2, () => $('zoom').textContent, tap('zoom')),
     btn(3, 'AP', tap('AP')), btn(4, 'Lateral', tap('LAT')), btn(5, () => $('plan').textContent, tap('plan'), { active: () => state.plan }),
@@ -127,6 +129,7 @@ export async function setupHeadset(app) {
   function drilling(dt) {
     const s = calib().right(), b = s?.source.gamepad?.buttons, on = !!b?.[0]?.pressed, first = on && !down.drill, out = !!b?.[5]?.pressed, swap = !!b?.[4]?.pressed; down.drill = on;
     if (swap && !down.swap && !hidden() && calib().load(s) && !drill.on && !saws.on) { saws.next(); xr.pulse(s, 0.4, 40); } down.swap = swap;           // right A: the next tool
+    if (out && !down.out && calib().armed === 'box' && box().back()) xr.pulse(s, 0.4, 40);          // while he touches the corners, right B takes the last one back
     if (saws.tool !== 'drill') { sawing(s, dt, on, first, out); down.busy = hidden(); return; }
     if (out && !down.out && !drill.on && !hidden()) { pins.takeOut(); xr.pulse(s, 0.4, 40); if (state.live) app.shoot(); } down.out = out;
     if (first && !s.hit && !s.held && !hidden() && !down.busy && calib().load(s)) {
@@ -174,7 +177,7 @@ export async function setupHeadset(app) {
 
   /** called for every picture of the headset */
   function update(dt) {
-    xr.update(dt); hands(dt); drilling(dt);
+    xr.update(dt); hands(dt); drilling(dt); guide.update(dt);
     limb.visible = !hidden(); carm.root.visible = arm && !hidden(); wall.visible = !!box().data && !doing('box');
     if ((wait -= dt) < 0) { wait = 0.15; report(); nearLine(); }
   }
@@ -200,5 +203,5 @@ export async function setupHeadset(app) {
     Object.assign(PRESETS, page.presets); carm.floor = 0; carm.configure(carm.isoBase); carm.set(page.carm); app.fit(); app.shoot();
   };
   $('mr').onclick = () => { if (!xr.session) xr.enter().catch(e => tell(`The headset view did not start: ${e.message}`)); };
-  return { xr, rig, monitor, panel, card, sawCard, map, drill, update, changed, place, wall };
+  return { xr, rig, monitor, panel, card, sawCard, map, guide, drill, update, changed, place, wall };
 }

@@ -23,7 +23,7 @@ export class RodCalib {
     for (const c of this.xr.controllers) this.xr.drop(c); // a held C-arm would swallow the trigger
     if (kind !== 'tip' && !this.read()) { this.armed = false; this.say('Set the rod tip first'); return; }
     this.armed = this.armed === kind ? false : kind;
-    if (kind === 'box') this.box.pts = [];
+    this.box.begin();
     this.say(!this.armed ? 'Cancelled' : kind === 'box' ? this.box.ask() : kind === 'tip' ? 'Put the tip in a small dent. Press a trigger, then turn the hand 5 s' : 'Put the rod in a tight straight hole. Press a trigger, then slide 5 s');
   }
 

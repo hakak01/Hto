@@ -46,5 +46,6 @@
 
 ## Chosen by Claude in step 4, to be confirmed by the user
 
+- The card shows the corners of the box as on a clock: 1 top left, 2 top right, 3 bottom right, 4 bottom left. Any other order works too. Right B takes the last touch back.
 - In the headset the surgeon stands on the MEDIAL side of the right leg and the C-arm comes from the LATERAL side. No published source was found for this.
 - The box wall that faces the surgeon is the medial cortex at the start point of the cut. The leg can only be right on the wall close to this point, because the wall is flat and the bone is not.

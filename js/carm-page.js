@@ -8,6 +8,7 @@ import { Leg3D } from './leg-3d.js';
 import { DRR } from './drr.js';
 import { GuidePins } from './pins.js';
 import { SawCuts } from './saw.js';
+import { drawBox } from './guide.js';
 import { CArm, PRESETS, LIMITS, SID, SOD, DET_R } from './carm.js';
 
 const $ = id => document.getElementById(id), HEIGHT = 1.0;           // height of the joint line above the floor, m
@@ -164,5 +165,6 @@ $('leg').innerHTML = row('varus', LEG.varus[0], 0.4, 12, 0.1) + row('gap', LEG.g
 function row(k, name, a, b, step) {
   return `<div class="slide"><label for="${k}">${name}<output id="${k}-v" for="${k}"></output></label><button id="${k}-less" aria-label="${name}, less">−</button><input id="${k}" type="range" min="${a}" max="${b}" step="${step}"><button id="${k}-more" aria-label="${name}, more">+</button></div>`;
 }
+{ const g = $('corners').getContext('2d'); g.scale(2, 2); drawBox(g); }                       // help for the box: the same picture as in the headset
 $('mr').onclick = () => { $('mr-note').textContent = 'Still loading. Press again when the X-ray picture is there.'; };
 start().catch(e => { $('wait').hidden = false; $('wait').textContent = 'The page could not be loaded. Please reload it. (' + e.message + ')'; console.error(e); });
