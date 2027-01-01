@@ -146,7 +146,7 @@ async function start() {
     else if (paint) { paint = false; renderer.render(scene, cam); tag(); }
   };
   fit(); show(); renderer.setAnimationLoop(loop);
-  import('./mr.js').then(m => m.setupHeadset(app)).then(got => { mr = app.mr = got; document.body.dataset.mr = got ? 'ready' : 'no'; }).catch(e => { $('mr').onclick = () => { $('mr-note').textContent = 'The headset view could not be loaded: ' + e.message; }; console.error(e); });
+  import('./mr.js').then(m => m.setupHeadset(app)).then(got => { mr = app.mr = got; document.body.dataset.mr = got ? 'ready' : 'no'; $('mr-note').textContent = ''; }).catch(e => { $('mr').onclick = () => { $('mr-note').textContent = 'The headset view could not be loaded: ' + e.message; }; console.error(e); });
 }
 
 $('moves').innerHTML = Object.entries(MOVES).map(([k, [name]]) => row(k, name, ...LIMITS[k], 0.5)).join('');
@@ -154,4 +154,5 @@ $('leg').innerHTML = row('varus', LEG.varus[0], 0.4, 12, 0.1) + row('gap', LEG.g
 function row(k, name, a, b, step) {
   return `<div class="slide"><label for="${k}">${name}<output id="${k}-v" for="${k}"></output></label><button id="${k}-less" aria-label="${name}, less">−</button><input id="${k}" type="range" min="${a}" max="${b}" step="${step}"><button id="${k}-more" aria-label="${name}, more">+</button></div>`;
 }
+$('mr').onclick = () => { $('mr-note').textContent = 'Still loading. Press again when the X-ray picture is there.'; };
 start().catch(e => { $('wait').hidden = false; $('wait').textContent = 'The page could not be loaded. Please reload it. (' + e.message + ')'; console.error(e); });

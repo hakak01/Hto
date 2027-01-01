@@ -30,6 +30,7 @@
   button { font: inherit; color: inherit; background: #22313a; border: 1px solid var(--line); border-radius: 8px; min-height: 44px; padding: 0; touch-action: manipulation; }
   .row button { flex: 1 1 0; font-size: 15px; white-space: nowrap; }
   button[aria-pressed=true] { background: var(--blue); border-color: #6fb4dc; }
+  #headset { padding: 8px 0; } #mr { font-weight: 700; background: var(--blue); border-color: #6fb4dc; } #mr-note { margin: 6px 12px 0; color: #ffd770; } #mr-note:empty { display: none; }
   #shoot { font-weight: 700; } #shoot.due { background: #ffd770; border-color: #ffd770; color: #201800; }
   h2 { font-size: 15px; margin: 12px 12px 2px; color: #a9b8c0; font-weight: 600; }
   .slide { display: grid; grid-template-columns: 108px 44px 1fr 44px; gap: 8px; align-items: center; padding: 3px 10px; }
@@ -48,6 +49,7 @@
   }
   @media (min-width: 900px) and (min-height: 560px) {
     main { max-width: 1240px; display: grid; grid-template-columns: 1.25fr 1fr; column-gap: 18px; padding: 12px; }
+    #headset { grid-column: 1 / 3; }
     #stage { grid-column: 1 / 3; position: static; border: 0; display: grid; grid-template-columns: 1.25fr 1fr; column-gap: 18px; }
     #room { height: 100%; } #view { grid-row: 1 / 4; } #screen { width: 100%; max-width: 62vh; margin: 0 auto 8px; }
     #stage .row { grid-column: 2; padding: 0; }
@@ -56,6 +58,7 @@
 </head>
 <body>
 <main>
+  <section id="headset"><div class="row"><button id="mr">Enter the headset view (MR)</button></div><p id="mr-note"></p></section>
   <div id="stage">
     <div id="view"><canvas id="room" aria-label="The leg and the C-arm in the room. Drag to look from another side"></canvas><span id="side">RIGHT leg</span><span id="head">Head</span><span id="foot">Foot</span><button id="reset" hidden>Reset view</button></div>
     <div id="screen"><canvas id="film" width="512" height="512" aria-label="X-ray picture"></canvas><canvas id="lines" width="1024" height="1024"></canvas><div id="note"></div><p id="wait">Loading</p></div>
@@ -90,8 +93,7 @@
       <li><b>Bone left in a cut:</b> up to 2 mm thick is good, above 5 mm unsafe. <b>Slope:</b> within 7° of the medial plateau, unsafe above 15°. <b>Flat cut into the tuberosity:</b> up to 3 mm is good, above 5 mm unsafe. All our own.</li>
     </ul>
   </details></section>
-  <section><h2>Headset (Meta Quest 3)</h2><div class="row"><button id="mr">Enter the headset view</button></div>
-  <p id="mr-note"></p>
+  <section><h2>Headset (Meta Quest 3)</h2><p>The button "Enter the headset view (MR)" is at the top of this page.</p>
   <details><summary>What you need, and what to do</summary>
     <ol>
       <li><b>Rod:</b> a stiff straight rod, 10 to 15 cm, fixed firmly to the RIGHT controller. It must not wobble.</li>
