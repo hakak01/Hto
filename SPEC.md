@@ -15,7 +15,7 @@
 | 5 | Guide pins and hinge check. **VERSION 1 IS READY AFTER THIS STEP** | **built, tested only on a simulated Quest 3.** Done when the user has put in pins on the real Quest |
 | 6 | Flat cut and tuberosity cut made by hand, with the distance to the artery | **built, tested only on a simulated Quest 3.** Done when the user has made both cuts on the real Quest |
 | 7 | Wedge opening with gap, live change of the slope, and hinge crack | partly (slider and gap) |
-| 8 | Planning on the phone, more cases, test mode with the C-arm only | partly (sliders) |
+| 8 | Planning on the phone, more cases, test mode with the C-arm only | partly (sliders; the plan goes along to the C-arm page and the headset) |
 | 9 | Sawbones tibia (KIRI scan) and plate position | not started |
 
 ## Decisions (made by the user)

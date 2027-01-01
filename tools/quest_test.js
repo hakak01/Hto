@@ -1,13 +1,14 @@
 /* Test of the headset view of carm.html on a simulated Meta Quest 3 (iwer, made by Meta: npm install iwer, in a folder outside this repo).
    node tools/quest_test.js <folder> <folder with node_modules/iwer> exact|noise|hands|panel|again|places|pins|drill_calm|drill_normal|drill_bad|saw|saw_wrong|saw_calm|saw_normal|pictures|pin_pictures|saw_pictures
+   After the name of the test an address can follow, as index.html makes it: '?start=45&high=21&wide=5'. Then the same test runs with this plan.
    The test plays a surgeon with a rod and a box whose size and place are known exactly, does Tip, Axis and Box with the triggers and the panel, and measures how far the page is from the truth.
    exact: perfect tracking, so any error is an error of the code. noise: shaking tracking and corners that are touched 1 to 2 mm wrong. hands: the C-arm by hand, the sticks, leaving the headset. panel: every button of the panel.
    pins: the guide pins with a perfect hand, wrong use, buttons. drill_...: the guide pins with a calm, a normal and a bad hand, six times each.
    saw: the two cuts with a perfect hand, buttons, leaving the headset. saw_wrong: wrong cuts and wrong use. saw_calm, saw_normal: the pins and both cuts with a calm and a normal hand.
    again: a new session, the zero point moves, wrong use. places: varus 0.4, 6, 12 and an open wedge. pictures, pin_pictures, saw_pictures: screenshots mr_*.png in the folder, with the "real" rod and box drawn in brown and grey. */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
-const root = path.join(__dirname, '..'), [, , out, lib, which] = process.argv, type = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
-const srv = http.createServer((q, r) => fs.readFile(path.join(root, decodeURIComponent(q.url.split('?')[0])), (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': type[path.extname(q.url)] || 'application/octet-stream', 'content-length': b.length }); r.end(b); }));
+const root = path.join(__dirname, '..'), [, , out, lib, which, address = ''] = process.argv, type = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
+const srv = http.createServer((q, r) => fs.readFile(path.join(root, decodeURIComponent(q.url.split('?')[0])), (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': type[path.extname(q.url.split('?')[0])] || 'application/octet-stream', 'content-length': b.length }); r.end(b); }));
 let bad = 0; const say = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'FAULT'} ${which}: ${what}`); }, mm = v => v.toFixed(2);
 
 /* runs in the page */
@@ -101,7 +102,7 @@ srv.listen(0, async () => {
   const big = /pictures/.test(which), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), ctx = await b.newContext({ viewport: { width: big ? 1100 : 360, height: big ? 1100 : 640 } }), p = await ctx.newPage(), faults = [];
   await ctx.addInitScript({ content: `${iwer}; window.quest = new IWER.XRDevice(IWER.metaQuest3); quest.installRuntime({ forceInstall: true }); quest.position.set(0, 1.6, 0.05); quest.quaternion.set(-0.2, 0, 0, 0.98); quest.controllers.left.position.set(-0.3, 1, 0.1); quest.controllers.right.position.set(0.3, 1, 0.1);` });
   p.on('pageerror', e => faults.push(e.message)); p.on('console', m => m.type() === 'error' && faults.push(m.text()));
-  const load = async () => { await p.goto(`http://localhost:${srv.address().port}/carm.html`); await p.waitForSelector('body[data-ready][data-mr=ready]', { timeout: 25000 }); }, idle = () => p.waitForFunction(() => carmPage.idle, null, { timeout: 60000 });
+  const load = async () => { await p.goto(`http://localhost:${srv.address().port}/carm.html${address}`); await p.waitForSelector('body[data-ready][data-mr=ready]', { timeout: 25000 }); }, idle = () => p.waitForFunction(() => carmPage.idle, null, { timeout: 60000 });
   const enter = async () => { await idle(); await p.evaluate(() => document.getElementById('mr').click()); await p.waitForFunction(() => carmPage.renderer.xr.isPresenting && carmPage.mr.xr.controllers.every(c => c.source), null, { timeout: 20000 }); await p.waitForTimeout(300); await p.evaluate(player); };
   const run = f => p.evaluate(f), truth = () => run(() => play.truth()), set = async (id, v) => { await p.evaluate(([i, q]) => { const e = document.getElementById(i); e.value = q; e.dispatchEvent(new Event('input')); }, [id, v]); await p.waitForTimeout(230); await idle(); };
   const all = async wrong => { await run(() => play.tip()); await run(() => play.axis()); await p.evaluate(w => play.boxes(w), wrong); return truth(); };
