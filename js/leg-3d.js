@@ -27,6 +27,7 @@ export class Leg3D {
     const line = c => new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: c, depthTest: false }));
     this.cutLine = line(0xff4fc3); this.hingeLine = line(0xffd400);
     for (const m of [this.sawn, this.faces, this.cutLine, this.hingeLine]) { m.frustumCulled = false; this.root.add(m); }
+    this.crackLine = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x241612, side: THREE.DoubleSide })); this.crackLine.frustumCulled = false; this.crackLine.visible = false; this.root.add(this.crackLine);
     this.cutLine.renderOrder = this.hingeLine.renderOrder = 3; this.cutLine.visible = this.hingeLine.visible = false;
     this.varus = null; this.split = this.of = null;
   }
@@ -55,7 +56,20 @@ export class Leg3D {
     const open = !!angle; part.tibia.mesh.visible = !open; this.sawn.visible = this.faces.visible = open;
     if (open) { put(this.sawn, this.split.pos, this.split.weight, this.split.extra[0]); put(this.faces, this.split.cap.pos, this.split.cap.weight, this.split.cap.normal); }
     else put(part.tibia.mesh, part.tibia.bent, part.tibia.weight, part.tibia.bentN);
-    this.plan = this.split ? this.lines(g, angle) : null;
+    this.plan = this.split ? this.lines(g, angle) : null; this.crackAt(g, angle);
+  }
+
+  /** the crack of the hinge on the surface of the bone: a dark line, as wide as the crack, drawn like the slot of the saw. It moves with the bone. crackFilm: its middle line, for the X-ray */
+  crackAt(g, angle) {
+    const c = this.leg.crack, m = this.crackLine; m.visible = !!c; this.crackFilm = null; if (!c) return; const { saw } = this.leg, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], o = [], w = [];
+    const weight = p => (dot(p.map((v, i) => v - g.H[i]), g.n) > 0 ? 0 : saw.lower(g, ...p)), add = (...list) => { for (const p of list) { o.push(...p); w.push(weight(p)); } };                  // above the cut it belongs to the plateau, below it to the bridge or the shaft
+    for (const [a, b, out] of c.rim) {
+      const l = a.map((v, x) => b[x] - v), z = Math.hypot(...l); if (z < 1e-6) continue; const t = l.map(v => v / z), q = [c.n[1] * t[2] - c.n[2] * t[1], c.n[2] * t[0] - c.n[0] * t[2], c.n[0] * t[1] - c.n[1] * t[0]], way = dot(q, out) < 0 ? -1 : 1;
+      const p = (v, up, off) => v.map((e, x) => e + up * c.half * c.n[x] + off * way * q[x] + (a === v ? -0.15 : 0.15) * t[x]), quad = (A, B, C, D) => add(A, B, C, A, C, D);
+      quad(p(a, 1, 0.3), p(b, 1, 0.3), p(b, -1, 0.3), p(a, -1, 0.3)); quad(p(a, 0, -0.3), p(b, 0, -0.3), p(b, 0, 2 * c.half), p(a, 0, 2 * c.half));
+    }
+    const at = saw.move(g, angle, o, w, new Float32Array(o.length)); m.geometry.dispose(); m.geometry = new THREE.BufferGeometry().setAttribute('position', attr(at, 3));
+    const line = c.rim.flatMap(([a, b]) => [a, b]), to = saw.move(g, angle, line.flat(), line.map(weight), []); this.crackFilm = c.rim.map((_, i) => [to.slice(6 * i, 6 * i + 3), to.slice(6 * i + 3, 6 * i + 6)]);
   }
 
   /** The plan as line pieces, tibia frame: the saw line on the bone (upper piece, and lower piece when open) and the hinge line */

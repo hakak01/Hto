@@ -91,7 +91,7 @@ export async function setupHeadset(app) {
   /** the rod becomes another tool */
   function take(k) { if (drill.on || saws.on || wide.on) return; saws.choose(k); }
   /** more or less gap in front, the back gap stays */
-  function tilt(k) { if (wide.on || !wedge.step(k, state.plan)) return; body.showPlan(state.plan); if (state.live) app.shoot(); }
+  function tilt(k) { if (wide.on || !wedge.step(k, state.plan)) return; if (wedge.gave) xr.pulse(calib().right(), 1, 500); body.showPlan(state.plan); if (state.live) app.shoot(); }
 
   /* ---- the green frame: the wall of the box and the start point, so that he sees whether they lie on the real box ---- */
   const green = new THREE.MeshBasicMaterial({ color: 0x3ddc84 }), wall = new THREE.Group(); wall.visible = false; rig.add(wall);
@@ -162,7 +162,7 @@ export async function setupHeadset(app) {
     const feel = saws.follow(app.rod(), dt); if (feel === 'bite') xr.pulse(s, 1, 60); if (feel === 'danger') xr.pulse(s, 0.9, 400);
     if (state.live && saws.live && !(saws.seen && Math.hypot(...saws.live.tip.map((v, i) => v - saws.seen[i])) < 1)) { saws.seen = saws.live.tip; app.shoot(); }
   }
-  /* ---- the wedge: hold the right trigger, it opens slowly; hold right B, it closes. A short buzz at each mm. The bones move at once, the X-ray only when one is taken (or with Live) ---- */
+  /* ---- the wedge: hold the right trigger, it opens slowly; hold right B, it closes. A short buzz at each mm. When the hinge breaks, a long buzz, and the opening stops: a new press goes on. The bones move at once, the X-ray only when one is taken (or with Live) ---- */
   const wide = { on: false, gap: 0, wait: 0 };
   function widening(s, dt, on, first, out) {
     if (first && !s.hit && !s.held && !hidden() && !down.busy) { if (wedge.source() || !wedge.own && !wedge.open) { wedge.say(wedge.own ? wedge.why : 'Make the two cuts first'); calib().fail(s, calib().msg); } else wide.on = 1; }
@@ -171,8 +171,8 @@ export async function setupHeadset(app) {
     const go = s && !hidden() && (wide.on > 0 ? on : out), was = wide.gap, rate = leg.plan.open.speed_mm_s;
     if (go) wide.gap = Math.min(leg.plan.open.most_gap_mm, Math.max(0, was + dt * (wide.on > 0 ? rate : -3 * rate)));
     if (Math.floor(was) !== Math.floor(wide.gap)) xr.pulse(s, 0.35, 30);
-    const end = !go || !wide.gap; if (!end && (wide.wait -= dt) > 0) return; wide.wait = 0.1;                      // moving all the points of the bone takes a moment, so not in every picture
-    wedge.to(wide.gap, state.plan, !end); if (end) { wide.on = false; wide.busy = false; body.showPlan(state.plan); if (state.live) app.shoot(); } else if (state.live) app.shoot();
+    let end = !go || !wide.gap; if (!end && (wide.wait -= dt) > 0) return; wide.wait = 0.1;                      // moving all the points of the bone takes a moment, so not in every picture
+    wedge.to(wide.gap, state.plan, !end); if (wedge.gave) { end = true; xr.pulse(s, 1, 500); } if (end) { wide.on = false; wide.busy = false; body.showPlan(state.plan); if (state.live) app.shoot(); } else if (state.live) app.shoot();
   }
   /** the distance to the artery, on the card, while a saw is in the hand */
   function nearLine() { const a = !saws.sawing ? null : saws.artery(), q = leg.plan.saw.artery_mm, t = a === null ? '' : `Artery: ${Math.floor(a)} mm`; if (t === (saws.near ?? '')) return; saws.near = t; saws.nearColor = a === null ? undefined : a >= q.safe ? '#9fe6b8' : a >= q.edge ? '#ffd770' : '#ff8a7a'; sawCard.draw(); }
@@ -198,7 +198,7 @@ export async function setupHeadset(app) {
   }
   /** called when the page has something new to show */
   function changed() {
-    if (!renderer.xr.isPresenting) return; const k = [app.pictures, state.plan, $('note').textContent, $('zoom').textContent, state.live, pins.title, pins.msg, pins.word, saws.title, saws.msg, saws.word, saws.tool, saws.on].join(), w = opening() ? [wedge.title, wedge.msg, wedge.word, wedge.gapLine, wedge.slopeLine].join() : '', all = k !== key;
+    if (!renderer.xr.isPresenting) return; const k = [app.pictures, state.plan, $('note').textContent, $('zoom').textContent, state.live, pins.title, pins.msg, pins.word, saws.title, saws.msg, saws.word, saws.tool, saws.on, !!(wedge.result && wedge.crack)].join(), w = opening() ? [wedge.title, wedge.msg, wedge.word, wedge.gapLine, wedge.slopeLine].join() : '', all = k !== key;
     if (all) { key = k; drawScreen(); panel.draw(); map.visible = saws.sawing && !!saws.result; gapMap.visible = opening(); card.mesh.visible = !map.visible && !opening(); map.material.map.needsUpdate = true; card.draw(); }
     if (w && (all || w !== numbers)) { wedge.paint(); gapMap.material.map.needsUpdate = true; } if (all || w !== numbers) { numbers = w; sawCard.draw(); }          // while the wedge opens only its own card and picture are drawn again
   }

@@ -12,9 +12,17 @@
    turned()  the same cut, opened round a line that is turned by "lean" degrees in the plane of the cut. Above 0: more gap in front
    gaps()    the three gaps, mm; angle(): the opening angle for a gap at the start point; front(): angle and lean for another front gap with the same back gap
    leg()     leg varus, MPTA, load line and slope with the wedge open
-   check()   safe, borderline or unsafe, with the reasons in words */
+   check()   safe, borderline or unsafe, with the reasons in words
+
+   The hinge can break while the wedge opens. The user has decided when: a fault in the cut always breaks it; a good cut is safe up to "gap_mm"; above that it breaks by chance, and the chance rises with each mm.
+   standard() what app/saw.js check() says about the hinge, for the planned cut
+   fault()   the fault of a cut that breaks the hinge, with the type of the fracture, or null
+   risk()    how likely the hinge of a good cut has broken when the gap has come to so many mm
+   breaks()  at which gap the hinge of this bone breaks, mm. luck: two numbers from 0 to 1, drawn once for each bone
+   crack()   where the fracture runs: a flat crack from the hinge line to the cortex or into the joint; crackRim(): its line on the bone
+   Types of Takeuchi 2012: I ends in the tibiofibular joint or just above it, II in the lowest part of this joint or below, III in the lateral plateau */
 (function (root) {
-  const RAD = Math.PI / 180, WORD = ['safe', 'borderline', 'unsafe'];
+  const RAD = Math.PI / 180, WORD = ['safe', 'borderline', 'unsafe'], TYPE = ['', 'I', 'II', 'III'];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k) => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a); return a.map(q => q / l); };
   const rate = (v, safe, edge) => v >= safe[0] && v <= safe[1] ? 0 : v >= edge[0] && v <= edge[1] ? 1 : 2;       // not a number: unsafe
@@ -45,6 +53,9 @@
       return ready(cut.corners(g, rim));
     }
 
+    /* the hinge line must leave both medial corners of the cut on the medial side, else the bone cannot open there. Words, or '' */
+    function reach(g) { ready(g); const far = p => dot(sub(p, g.H), g.m), f = far(g.frontCorner) < L.corner_mm, b = far(g.backCorner) < L.corner_mm; return f || b ? `The flat cut is too short ${f ? 'in front' : 'at the back'}` : ''; }
+
     function ready(g) {
       if (g.start) return g;
       const at = p => dot(sub(p, g.H), g.m), along = p => dot(sub(p, g.H), g.a), behind = p => dot(sub(p, g.B), g.p) >= 0, ends = []; let back = null, best = -1e9;
@@ -54,7 +65,7 @@
       }
       if (ends.length % 2) ends.push(along(g.Q));                                                                                    // the front cut ends the hinge only where it crosses it inside the bone
       g.middle = add(g.H, g.a, (Math.min(...ends) + Math.max(...ends)) / 2);                                                         // the middle of the hinge, front to back
-      g.start = g.E; g.frontCorner = g.corner[0]; g.backCorner = back; return g;
+      g.span = [Math.min(...ends), Math.max(...ends)]; g.start = g.E; g.frontCorner = g.corner[0]; g.backCorner = back; return g;
     }
 
     function turned(g, lean) {
@@ -67,9 +78,15 @@
     const angle = (g, gap) => gap > 0 ? 2 * Math.asin(Math.min(1, gap / (2 * dot(sub(g.start, g.H), g.m)))) : 0;
 
     /* g: the cut as it was sawn. The back gap stays, the front gap becomes "front" mm. Not more than "most_lean" either way */
+    /* how far the hinge line can be turned each way, deg. It may not come nearer than 3 mm to a medial corner, so with a hinge line that the saw has made very oblique there is less room */
+    const corners = g => [g.frontCorner, g.backCorner].map(p => { const r = sub(p, g.middle); return [dot(r, g.m), dot(r, g.a)]; });
+    function room(g) {
+      const [f, b] = corners(g), off = (c, q) => c[0] * Math.cos(q) - c[1] * Math.sin(q), free = q => off(f, q) > 3 && off(b, q) > 3, end = way => { let d = 0; while (d < L.most_lean_deg && free(way * Math.min(L.most_lean_deg, d + 0.25) * RAD)) d = Math.min(L.most_lean_deg, d + 0.25); return way * d; };
+      return [end(-1), end(1)];
+    }
     function front(g, back, want) {
-      const in2 = p => { const r = sub(p, g.middle); return [dot(r, g.m), dot(r, g.a)]; }, f = in2(g.frontCorner), b = in2(g.backCorner), k = want / back;
-      const lean = Math.min(L.most_lean_deg, Math.max(-L.most_lean_deg, Math.atan((f[0] - k * b[0]) / (f[1] - k * b[1])) / RAD)), q = lean * RAD;       // from: (f0 cos - f1 sin) = k (b0 cos - b1 sin)
+      const [f, b] = corners(g), k = want / back, off = (c, q) => c[0] * Math.cos(q) - c[1] * Math.sin(q), [lo, hi] = room(g), exact = Math.atan((f[0] - k * b[0]) / (f[1] - k * b[1])) / RAD;       // from: (f0 cos - f1 sin) = k (b0 cos - b1 sin)
+      const lean = off(f, exact * RAD) > 0 && off(b, exact * RAD) > 0 ? Math.min(hi, Math.max(lo, exact)) : k > f[0] / b[0] ? hi : lo, q = lean * RAD;
       return { lean, angle: 2 * Math.asin(back / (2 * (b[0] * Math.cos(q) - b[1] * Math.sin(q)))) };
     }
 
@@ -81,21 +98,66 @@
       r.slope = slope(p); r.slopeBefore = slope([now.ankle[0], bend.ankle_y, now.ankle[1]]); r.change = r.slope - r.slopeBefore; return r;
     }
 
-    /* deep: grade of the depth of the flat cut (own cuts), or 0 */
-    function check(g, angle, now, deep = 0) {
+    /* ---- the crack of the hinge ---- */
+    const C = L.crack, K = Math.log(C.odds_per_mm), odds = mm => 1 + Math.exp(K * (mm - C.half_mm));
+    const risk = mm => mm > L.gap_mm ? 1 - odds(L.gap_mm) / odds(mm) : 0;
+
+    /* level: Pins.level() of the planned cut; side: the lateral cortex at every height; fibula: the medial edge of the fibular head */
+    function standard(g, level, side, fibula) {
+      ready(g); const R = plan.saw.hinge_left_mm, [front, back] = g.span.map(t => { const p = add(g.H, g.a, t); return p[0] - side(p[2]); }), far = Math.max(R.safe[1], fibula - side(g.H[2])), deep = Math.min(front, back, plan.hinge_width_mm);
+      const short = v => (v <= R.safe[1] ? 0 : v <= far ? 1 : 2);
+      return [...level.list, { key: 'deep', grade: deep >= R.safe[0] ? 0 : deep >= R.edge ? 1 : 2, value: deep }, { key: 'back', grade: short(back), value: back }, { key: 'front', grade: short(front), value: front }];
+    }
+    function fault(list) {
+      const of = k => list.find(q => q.key === k) || { grade: 0 }, bad = k => of(k).grade === 2, b = bad('back'), f = bad('front'), high = of('hinge').value < plan.pins.hinge_mm.highest;
+      if (b || f) return { type: 3, why: b && f ? 'both cortices too short' : `${b ? 'back' : 'front'} cortex cut too short` };
+      if (bad('hinge') && Number.isFinite(of('hinge').value)) return high ? { type: 3, why: 'hinge too near the joint' } : { type: 2, why: 'hinge too low' };
+      return bad('deep') ? { type: 1, why: 'too little bone left' } : null;
+    }
+    function breaks(list, luck) {
+      const f = fault(list); if (f) return { at: C.fault_at_mm, fault: true, ...f };
+      let x = luck[1] * C.types.reduce((s, n) => s + n, 0), type = 1; while (type < 3 && x >= C.types[type - 1]) x -= C.types[type++ - 1];
+      return { at: C.half_mm + Math.log(odds(L.gap_mm) / (1 - Math.min(luck[0], 0.9999)) - 1) / K, fault: false, type, why: `gap over ${L.gap_mm} mm` };
+    }
+
+    /* the crack starts at the whole hinge line and lies behind the front cut. Type I goes straight on; II goes down to the lowest part of the tibiofibular joint; III goes up into the middle of the lateral plateau.
+       O, d, n: a point of the hinge line, the way the crack runs, square to the crack; all in the closed bone. to: where it comes out, in the middle from front to back */
+    function crack(type, g, side) {
+      ready(g); const M = g.middle, low = C.joint_low_mm; let to = M; for (let s = 0; s < 80 && to[0] > side(to[2]); s += 0.1) to = add(M, g.m, -s);
+      if (type === 1 && to[2] < low) type = 2; if (type === 2 && to[2] > low) to = [side(low), M[1], low]; if (type === 3) to = [Q[0], M[1], Q[2]];
+      const r = sub(to, M), d = unit(add(r, g.a, -dot(r, g.a))); return { type, O: M, a: g.a, d, n: cross(g.a, d), to, B: g.B, p: g.p, half: C.wide_mm / 2 };
+    }
+    /* a broken surface is not flat: how far it lies beside the flat crack, mm, s mm along d and t mm along a. At most 1.1 mm. The same in js/leg-ct.js */
+    const zig = x => 4 * Math.abs(x - Math.floor(x + 0.5)) - 1, jag = (s, t) => 0.7 * zig(s / 6.5 + 0.2) + 0.4 * zig(s / 2.7 + t / 9);
+    /* short lines [from, to, direction out of the bone] where the crack comes out of the bone */
+    function crackRim(c, pos, idx) {
+      const out = []; for (let t = 0; t < idx.length; t += 3) {
+        const v = [0, 1, 2].map(k => { const i = 3 * idx[t + k]; return [pos[i], pos[i + 1], pos[i + 2]]; }), h = v.map(p => { const r = sub(p, c.O); return Math.abs(dot(r, c.n)) > 3 ? dot(r, c.n) : dot(r, c.n) - jag(dot(r, c.d), dot(r, c.a)); }); if ((h[0] > 0) === (h[1] > 0) && (h[0] > 0) === (h[2] > 0)) continue;
+        let s = []; for (let k = 0; k < 3; k++) { const j = (k + 1) % 3; if ((h[k] > 0) !== (h[j] > 0)) s.push(add(v[k], sub(v[j], v[k]), h[k] / (h[k] - h[j]))); } if (s.length < 2) continue;
+        for (const [o, w] of [[c.O, c.d], [c.B, c.p]]) { if (!s) break; const [a, b] = s.map(p => dot(sub(p, o), w)); if (a < 0 && b < 0) s = null; else if (a < 0 || b < 0) { const x = add(s[0], sub(s[1], s[0]), a / (a - b)); s = a < 0 ? [x, s[1]] : [s[0], x]; } }
+        if (s) { const n = cross(sub(v[1], v[0]), sub(v[2], v[0])); if (Math.hypot(...n) > 1e-9) out.push([...s, unit(n)]); }
+      }
+      return out;
+    }
+
+    /* deep: grade of the depth of the flat cut (own cuts), or 0. broke: what breaks() says; cracked: has it broken? { type, mm, why } */
+    function check(g, angle, now, deep = 0, broke = null, cracked = null) {
       const list = [], say = (key, grade, words, value) => list.push({ key, grade, words, value }), r = leg(g, angle, now), d = gaps(g, angle), c = Math.abs(r.change);
       if (!angle) say('closed', 2, 'The wedge is closed', 0);
       { const k = rate(r.percent, L.line_percent.safe, L.line_percent.edge), some = k < 2 ? 'a little ' : '', x = r.percent.toFixed(0); say('line', k, !k ? `Load line: good, at ${x} %` : r.percent < L.line_percent.safe[0] ? `Load line: at ${x} %, ${some}too medial` : `Load line: at ${x} %, ${some}too lateral`, r.percent); }
       { const k = rate(c, [0, L.slope_deg.safe], [0, L.slope_deg.edge]), x = c.toFixed(1); say('slope', k, !k ? `Slope: kept, ${x}° ${r.change < 0 ? 'less' : 'more'}` : `Slope: ${x}° ${r.change > 0 ? 'up. Front gap too large' : 'down. Front gap too small'}`, r.change); }
       { const k = d.start > L.gap_mm ? 1 : 0; say('gap', k, k ? `Gap over ${L.gap_mm} mm: hinge crack more likely` : 'Gap: not over ' + L.gap_mm + ' mm', d.start); }
       { const k = r.mpta > L.mpta_deg ? 1 : 0; say('mpta', k, k ? `MPTA over ${L.mpta_deg}°: joint line will slope` : `MPTA: ${r.mpta.toFixed(0)}°, good`, r.mpta); }
-      if (deep) say('hinge', deep, deep > 1 ? 'Hinge: too thin, it would break' : 'Hinge: a little thin', null);
+      if (cracked) { const k = cracked.type > 1 ? 2 : 1; say('hinge', k, `Hinge: CRACKED, type ${TYPE[cracked.type]}, ${k > 1 ? 'unstable' : 'stable'}`, cracked.type); say('why', k, `Broke at ${cracked.mm.toFixed(1)} mm: ${cracked.why}`, cracked.mm); }
+      else if (broke?.fault) say('hinge', 2, `Hinge: will break. ${broke.why[0].toUpperCase()}${broke.why.slice(1)}`, null);
+      else if (deep) say('hinge', deep, 'Hinge: a little thin', null);
+      else say('hinge', 0, 'Hinge: not broken', null);
       const grade = Math.max(...list.map(q => q.grade)); return { grade, word: WORD[grade], list, leg: r, gaps: d };
     }
 
-    return { refuse, own, ready, turned, gaps, angle, front, slope, leg, check, limits: L };
+    return { refuse, own, ready, turned, gaps, angle, front, room, reach, slope, leg, standard, fault, risk, breaks, crack, crackRim, jag, check, limits: L };
   }
-  Open.WORD = WORD;
+  Open.WORD = WORD; Open.TYPE = TYPE;
   root.Open = Open;
   if (typeof module !== 'undefined') module.exports = Open;
 })(typeof window !== 'undefined' ? window : globalThis);

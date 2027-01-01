@@ -14,7 +14,7 @@
 | 4 | Match a real rod (fixed to the controller) and a cardboard box filled with rice in the headset. Reuse the code of `hakak01/Distal-femur` | **built, tested only on a simulated Quest 3.** Done when the user has tested it on the real Quest with the real rod and box |
 | 5 | Guide pins and hinge check. **VERSION 1 IS READY AFTER THIS STEP** | **built, tested only on a simulated Quest 3.** Done when the user has put in pins on the real Quest |
 | 6 | Flat cut and tuberosity cut made by hand, with the distance to the artery | **built, tested only on a simulated Quest 3.** Done when the user has made both cuts on the real Quest |
-| 7 | Wedge opening with gap, live change of the slope, and hinge crack | **gap and slope built, tested only on a simulated Quest 3. Hinge crack not built:** the user must first decide when it breaks (see below) |
+| 7 | Wedge opening with gap, live change of the slope, and hinge crack | **built, tested only on a simulated Quest 3.** Done when the user has opened his own cuts on the real Quest |
 | 8 | Planning on the phone, more cases, test mode with the C-arm only | partly (sliders; the plan goes along to the C-arm page and the headset) |
 | 9 | Sawbones tibia (KIRI scan) and plate position | not started |
 
@@ -28,6 +28,7 @@
 - No artery contrast on the X-ray. (Calcium in the artery wall was kept, because a real X-ray shows it too.)
 - "Show plan" is off at the start, so that the user learns to read the X-ray.
 - The front (ascending) cut is parallel to the front cortex of the tibia and complete on the lateral side: it comes out on the lateral side of the tuberosity, and from there the first cut goes on to the hinge (AO teaching video shown by the user). It stops at the first cut on both sides and lies 12 mm behind the front cortex: kept as it is (picture 32).
+- **When the hinge cracks (1 January 2027):** a fault in the cut always breaks it. A good cut is safe up to 11 mm. Above 11 mm it breaks by chance, and the chance rises with each mm. Faults: too little bone left at the hinge (under 3 mm), hinge above 13.3 mm or below the widest part of the fibular head, front or back cortex not cut to the hinge.
 
 ## Chosen by Claude in step 7, to be confirmed by the user
 
@@ -36,10 +37,15 @@
 - **The load line:** safe 50 to 67 %, unsafe under 45 % or above 70 %. The 45 % is Claude's own.
 - **Gap over 11 mm and MPTA over 95 deg** are only "borderline", never "unsafe".
 - **The hinge line** can be turned by up to 30 deg with the front gap, so that the mistake "same gap in front and behind" can be made.
-- **Cuts that are not good enough are not opened.** The card says what is missing. In theatre the bone would crack.
+- **Some cuts are still not opened, and the card says why:** a cut is missing or not through, no hinge is left, the front cut goes into the joint, or the flat cut is so short that the bone could not open (both ends more than 40 mm short, hinge line turned by more than 60 deg, or a medial corner less than 5 mm medial of the hinge line). All other faults open and then crack.
+- **A fault cracks the hinge at a gap of 3 mm.** No paper gives a number.
+- **Chance above 11 mm** for a good cut: 20 % have cracked at 12 mm, 39 % at 13, 57 % at 14, 70 % at 15, 80 % at 16, 92 % at 18. Worked out by Claude from Lee 2021 (83 knees with CT: odds 1.615 for each mm, mean gap 12.6 mm in the 37 knees with a crack and 10.0 mm in the 46 without), not printed there.
+- **Which type (Takeuchi I to III):** a cortex cut too short or a hinge too high gives III, a hinge too low II, too little bone I. A good cut above 11 mm: I, II, III as often as on the CTs of Lee 2021 (28, 7 and 2 of 37).
+- **Type I is "borderline", types II and III are "unsafe".**
+- **What the user notices:** the opening stops with one long buzz, and the card says only "Something gave way. Take an X-ray". The type is named and drawn on the X-ray only after "Check wedge". On the 3D bone the crack is seen at once.
+- **A new bone** (new flat cut, new varus, or the button "New bone" on the page) is whole again and has new luck. A plan that comes from the planning page is only shown, so it does not crack.
+- **The crack** is 1 mm wide and a little jagged. The bone does not shift after it: slope and load line stay as they were.
 - **The slope is shown live** on the card. In theatre there is no such number, only the two gaps and the lateral X-ray.
-
-**Proposal for the hinge crack (not built):** the hinge breaks when the wedge opens and (1) less than 3 mm of bone is left at the hinge, or (2) the hinge lies above 13.3 mm or below the widest part of the fibular head, or (3) the front or back cortex is not cut to the hinge. Above 11 mm of gap a crack becomes likely, not certain. Then the page would show the type of the fracture (Takeuchi 2012, types I to III, doi 10.1016/j.arthro.2011.06.034). The user decides.
 
 ## Chosen by Claude in step 6, to be confirmed by the user
 

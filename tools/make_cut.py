@@ -80,9 +80,11 @@ def numbers(work):
             artery_mm=dict(safe=10, edge=5), hinge_left_mm=dict(safe=[5, 13], edge=3), turn_deg=dict(safe=10, edge=20), bone_left_mm=dict(safe=2, edge=5), tilt_deg=dict(safe=7, edge=15), into_block_mm=dict(safe=3, edge=5),
             block_mm=dict(safe=10, edge=8), exit_mm=dict(safe=5, edge=2), lean_deg=dict(safe=7, edge=15), skew_deg=dict(safe=7, edge=15), past_mm=dict(safe=3, edge=6)),
         open=dict(                                                           # step 7, app/open.js. The sources are in PROGRESS.md
-            note='The opening of the wedge. safe and edge: from, to, or the largest that is still good. Published: line_percent (safe), gap, mpta. Own choice: line_percent (edge), slope, most_lean, most_turn, most_short, speed',
+            note='The opening of the wedge. safe and edge: from, to, or the largest that is still good. Published: line_percent (safe), gap, mpta. Own choice: line_percent (edge), slope, most_lean, most_turn, most_short, speed. crack: see its own note',
             line_percent=dict(safe=[50, 67], edge=[45, 70]), slope_deg=dict(safe=2, edge=4), gap_mm=11, mpta_deg=95,
-            most_gap_mm=23, most_lean_deg=30, most_turn_deg=25, most_short_mm=25, front_step_mm=0.5, speed_mm_s=1.0))
+            most_gap_mm=23, most_lean_deg=30, most_turn_deg=60, most_short_mm=40, corner_mm=5, front_step_mm=0.5, speed_mm_s=1.0,
+            crack=dict(note='When the hinge breaks: decided by the user. A fault in the cut breaks it at fault_at (own choice). A good cut is safe up to gap_mm; above, the chance follows odds_per_mm (Lee 2021: 1.615 for each mm); half: the gap with a chance of one half in all knees of Lee 2021 (own calculation from the published means). types: how often I, II, III (Lee 2021, CT). joint_low: the lowest part of the tibiofibular joint, measured on this knee. wide: own choice',
+                       fault_at_mm=3.0, odds_per_mm=1.615, half_mm=11.8, types=[28, 7, 2], joint_low_mm=-25.0, wide_mm=1.0)))
     json.dump(out, open(PLAN, 'w'), indent=1)
     print(json.dumps(out, indent=1))
 

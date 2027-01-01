@@ -29,6 +29,7 @@ const fragmentShader = /* glsl */`
   uniform vec3 uH, uM, uN, uA, uB, uP;   // the cut, see app/cut.js
   uniform float uAngle, uSlide;
   uniform float uRim, uFill, uDist, uZero;    // rim of soft tissue that belongs to a bone; grey step of the gap; mm per step of the distance map
+  uniform vec3 uCrackO, uCrackD, uCrackN, uCrackA; uniform float uCrack;    // the crack of the hinge, in the closed bone: see app/open.js. uCrack: half its width, mm; 0: not broken
   uniform vec3 uCorner; uniform vec2 uSize; uniform float uZ;   // the new layer, knee frame
   in vec2 vUv;
   layout(location = 0) out highp vec4 frag;
@@ -45,11 +46,18 @@ const fragmentShader = /* glsl */`
   }
   float ct(vec3 p) { vec3 q = (p - uFirst) / uSpan; return any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0))) ? 0.0 : texture(uHU, q).r; }
   vec2 near(vec3 p) { return (texture(uNear, (p - uFirst2) / uSpan2).rg * 255.0 - uZero) * uDist; }
+  float zig(float x) { return 4.0 * abs(x - floor(x + 0.5)) - 1.0; }
+  float crack(vec3 p) {                          // how much of this voxel the crack takes, 0 to 1. p: where it was in the closed bone
+    if (uCrack <= 0.0 || dot(p - uCrackO, uCrackD) < 0.0 || dot(p - uB, uP) < 0.0) return 0.0;
+    vec3 r = p - uCrackO; float s = dot(r, uCrackD), jag = 0.7 * zig(s / 6.5 + 0.2) + 0.4 * zig(s / 2.7 + dot(r, uCrackA) / 9.0);      // jag() of app/open.js
+    return clamp(0.5 + (uCrack - abs(dot(r, uCrackN) - jag)) / ${MM.toFixed(1)}, 0.0, 1.0);
+  }
+  float tibia(vec3 q, vec3 p) { return mix(ct(q), uFill, crack(p)); }
 
   void main() {
     vec3 k = vec3(uCorner.xy + vUv * uSize, uZ), p = vec3(k.x, -k.y, -k.z);
     float v;
-    if (!uIsOpen) v = ct(unbend(p));
+    if (!uIsOpen) { vec3 q = unbend(p); v = ct(q); if (crack(p) > 0.0) { vec2 d = near(q); if (d.x < uRim && d.x <= d.y) v = tibia(q, p); } }
     else {
       vec3 r = p - uH; float c = dot(r, uM), h = dot(r, uN), along = dot(r, uA);
       vec4 was = map(uOpen, uOpenAt, vec2(c, h));
@@ -59,8 +67,8 @@ const fragmentShader = /* glsl */`
       vec3 q = unbend(soft); vec2 d = near(q);
       float s = min(d.x, d.y) < uRim ? uFill : ct(q);                                  // soft tissue stretches; where bone has left, it is filled
       v = max(0.0, 1.0 - cu - cl) * s;
-      if (cu > 0.0) { q = unbend(p); d = near(q); v += cu * (d.x < uRim && d.x <= d.y ? ct(q) : s); }
-      if (cl > 0.0) { q = unbend(low); d = near(q); v += cl * (d.x < uRim && d.x <= d.y ? ct(q) : s); }
+      if (cu > 0.0) { q = unbend(p); d = near(q); v += cu * (d.x < uRim && d.x <= d.y ? tibia(q, p) : s); }
+      if (cl > 0.0) { q = unbend(low); d = near(q); v += cl * (d.x < uRim && d.x <= d.y ? tibia(q, low) : s); }
       vec3 f = p + vec3(0.0, 0.0, uSlide) - uH;                                         // the fibula turns with the shaft and slides down
       float fc = dot(f, uM), fh = dot(f, uN), co = cos(uAngle), si = sin(uAngle);
       q = unbend(uH + uM * (fc * co - fh * si) + uN * (fh * co + fc * si) + uA * dot(f, uA)); d = near(q);
@@ -119,7 +127,7 @@ export class LegCT {
       uHU: { value: this.hu }, uNear: { value: tex(raw.slice(n), mx, my, mz, THREE.RGFormat) }, uFirst: { value: first(A) }, uSpan: { value: span(A) }, uFirst2: { value: first(N) }, uSpan2: { value: span(N) },
       uAxes: { value: new THREE.Matrix3().set(R[0][0], R[1][0], R[2][0], R[0][1], R[1][1], R[2][1], R[0][2], R[1][2], R[2][2]) }, uOrigin: { value: V(o) },
       uBend: { value: this.map.bend.t }, uOpen: { value: this.map.open.t }, uBendAt: { value: at(this.map.bend) }, uOpenAt: { value: at(this.map.open) }, uTop: { value: varus.bend.top_mm }, uIsOpen: { value: false },
-      ...Object.fromEntries(['uH', 'uM', 'uN', 'uA', 'uB', 'uP', 'uCorner'].map(k => [k, { value: new THREE.Vector3() }])), uAngle: { value: 0 }, uSlide: { value: 0 },
+      ...Object.fromEntries(['uH', 'uM', 'uN', 'uA', 'uB', 'uP', 'uCorner', 'uCrackO', 'uCrackD', 'uCrackN', 'uCrackA'].map(k => [k, { value: new THREE.Vector3() }])), uAngle: { value: 0 }, uSlide: { value: 0 }, uCrack: { value: 0 },
       uRim: { value: notes.bone_rim_mm }, uFill: { value: (notes.gap_hu - A.hu_first) / A.hu_step / 255 }, uDist: { value: N.step_mm }, uZero: { value: N.zero }, uSize: { value: new THREE.Vector2() }, uZ: { value: 0 },
     };
     const b = notes.leg_box_tibia_mm, up = q => Math.ceil(q / MM);                                                              // the new CT, knee frame
@@ -129,7 +137,7 @@ export class LegCT {
     this.scene = new THREE.Scene(); this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader, fragmentShader, depthTest: false, depthWrite: false }));
     quad.frustumCulled = false; this.scene.add(quad);
-    this.job = null; this.state = null;
+    this.job = null; this.state = null; this.crack = null;                                                                      // crack: of the hinge, from app/open.js, or null (js/wedge.js sets it)
   }
 
   get texture() { return this.rt.texture; }
@@ -153,7 +161,7 @@ export class LegCT {
 
   /** the CT of the shape that the leg has now: tick() works on it */
   film() {
-    const { bend, saw, map, u } = this, o = [0, 0, 0, 1], { varus, angle, turn } = this.state, b = bend.make(turn), g = this.wedge, fills = []; this.stale = false;
+    const { bend, saw, map, u } = this, o = [0, 0, 0, 1], { varus, angle, turn } = this.state, b = bend.make(turn), g = this.wedge, fills = [], crack = this.crack; this.stale = false;
     if (this.filmed !== varus) { this.filmed = null; fills.push(() => this.fill(map.bend, (x, z, out) => { b.point(x, z, o); out[0] = o[0]; out[1] = o[1]; }, 0)); }
     if (angle) {
       const H = g.H, q = [], w = [0], at = (c, h) => H.map((v, i) => v + c * g.m[i] + h * g.n[i]), flat = (p, out) => { const r = p.map((v, i) => v - H[i]); out[0] = r[0] * g.m[0] + r[1] * g.m[1] + r[2] * g.m[2]; out[1] = r[0] * g.n[0] + r[1] * g.n[1] + r[2] * g.n[2]; };
@@ -162,6 +170,7 @@ export class LegCT {
     const foot = saw.move(g, angle, [b.point(0, -200, o)[0], 0, o[1]], [1], []), corner = -WIDE / 2 + foot[0] / 2;                       // the box follows the shaft
     const ready = () => {                                                       // all at once, so that a picture is never half old and half new
       if (angle) { for (const [k, v] of [['uH', g.H], ['uM', g.m], ['uN', g.n], ['uA', g.a], ['uB', g.B], ['uP', g.p]]) u[k].value.fromArray(v); u.uAngle.value = angle; u.uSlide.value = saw.slide(g, angle); }
+      u.uCrack.value = crack ? crack.half : 0; if (crack) for (const [k, v] of [['uCrackO', crack.O], ['uCrackD', crack.d], ['uCrackN', crack.n], ['uCrackA', crack.a], ['uB', crack.B], ['uP', crack.p]]) u[k].value.fromArray(v);
       u.uIsOpen.value = !!angle; this.corner.x = corner; u.uCorner.value.copy(this.corner); this.filmed = varus;
     };
     this.job = { layer: 0, work: function* () { for (const f of fills) yield* f(); ready(); }() };

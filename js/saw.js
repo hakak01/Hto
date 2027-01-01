@@ -16,7 +16,7 @@ export class SawCuts {
       g.userData = { mat, stop: box(w + 0.4, 1.6, h + 0.3, 0, new THREE.MeshBasicMaterial({ color: 0xff8c1a })) }; g.visible = false; body.root.add(g); this.mesh[k] = g;
       this.slot[k] = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x241612, side: THREE.DoubleSide })); this.slot[k].frustumCulled = false; this.slot[k].visible = false; body.root.add(this.slot[k]);
     }
-    this.map = document.createElement('canvas'); this.map.width = this.map.height = 800;
+    this.map = document.createElement('canvas'); this.map.width = this.map.height = 800; this.fresh = null;                                                          // fresh(): called when the flat cut is taken back: the bone is whole again (js/wedge.js)
   }
 
   get open() { return !!this.leg.state.angle; }
@@ -96,9 +96,9 @@ export class SawCuts {
   /** takes out the cut of the saw in the hand, or else the last one */
   undo() {
     if (this.open && this.made) { this.say('Close the wedge first'); return; }
-    const k = this.cuts[this.tool] ? this.tool : this.order.at(-1); if (!k) { this.say('No cut to undo'); return; } this.on = false; this.from = this.stand = null; this.cuts[k] = null; this.order = this.order.filter(n => n !== k); this.ribbon(k); this.version++; this.result = null; this.body.showArtery(false); this.say(`${NAME[k]} undone`);
+    const k = this.cuts[this.tool] ? this.tool : this.order.at(-1); if (!k) { this.say('No cut to undo'); return; } this.on = false; this.from = this.stand = null; this.cuts[k] = null; this.order = this.order.filter(n => n !== k); this.ribbon(k); this.version++; this.result = null; this.body.showArtery(false); if (k === 'flat') this.fresh?.(); this.say(`${NAME[k]} undone`);
   }
-  clear(msg) { this.hold(null); this.bones = null; if (!this.made) return; this.cuts = { flat: null, front: null }; this.order = []; this.on = false; this.stand = null; for (const k in NAME) this.ribbon(k); this.version++; this.result = null; this.body.showArtery(false); this.say(msg); }
+  clear(msg) { this.hold(null); this.bones = null; if (!this.made) return; this.cuts = { flat: null, front: null }; this.order = []; this.on = false; this.stand = null; for (const k in NAME) this.ribbon(k); this.version++; this.result = null; this.body.showArtery(false); this.fresh?.(); this.say(msg); }
 
   check() {
     if (!this.made) { this.say('Make a cut first'); return; } this.on = false; const c = this.cuts, d = c.flat?.doubt || c.front?.doubt;

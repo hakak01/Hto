@@ -497,7 +497,7 @@ In the headset, after both cuts: press A until the card says "Wedge". Hold the R
 - On `carm.html` the same with the sliders "Open wedge" and "Front gap". Without own cuts the planned cut opens. With own cuts these open, and pins and cuts stay. A new varus closes the wedge and takes the pins and the cuts away.
 - **Three gaps.** Start gap ("Open wedge"): at the start point on the medial cortex. Front gap: at the medial end of the front cut. Back gap: at the back medial corner. Measured straight from edge to edge.
 - **How the slope changes.** The bone turns round the hinge line. If this line runs straight from front to back, the slope stays. If the cut goes less deep at the back, or if the front gap is made larger, the hinge line turns and the slope goes up. The slope is that of the medial plateau against the line from the knee centre to the ankle centre.
-- Refused, with a reason: a cut is missing, a cut is not through, the front cut goes into the joint, no hinge is left, the flat cut is much too short, the hinge line is turned by more than 25 deg.
+- Refused, with a reason: a cut is missing, a cut is not through, the front cut goes into the joint, no hinge is left, the flat cut is much too short: both ends more than 40 mm, or the hinge line turned by more than 60 deg, or a medial corner of the cut less than 5 mm medial of the hinge line, so that the bone could not open there. (Before the hinge crack was built the limits were 25 mm and 25 deg. Now more bad cuts open, and then the hinge cracks.)
 - While the wedge is open the pins and the saw lines are hidden, and nothing can be drilled, sawn or undone.
 - In the headset the X-ray follows only when a new X-ray is taken, as in theatre, or with Live.
 
@@ -528,18 +528,18 @@ Published numbers, all found with PubMed (Li 2025 read in full, the others as ab
 
 Not all papers agree: in Han 2016 (doi 10.1186/s12891-016-1066-z) the slope did not go up with a larger front gap.
 
-Checks (45 openings asked for: 36 pairs of cuts by hand, good and bad, and 9 times the planned cut, at varus 0.4, 6 and 12, some with more or less gap in front. 31 opened, 14 were refused. The other side is separate Python code on the bent and opened CT):
+Checks (45 openings asked for: 36 pairs of cuts by hand, good and bad, and 9 times the planned cut, at varus 0.4, 6 and 12, some with more or less gap in front. 33 opened, 12 were refused. Made again on 1 January 2027 with the hinge held whole. The other side is separate Python code on the bent and opened CT):
 
 | Check | Result |
 |---|---|
 | Start, front and back gap | mean 0.03, 0.06, 0.05 mm; worst 0.09, 0.38, 0.29 mm |
-| The same gaps measured between the edges of the drawn bone | the same numbers |
+| The same gaps measured between the edges of the drawn bone | the same numbers, but 1.05 mm less at the start point in one very bad cut (hinge line turned by 59 deg) |
 | Planned gap | mean 0.04, worst 0.09 mm |
-| Change of the slope | mean 0.20, 95 % under 0.44, worst 0.89 deg |
-| Load line / leg axis / MPTA | mean 0.15 %, worst 1.35 % / mean 0.03, worst 0.30 deg / mean 0.10, worst 0.43 deg |
-| Middle of the hinge / direction of the hinge line | worst 0.37 mm / mean 1.12, 95 % under 3.1, worst 4.2 deg |
-| Drawn bone against the edge on the opened CT (picture 50), 205,000 points | 95 % under 0.30 mm |
-| Closed, overlapping | all closed. Tibia and fibula 1.6 mm3 at most, tibia with femur or artery 0. The two faces of the front cut press into each other by 0.49 mm at most |
+| Change of the slope | mean 0.20, 95 % under 0.42, worst 0.89 deg |
+| Load line / leg axis / MPTA | mean 0.14 %, worst 1.35 % / mean 0.03, worst 0.30 deg / mean 0.11, worst 0.43 deg |
+| Middle of the hinge / direction of the hinge line | worst 0.37 mm / mean 1.09, 95 % under 3.1, worst 4.2 deg |
+| Drawn bone against the edge on the opened CT (picture 50), 220,000 points | 95 % under 0.30 mm |
+| Closed, overlapping | all closed. Tibia and fibula 1.6 mm3 at most, but 64 mm3 in the very bad cut with the hinge line turned by 59 deg; tibia with femur or artery 0. The two faces of the front cut press into each other by 0.49 mm at most |
 | Edges on the X-ray against the drawn bone, 6 pictures, AP and lateral (picture 49), 9084 points | mean 0.23, 95 % under 0.55 mm |
 | Simulated Quest: trigger held for 6.01 s | 6.01 mm open, 6 buzzes. Gaps in the room and on the card the same |
 | Simulated Quest: front cortex, then back cortex, cut 9 mm short, 6 mm open | slope 1.3 deg down, then 1.1 deg up: the right way round |
@@ -552,12 +552,66 @@ The largest differences (0.89 deg, 1.35 %, 0.38 mm) are all one pair of cuts wit
 
 Limits:
 
-- **The hinge never cracks yet.** The page only warns above 11 mm.
 - The bone does not push back. A real bone needs force, and it can bend at the hinge. The simulator is geometry only.
 - The hinge line can be turned by up to 30 deg either way with the front gap, so that the mistake "same gap in front and behind" can be made. Li 2025 tested up to 15 deg only.
 - The gap is the opening of the bone. The 1.2 mm that the saw takes away are not added.
 - The kneecap height, the ligaments (MCL) and the plate are not in it.
 - In the headset the first moment of the opening, when the bone is cut in two, took 0.15 s on this computer. How this feels on the real Quest is not known.
+
+## The hinge crack: built, waits for the test on the real Quest
+
+The user decided when the hinge cracks (`SPEC.md`, "Decisions"): a fault in the cut always cracks it, a good cut is safe up to 11 mm, above that it cracks by chance.
+
+- While the trigger is held the opening stops at the crack, with one long buzz (0.5 s). The card says "Something gave way. Take an X-ray". A new press of the trigger goes on. Closing does not mend the crack.
+- "Check wedge" names the type and the reason, and draws the crack in red on an X-ray that was taken after it.
+- Whole again: undo the flat cut, a new varus, or the button "New bone: hinge whole again" on the page.
+- The page slider "Open wedge" cracks the planned cut too, if its hinge is a fault or the gap goes above 11 mm. The plan from the planning page is only shown and does not crack.
+- **Type I can hardly be seen on a straight AP X-ray.** Tilt the C-arm by 8 deg, with the detector towards the head, so that the beam runs along the cut (picture 53, first row). In Lee 2021 normal X-rays showed 17 of the 37 cracks that the CT showed.
+
+| Type (Takeuchi 2012, doi 10.1016/j.arthro.2011.06.034) | On this knee | Word |
+|---|---|---|
+| I: runs on in the line of the cut | comes out 9 to 12 mm below the lateral joint line, just above the tibiofibular joint (this joint lies 15 to 28 mm below it) | borderline |
+| II: lower part of the tibiofibular joint | comes out 26 mm below it, or lower if the cut is lower | unsafe |
+| III: into the lateral plateau | comes out in the middle of the lateral plateau | unsafe |
+
+| What makes it crack | Type | From |
+|---|---|---|
+| Front or back cortex not cut to the hinge | III | Ogawa 2017, doi 10.1302/0301-620X.99B7.BJJ-2016-0927.R1; back cortex cut less than 70 %: Morita 2023, doi 10.1007/s00167-021-06816-0; neither cortex cut: 4 of 4 knees cracked, Lee 2021 |
+| Hinge less than 13.3 mm below the lateral joint line | III | Yoshida 2023, doi 10.1007/s00167-023-07544-3 |
+| Hinge below the widest part of the fibular head | II | Han 2013, doi 10.1007/s00167-011-1706-7; Nakamura 2017, doi 10.1302/0301-620X.99B10.BJJ-2017-0103.R1 |
+| Less than 3 mm of bone left at the hinge | I | our own number |
+| Good cut, gap above 11 mm | I, II, III by chance | Lee 2021, doi 10.1177/23259671211035372 (read in full) |
+
+Unstable types II and III: Nakamura 2015, doi 10.1302/0301-620X.97B9.34949. The link from a fault to its type is published for a short back cortex (Morita 2023) and for a high hinge (Yoshida 2023). For a short front cortex, a low hinge and thin bone it is our own.
+
+Checks (35 broken hinges: 9 planned cuts and 26 pairs of cuts by hand, good and bad, at varus 0.4, 6 and 12. The other side is separate Python code on the CT, `tools/make_crack.py`):
+
+| Check | Result |
+|---|---|
+| Gap at the crack, type, fault or not | the same in all 35 (11 type I, 10 type II, 14 type III; 7 faults) |
+| Place where the crack comes out | mean 0.25, worst 1.62 mm |
+| Direction of the crack | mean 0.9, worst 4.7 deg |
+| Line of the crack against the edge of the bone on the CT, 8427 points | mean 0.05, 95 % under 0.20 mm |
+| Crack on the X-ray: picture with the crack minus the same picture without it, against what the separate code says must be missing (picture 53) | shift mean 0.16, worst 0.62 mm. Amount of missing bone: mean 2 %, worst 7 % apart |
+| Chance, 20,000 bones drawn by the rules of the page | 20, 57, 80 % at 12, 14, 16 mm, as the formula. Smallest gap 11.0 mm. Types 76, 19, 5 % (Lee 2021: 76, 19, 5 %. Takeuchi 2012: 73, 19, 8 %) |
+| Simulated Quest: trigger held for 4 s | stops at the gap of the crack (11.51 mm), one long buzz, the card does not tell the type |
+| Simulated Quest: back cortex 20 mm short, front cortex 14 mm short, 8.5 mm too deep, 12 mm too low, 6 mm too high | all crack at 3 mm, types III, III, I, II, III |
+| Without a crack: 8 X-rays, closed and open, AP and lateral, before and after this work | the same to the last number |
+| All old page and headset tests made again | no fault |
+| Four sides, headset | pictures 54 and 55 |
+
+The largest differences (1.62 mm, 0.62 mm) are one crooked pair of cuts, 18 mm short at the back. Its end is ragged, and the two programs put the hinge line 1.3 mm apart.
+
+**Faults found and mended by these checks:**
+
+- In the headset the drawn crack did not come on the X-ray screen after "Check wedge". On the page it did.
+- Some cuts that were far too short now opened although the hinge line passed on the wrong side of the front corner. The page then gave a front gap below zero. Such cuts are now refused: "The flat cut is too short in front".
+
+Limits:
+
+- In real knees about 1 in 5 cracked below 11 mm (Lee 2021). Here a good cut never does: the user's choice.
+- The bone does not shift after the crack, and there is no plate. In a patient an unstable type can change slope and correction.
+- The chance depends only on the gap. Age, bone density, sex and the speed of opening are not in it.
 
 ## Next step
 
@@ -566,14 +620,14 @@ The whole plan with its nine steps is in `SPEC.md`. The order is:
 1. **Test of step 4 by the user** on the real Quest 3 with the real rod and box. Needed from the user: the number on the Box button, and what the green line says when the tip touches the wall from two directions
 2. **Test of step 5 by the user:** two pins with the real rod in the rice. Needed: what the card says, and whether the pin on the X-ray lies where the rod was
 3. **Test of step 6 by the user:** both cuts with the real rod. Needed: what the saw card says, whether the blade stays in the slot without jumping, and whether the picture stops for a moment when the saw bites
-4. **Test of step 7 by the user:** open the own cuts with the trigger. Needed: whether 1 mm in a second is a good speed, whether the picture stops for a moment at the start, and whether the card can be read
+4. **Test of step 7 by the user:** open the own cuts with the trigger. Needed: whether 1 mm in a second is a good speed, whether the picture stops for a moment at the start, and whether the card can be read. Then open above 11 mm, or cut the back cortex too short, until the hinge cracks: is the long buzz clear, and can the crack be found on the X-ray?
 5. The user confirms or changes the limits of the pins, of the cuts and of the wedge (tables above) and the lists "Chosen by Claude" in `SPEC.md`
-6. **Rest of step 7: the hinge crack.** The user decides when the hinge breaks. A proposal is in `SPEC.md`
+6. **Step 8:** more cases, and a test mode with the C-arm only. Or step 9, the plate. The user chooses
 
 ## Later
 
 - Start height: is 40 mm below the medial joint surface right for this knee, or another height?
-- A plate, and what happens when the hinge breaks.
+- A plate, and the shift of the bone after an unstable crack.
 
 ## How to run the tools
 
@@ -642,3 +696,10 @@ The opening of the wedge (each step under a minute; the shots can run side by si
 After a change to `knee_surfaces.glb`, run `surfaces` again, then `volume` of `make_carm.py`. Do not round the numbers: that makes tiny triangles cross.
 
 To see the page on a computer: `python -m http.server` in this folder, then open http://localhost:8000
+
+The hinge crack (shots and checks: about a minute and a half each, the three can run side by side):
+
+    python tools/make_crack.py <folder> shots 0      (then shots 1, shots 2, check 0, check 1, check 2, sum, risk, sheet)
+    node tools/carm_page.js <folder> crack
+    node tools/quest_test.js <folder> <folder with node_modules/iwer> crack          (then crack_pictures; 1 to 2 minutes each)
+    python tools/make_crack.py <folder> pictures <folder of crack_pictures>

@@ -117,19 +117,26 @@ def drawn(work, varus):
     return B
 
 
-def opening(work, k, i):
-    """One opening, worked out again on the CT. Returns the page, the bent CT, the cut (before and with the turned hinge), the angle, the ankle and the hip."""
-    q = json.load(open(os.path.join(work, f'open_{k}_{i}.open.json')))
-    j, page = jobs(k)[i], json.load(open(os.path.join(work, f'open_{k}_{i}.json')))
+def sawn(work, k, j):
+    """The cut of one job on the CT. Returns what the page says, the page, the bent CT, the bent bones, the cut, and the numbers and grades of ms.judge (own cuts only). Also used by tools/make_crack.py"""
+    q, grades = json.load(open(os.path.join(work, j['name'] + '.open.json'))), None
+    page = json.load(open(os.path.join(work, j['name'] + '.json')))
     bone = mp.Bone(VARUS[k], page['turn'])
-    plan, js, B = mc.Plan(bone.ct, bone.f, RULE), json.load(open(os.path.join(sk.DATA, 'varus.json'))), drawn(work, VARUS[k])
+    plan, B = mc.Plan(bone.ct, bone.f, RULE), drawn(work, VARUS[k])
     if 'saw' in j:
         F, A = ms.Cut('flat', j['saw']['flat'], j.get('pins')).read(bone.ct, bone.f, page['cuts']['rim']['flat']), ms.Cut('front', j['saw']['front']).read(bone.ct, bone.f, page['cuts']['rim']['front'])
-        ms.judge(F, A, bone, plan, np.zeros((1, 3)) + 60, ms.fibula_edge(bone), mp.fibula(bone)[0])
+        grades = ms.judge(F, A, bone, plan, np.zeros((1, 3)) + 60, ms.fibula_edge(bone), mp.fibula(bone)[0])
         H = Hand(F, A, plan)
     else:
         bone.t = B['tibia'][0]
         H = Planned(bone, plan)
+    return q, page, bone, B, H, grades
+
+
+def opening(work, k, i):
+    """One opening, worked out again on the CT. Returns the page, the bent CT, the cut (before and with the turned hinge), the angle, the ankle and the hip."""
+    j, js = jobs(k)[i], json.load(open(os.path.join(sk.DATA, 'varus.json')))
+    q, page, bone, B, H, _ = sawn(work, k, j)
     x, z, _ = mv.Unbend(np.degrees(page['turn'])).axis(mv.TOP - js['points']['ankle_centre'][2])
     ankle, hip = np.array([x, js['points']['ankle_centre'][1], z]), np.array(js['points']['hip_centre'])
     gap = j['wedge']['gap']

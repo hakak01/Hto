@@ -30,6 +30,7 @@ The user is a surgeon with no coding experience. Use simple English. ACCURACY co
 - `app/pins.js`, `js/pins.js`, `tools/make_pins.py`: the two guide pins and the hinge check (safe, borderline, unsafe), and their checks. The limits are in `data/plan.json`, "pins".
 - `app/saw.js`, `js/saw.js`, `tools/make_saw.py`: the two cuts by hand (flat cut, front cut), the distance to the artery and the check, and their checks. The limits are in `data/plan.json`, "saw".
 - `app/open.js`, `js/wedge.js`, `tools/make_open.py`: the opening of the wedge (front and back gap, slope, load line) and its check, and their checks. The limits are in `data/plan.json`, "open".
+- The hinge crack: rules in `app/open.js` ("fault", "breaks", "crack"), numbers in `data/plan.json`, "open", "crack"; the crack in the CT in `js/leg-ct.js`, on the 3D bone in `js/leg-3d.js`; checks in `tools/make_crack.py`.
 - `js/mr.js`, `js/box.js`, `js/guide.js`, `js/calib.js`, `js/xr.js`, `js/panel.js`: the headset view of `carm.html` (rod, box, the card that shows which corner to touch, buttons). `tools/quest_test.js`, `tools/quest_steps.js`: its test on a simulated Quest 3.
 - `pictures/`: check pictures of the surfaces. Make them again after any change to the surfaces.
 - `CREDITS.md`: where the scans come from and their licences.

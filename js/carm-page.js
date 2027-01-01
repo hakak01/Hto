@@ -90,13 +90,13 @@ async function start() {
   function showWedge() {
     if (!leg.state || renderer.xr.isPresenting) return;                                                                        // in the headset the card of js/mr.js shows it
     const r = wedge.result, li = q => { const e = document.createElement('li'); e.textContent = q.text; e.dataset.grade = q.grade ?? ''; return e; }, on = wedge.open; $('wedge-say').textContent = wedge.msg;
-    $('wedge-row').hidden = $('wedge-now').hidden = $('wedge-map').hidden = !on; $('wedge-n').textContent = 'Opening the wedge'; $('wedge-word').textContent = wedge.word; $('wedge-word').dataset.grade = r?.grade ?? '';
+    $('wedge-row').hidden = $('wedge-now').hidden = $('wedge-map').hidden = !on; $('wedge-mend').parentElement.hidden = !wedge.crack; $('wedge-n').textContent = 'Opening the wedge'; $('wedge-word').textContent = wedge.word; $('wedge-word').dataset.grade = r?.grade ?? '';
     $('wedge-which').textContent = `${wedge.own ? (on ? 'Your own cuts are open' : saws.made && wedge.source() ? 'Your own cuts cannot be opened yet' : 'The slider opens your own cuts') : on ? 'No own cuts yet: the planned cut is open' : 'No own cuts yet: the slider opens the planned cut'}. ${wedge.planLine}${wedge.planLine ? '.' : ''}`;
     if (on) { $('wedge-gaps').textContent = wedge.gapLine; $('wedge-slope').textContent = wedge.slopeLine; $('wedge-slope').style.color = wedge.slopeColor; wedge.paint(); $('wedge-map').firstElementChild.getContext('2d').drawImage(wedge.map, 0, 0); }
     $('wedge-list').replaceChildren(...wedge.lines.map(li)); $('front').disabled = $('front-less').disabled = $('front-more').disabled = !on;
     if (on) { const [a, b] = wedge.reach; $('front').min = Math.ceil(a * 10) / 10; $('front').max = Math.floor(b * 10) / 10; }
   }
-  $('wedge-check').onclick = () => wedge.check(); $('wedge-close').onclick = () => reshape('gap', 0);
+  $('wedge-check').onclick = () => wedge.check(); $('wedge-close').onclick = () => reshape('gap', 0); $('wedge-mend').onclick = () => { reshape('gap', 0); wedge.mend(); later(); };
 
   /* ---- the plan that came from index.html: what it says, and the wedge that it needs for the varus of this moment ---- */
   function showSent() {
@@ -123,9 +123,13 @@ async function start() {
     return [(q.dot(b.U) / b.U.lengthSq() + 1) / 2, (1 - q.dot(b.V) / b.V.lengthSq()) / 2];
   }
   function drawPlan() {
-    const c = $('lines'), g = c.getContext('2d'), S = c.width; g.clearRect(0, 0, S, S); const found = saws.result?.flat ?? pins.result, zone = found && shot?.front, plan = state.plan && shot?.plan; if (!zone && !plan) return;
+    const c = $('lines'), g = c.getContext('2d'), S = c.width; g.clearRect(0, 0, S, S); const found = saws.result?.flat ?? pins.result, zone = found && shot?.front, plan = state.plan && shot?.plan, crack = wedge.result && wedge.crack && shot?.crack; if (!zone && !plan && !crack) return;
     g.save(); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 3, 0, 7); g.clip(); g.lineCap = 'round';
     const at = p => onFilm(new THREE.Vector3(p[0], -p[1], -p[2]), shot.beam).map(q => q * S); if (zone) pins.drawZone(g, at, found);
+    if (crack) {                                                                                    // after the check of the wedge: where the crack comes out of the bone, and its type
+      g.beginPath(); for (const [a, b] of crack) { g.moveTo(...at(a)); g.lineTo(...at(b)); } g.strokeStyle = 'rgba(255,90,70,.95)'; g.lineWidth = 3; g.stroke();
+      const p = crack.flat().map(at), x = Math.min(...p.map(q => q[0])), y = Math.min(...p.map(q => q[1])); g.font = '600 34px system-ui, sans-serif'; g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = '#000'; g.textAlign = 'right'; g.fillStyle = '#ff8a7a'; const t = `crack, type ${window.Open.TYPE[wedge.crack.type]}`, X = Math.max(x - 14, 330); g.strokeText(t, X, y - 12); g.fillText(t, X, y - 12);
+    }
     if (!plan) { g.restore(); return; }
     const draw = (list, col, w) => { g.beginPath(); for (const [a, b] of list) { g.moveTo(...at(a)); g.lineTo(...at(b)); } g.strokeStyle = col; g.lineWidth = w; g.stroke(); };
     draw(shot.plan.cut, 'rgba(255,60,180,.95)', 2.5); draw(shot.plan.hinge, '#000', 7); draw(shot.plan.hinge, '#ffd400', 5);           // thin, so that they do not hide the bone
@@ -144,7 +148,7 @@ async function start() {
   /* ---- buttons and sliders ---- */
   const go = c => { carm.set(c); if (state.live) wanted = true; show(); };
   for (const k in MOVES) { $(k).oninput = e => go({ [k]: +e.target.value }); for (const s of [-1, 1]) $(k + (s < 0 ? '-less' : '-more')).onclick = () => go({ [k]: Math.round(carm.state[k] + s * MOVES[k][1]) }); }
-  function newVarus() { const first = !leg.state; leg.pose(state.varus); wedge.reset(); if (first && sent.gap) wedge.to(sent.gap, state.plan); body.update(state.plan); body.showPlan(state.plan); if (!first) { pins.clear('The leg was changed, so the pins are out'); saws.clear('The leg was changed, so the cuts are gone'); } }
+  function newVarus() { const first = !leg.state; leg.pose(state.varus); wedge.reset(); if (first && sent.gap) { wedge.calm = true; wedge.to(sent.gap, state.plan); wedge.calm = false; } body.update(state.plan); body.showPlan(state.plan); if (!first) { pins.clear('The leg was changed, so the pins are out'); saws.clear('The leg was changed, so the cuts are gone'); } }
   const later = () => { clearTimeout(clock); clock = setTimeout(() => { clock = 0; moved = true; show(); }, 180); };                               // the X-ray waits until the slider stands still
   const reshape = (k, v) => {                                                                                                          // a new varus closes the bone again, as on index.html. The bone in the room opens at once
     const el = $(k), to = Math.min(+el.max, Math.max(+el.min, Math.round(v * 10) / 10));
@@ -176,7 +180,7 @@ async function start() {
     }
     if (wanted && leg.stale && !leg.job && !drr.busy) film();                                                                             // in the headset the CT follows the wedge only when an X-ray is taken
     if (leg.tick(undefined, renderer.xr.isPresenting ? 4 : undefined) && wanted && !drr.busy) {
-      wanted = false; glow = 0.35; asked = { place: place(filmed), beam: beam(), plan: body.plan, front: carm.screen() === 'AP' };
+      wanted = false; glow = 0.35; asked = { place: place(filmed), beam: beam(), plan: body.plan, crack: body.crackFilm, front: carm.screen() === 'AP' };
       drr.shoot(carm.screen(), asked.beam, { cyl: pins.steel(), ...saws.steel() }, { label: carm.viewName(), angles: carm.angleText() + (carm.mag > 1 ? `  ×${carm.mag}` : '') });
     }
     drr.tick();

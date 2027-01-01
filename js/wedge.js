@@ -1,11 +1,13 @@
 // The opening of the wedge in the leg: how far it is open, the front gap, the slope while it changes, the check in words, and a picture of the gaps from the medial side.
+// The hinge can break: where and when is in app/open.js. From then on the bone has a crack, in the room and in the CT for the X-ray; what it is called is said only after the check.
 // The rules are in app/open.js, the limits in data/plan.json ("open"). With the two cuts of the saw it is his own bone cut that opens, else (on the page) the planned cut. Everything is kept in the tibia frame, mm.
-const COLOR = ['#9fe6b8', '#ffd770', '#ff8a7a'], MARK = ['\u2713', '!', '\u2715'], sign = (v, n = 1) => { const t = Math.abs(v).toFixed(n); return +t ? (v > 0 ? '+' : '\u2212') + t : t; };
+const GAVE = 'Something gave way. Take an X-ray', COLOR = ['#9fe6b8', '#ffd770', '#ff8a7a'], MARK = ['\u2713', '!', '\u2715'], sign = (v, n = 1) => { const t = Math.abs(v).toFixed(n); return +t ? (v > 0 ? '+' : '\u2212') + t : t; };
 
 export class Wedge {
   /** leg: LegCT, body: Leg3D, pins, saws: js/pins.js and js/saw.js, Rules: app/open.js, changed(): called when there is something new to show */
   constructor(leg, body, pins, saws, Rules, changed) {
-    Object.assign(this, { leg, body, pins, saws, changed, rules: Rules(leg.plan, leg.bend, leg.saw), rule: leg.plan.open, target: leg.varus.target.start_percent, gap: 0, lean: 0, angle: 0, base: null, cut: null, result: null, msg: '', version: 0, drawn: 0, key: '' });
+    Object.assign(this, { leg, body, pins, saws, changed, rules: Rules(leg.plan, leg.bend, leg.saw), rule: leg.plan.open, target: leg.varus.target.start_percent, gap: 0, lean: 0, angle: 0, base: null, cut: null, result: null, msg: '', version: 0, drawn: 0, key: '', dice: Math.random, calm: false, crack: null, limit: null, gave: false });          // dice: for the luck of each bone, other in the tests. calm: the hinge does not break (the plan that is only shown)
+    this.luck = [this.dice(), this.dice()]; saws.fresh = () => this.mend();
     this.map = document.createElement('canvas'); this.map.width = this.map.height = 800;
   }
 
@@ -15,9 +17,10 @@ export class Wedge {
   /** the cut that opens: his own if he has sawn, else the planned one. Returns why it cannot be opened, or '' */
   source() {
     if (!this.leg.state) return 'The leg is not ready'; const { saws, leg } = this, key = `${leg.state.varus}/${saws.made ? saws.version : ''}`; if (this.key === key) return this.why;
-    this.key = key; this.why = ''; this.base = this.cut = null; this.deep = 0; this.lean = 0;
-    if (!saws.made) this.base = this.rules.ready(leg.cut);
-    else { const S = saws.shape, r = saws.rules.check(saws.cuts, S); this.why = this.rules.refuse(saws.cuts, r); if (!this.why) { this.base = this.rules.own(saws.cuts, r, S.pos, S.idx); this.deep = r.list.find(q => q.key === 'deep').grade; } }
+    this.key = key; this.why = ''; this.base = this.cut = this.limit = null; this.deep = 0; this.lean = 0; let list = null;
+    if (!saws.made) { const S = saws.shape, g = this.base = this.rules.ready(leg.cut); list = this.rules.standard(g, saws.rules.pins.level({ M: g.E, n: g.n }, S.pos, S.idx, S.wide), S.side, S.fibula); }
+    else { const S = saws.shape, r = saws.rules.check(saws.cuts, S); this.why = this.rules.refuse(saws.cuts, r); if (!this.why) { this.base = this.rules.own(saws.cuts, r, S.pos, S.idx); this.why = this.rules.reach(this.base); } if (this.why) this.base = null; else { this.deep = r.list.find(q => q.key === 'deep').grade; list = r.list; } }
+    if (list) this.limit = this.rules.breaks(list, this.luck);
     this.cut = this.base; return this.why;
   }
   /** the planned gap at the start point, for the usual target of the load line, with this cut and this hinge line */
@@ -25,32 +28,41 @@ export class Wedge {
   get gaps() { return this.source() ? null : this.rules.gaps(this.cut, this.angle); }
   get now() { return this.source() ? null : this.rules.leg(this.cut, this.angle, this.leg.before); }
   /** smallest and largest front gap, for the slider */
-  get reach() { const g = this.gaps; if (!this.open || !g) return [0, 0]; const at = lean => { const r = this.rules.turned(this.base, lean), f = this.rules.gaps(r, 1e-3); return g.back * f.ratio; }; return [at(-this.rule.most_lean_deg), at(this.rule.most_lean_deg)]; }
+  get reach() { const g = this.gaps; if (!this.open || !g) return [0, 0]; const at = lean => { const r = this.rules.turned(this.base, lean), f = this.rules.gaps(r, 1e-3); return g.back * f.ratio; }; return this.rules.room(this.base).map(at); }
 
   say(m) { this.msg = m; this.changed(); }
   /** the shape goes to the bones in the room. The X-ray follows only when one is taken. quick: while it is moving */
   pose(quick, plan) { const was = this.leg.state.angle; this.leg.pose(this.leg.state.varus, this.angle, this.cut, this.gap); this.body.update(plan, quick); this.drawn = this.gap; this.version++; this.result = null; if (!was !== !this.angle) { this.pins.draw(); this.saws.slots(); } }
 
+  /** does the hinge hold from one gap to the next? Returns the gap at which the opening stops: where it broke, or the one that was wanted */
+  strain(was, gap) {
+    const b = this.limit; if (this.calm || this.crack || !b || gap <= was || gap < b.at) return gap; const at = Math.max(was, b.at), S = this.saws.shape, c = this.rules.crack(b.type, this.base, S.side);
+    this.crack = this.leg.crack = { ...c, mm: at, why: b.why, rim: this.rules.crackRim(c, S.pos, S.idx) }; this.gave = true; return at;
+  }
+  /** a whole bone again, with new luck. Called when the flat cut is taken back, and by the button */
+  mend() { this.luck = [this.dice(), this.dice()]; this.key = ''; this.gave = false; if (!this.crack) return; this.crack = this.leg.crack = null; this.version++; this.result = null; if (this.leg.state) { this.leg.stale = true; this.body.crackAt(this.leg.wedge, this.leg.state.angle); } this.msg = ''; this.changed(); }
+
   /** opens or closes to a gap at the start point, mm. Returns false if it cannot be opened */
   to(gap, plan = false, quick = false) {
-    gap = Math.min(this.rule.most_gap_mm, Math.max(0, gap)); if (gap > 0) { const why = this.source(); if (why) { this.msg = why; this.changed(); return false; } } else if (!this.open) return true;
+    this.gave = false; gap = Math.min(this.rule.most_gap_mm, Math.max(0, gap)); if (gap > 0) { const why = this.source(); if (why) { this.msg = why; this.changed(); return false; } } else if (!this.open) return true;
     if (!gap) { this.lean = 0; this.cut = this.base; }                                       // closed: the hinge is straight again
-    this.gap = gap; this.angle = gap ? this.rules.angle(this.cut, gap) : 0; this.msg = '';
-    if (!quick || !gap || !this.leg.state.angle || Math.abs(gap - this.drawn) >= 0.1) this.pose(quick, plan); else this.result = null;
+    gap = this.strain(this.gap, gap); const broke = this.gave; this.gap = gap; this.angle = gap ? this.rules.angle(this.cut, gap) : 0; this.msg = broke ? GAVE : !gap && this.crack && this.own ? 'Hinge broken. Undo the flat cut to mend it' : '';
+    if (broke || !quick || !gap || !this.leg.state.angle || Math.abs(gap - this.drawn) >= 0.1) this.pose(quick, plan); else this.result = null;
     this.changed(); return true;
   }
   /** another front gap, mm. The back gap stays */
   front(mm, plan = false) {
     if (!this.open) { this.say('Open the wedge first'); return false; } const back = this.gaps.back, r = this.rules.front(this.base, back, Math.max(0.1, mm));
-    this.lean = r.lean; this.cut = this.rules.turned(this.base, r.lean); this.angle = r.angle; this.gap = this.rules.gaps(this.cut, r.angle).start; this.msg = Math.abs(r.lean) >= this.rule.most_lean_deg - 1e-6 ? 'The hinge does not let it go further' : ''; this.pose(false, plan); this.changed(); return true;
+    this.gave = false; const was = this.gap, asked = Math.max(0.1, mm);
+    this.lean = r.lean; this.cut = this.rules.turned(this.base, r.lean); this.angle = r.angle; this.gap = this.rules.gaps(this.cut, r.angle).start; this.strain(was, this.gap); this.msg = this.gave ? GAVE : Math.abs(this.gaps.front - asked) > 0.05 ? 'The hinge does not let it go further' : ''; this.pose(false, plan); this.changed(); return true;
   }
   step(k, plan) { const g = this.open && this.gaps; return this.front(g ? Math.round((g.front + k * this.rule.front_step_mm) * 10) / 10 : 0, plan); }
   /** the leg has another varus: everything is closed */
-  reset() { this.gap = this.lean = this.angle = 0; this.key = ''; this.cut = this.base = this.result = null; this.msg = ''; this.version++; }
+  reset() { this.luck = [this.dice(), this.dice()]; this.gave = false; this.crack = this.leg.crack = this.limit = null; this.gap = this.lean = this.angle = 0; this.key = ''; this.cut = this.base = this.result = null; this.msg = ''; this.version++; }
 
   check() {
     const why = this.source(); if (why) { this.say(why); return; } if (!this.open) { this.say('Open the wedge first'); return; }
-    this.result = this.rules.check(this.cut, this.angle, this.leg.before, this.deep); this.changed();
+    this.result = this.rules.check(this.cut, this.angle, this.leg.before, this.deep, this.limit, this.crack); this.changed();
   }
 
   get title() { return this.open ? `Wedge: ${this.gap.toFixed(1)} mm open` : 'Wedge: closed'; }

@@ -6,6 +6,7 @@
    pins: the guide pins with a perfect hand, wrong use, buttons. drill_...: the guide pins with a calm, a normal and a bad hand, six times each.
    saw: the two cuts with a perfect hand, buttons, leaving the headset. saw_wrong: wrong cuts and wrong use. saw_calm, saw_normal: the pins and both cuts with a calm and a normal hand.
    corners: the four corners of the box in all 24 orders, wrong corners, taking one back, other places of the head.
+   crack: the hinge breaks while the trigger is held. crack_pictures: pictures of it.
    wedge: the opening with the trigger, front gap, check, wrong use, short cuts, leaving the headset.
    again: a new session, the zero point moves, wrong use. places: varus 0.4, 6, 12 and an open wedge. pictures, box_pictures, pin_pictures, saw_pictures: screenshots mr_*.png in the folder, with the "real" rod and box drawn in brown and grey. */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
