@@ -286,7 +286,9 @@ Bixby and Khalifa were read in full, Ajuwon only as an abstract, all through Pub
 
 ## Rod and box in the headset: built, waits for the test on the real Quest
 
-The button "Enter the headset view" is on `carm.html`. It works only in the browser of the Meta Quest 3. The real room stays visible. What to do is written on the page under the button.
+The button "Enter the headset view (MR)" is at the top of `carm.html`. It works only in the browser of the Meta Quest 3. The real room stays visible. What to do is written further down on the page, under "Headset (Meta Quest 3)".
+
+On 1 January 2027 the user could not find the headset view: `index.html`, which the main link opens, had no link to it, and on `carm.html` the button was below the visible part of the window. Now `index.html` has the button "Headset view (MR)" in the title line (full address, because this page is also a claude.ai artifact), and the button on `carm.html` is at the top. Pressed before the scan is loaded, it says "Still loading".
 
 1. **Tip:** rod tip in a small dent, turn the hand for 5 seconds. **Axis:** rod in a tight hole, slide for 5 seconds.
 2. **Box:** touch the four corners of the long wall. The page knows a wall from three corners, so the fourth one shows the error in mm. Over 5 mm or 3 deg it says HIGH, over 15 mm it refuses.

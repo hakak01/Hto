@@ -14,6 +14,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,"Segoe 
 h1{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0;font-weight:600}
 header{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;padding:12px max(16px,1.5vw)}
 header p{margin:0;color:var(--soft)}
+#headset{min-height:44px;padding:0 16px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--drape);color:#fff;font-weight:600;text-decoration:none;white-space:nowrap}
+@media(max-width:760px){#headset{margin-top:4px;width:100%}}
+@media(min-width:761px){header{flex-wrap:nowrap;align-items:center}h1{white-space:nowrap}header p{flex:1;line-height:1.15;font-size:clamp(14px,1.25vw,16px)}#headset{margin:-6px 0;flex:none}}
 main{display:grid;grid-template-columns:clamp(116px,24vw,250px) minmax(0,1fr);grid-template-areas:"film knee" "tools tools" "panel panel"}
 .film,.knee{position:relative;height:clamp(400px,58vh,680px);overflow:hidden}
 .film{grid-area:film;background:#050607}.knee{grid-area:knee;background:var(--drape)}
@@ -74,7 +77,7 @@ a{color:inherit;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
-<header><h1>Varus knee simulator</h1><p>Right knee from CT, AP-DCLM. For teaching and planning practice, not for patient care.</p></header>
+<header><h1>Varus knee simulator</h1><p>Right knee from CT, AP-DCLM. For teaching and planning practice, not for patient care.</p><a id="headset" href="https://hakak01.github.io/Hto/carm.html">Headset view (MR)</a></header>
 <main>
  <div class="film" id="film"><canvas id="ray" aria-label="X-ray view of the right leg from the front, hip to ankle"></canvas><svg id="marks" aria-hidden="true"></svg>
   <span class="tag r">R</span>
