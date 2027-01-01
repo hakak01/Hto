@@ -1,17 +1,18 @@
 /* Takes X-rays with the real page (carm.html) for the checks in make_carm.py.
    node tools/carm_shots.js <folder> jobs.json
-   Each job: { name, varus, gap, orbit, tilt, wig, up, head, med, mag, far: true, room: true, beads: [[patient mm], ...] or null, png: true, cyl: [{a, b, r}] (knee frame, mm), pins: [{tip, dir}] (guide pins of the page, tibia frame; the check of the pins comes back in <name>.json), saw: { flat: [{tip, dir, wide}], front: [...], blade: 'flat' or 'front' } (the two cuts as straight pushes, tibia frame, the blade starts 80 mm before; blade: this saw stays in the bone at its last push. The check of the cuts comes back too) }.
+   Each job: { name, address: '?start=45...' (a plan from index.html, see app/carry.js), varus, gap, orbit, tilt, wig, up, head, med, mag, far: true, room: true, beads: [[patient mm], ...] or null, png: true, cyl: [{a, b, r}] (knee frame, mm), pins: [{tip, dir}] (guide pins of the page, tibia frame; the check of the pins comes back in <name>.json), saw: { flat: [{tip, dir, wide}], front: [...], blade: 'flat' or 'front' } (the two cuts as straight pushes, tibia frame, the blade starts 80 mm before; blade: this saw stays in the bone at its last push. The check of the cuts comes back too) }.
    Writes <name>.f32 (512 x 512, sum of the X-ray weakening), <name>.json (tube, detector, times) and, if asked, <name>.png (the picture on the screen),
    <name>.room.json (what the page shows: bones and skin in the room, knee frame mm; the C-arm model; the lines of the plan, in space and on the picture). */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '..'), [, , out, list] = process.argv, jobs = JSON.parse(fs.readFileSync(path.join(out, list)));
 const type = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
-const srv = http.createServer((q, r) => fs.readFile(path.join(root, decodeURIComponent(q.url.split('?')[0])), (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': type[path.extname(q.url)] || 'application/octet-stream', 'content-length': b.length }); r.end(b); }));
+const srv = http.createServer((q, r) => fs.readFile(path.join(root, decodeURIComponent(q.url.split('?')[0])), (e, b) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': type[path.extname(q.url.split('?')[0])] || 'application/octet-stream', 'content-length': b.length }); r.end(b); }));
 srv.listen(0, async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 600, height: 900 } });
   p.on('pageerror', e => { console.error(e.message); process.exit(1); });
-  await p.goto(`http://localhost:${srv.address().port}/carm.html`); await p.waitForSelector('body[data-ready]', { timeout: 60000 });
+  let at = null; const open = async address => { at = address; await p.goto(`http://localhost:${srv.address().port}/carm.html${address}`); await p.waitForSelector('body[data-ready]', { timeout: 60000 }); };
   for (const j of jobs) {
+    if (at !== (j.address || '')) await open(j.address || '');
     const got = await p.evaluate(j => {
       const { leg, drr, carm, beam, THREE } = window.carmPage, A = leg.notes.ct, V = a => new THREE.Vector3(...a);
       window.plain ??= leg.voxels.slice();
@@ -26,7 +27,7 @@ srv.listen(0, async () => {
           }
         };
         for (const [c, on] of j.beads || []) near(c, (d, v) => d < 2.6 ? step(200 + (on ? 2300 * Math.exp(-d * d / (2 * 0.7 * 0.7)) : 0)) : v);
-        leg.hu.needsUpdate = true; leg.state = null;
+        leg.hu.needsUpdate = true; leg.state = null; window.carmPage.body.split = null;          // the cut is worked out anew, so the bone must be sawn anew too
       }
       const t0 = performance.now(); let t1 = t0;
       if (!leg.state || leg.state.varus !== j.varus || leg.state.gap !== j.gap) { leg.set(j.varus, j.gap); t1 = performance.now(); while (!leg.tick()); }

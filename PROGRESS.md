@@ -210,7 +210,7 @@ The page is `carm.html`. It shows the leg and a C-arm in the room, and the X-ray
 - Buttons: AP, Lateral, Zoom (1, 1.5, 2 times), X-ray, Live, Show plan. "Show plan" is OFF at the start.
 - Sliders: orbit, tilt, wig-wag, up-down, head-foot, side to side, varus, open wedge.
 - Moving the C-arm does not change the X-ray, as in theatre. The page then says "Old picture" until X-ray is pressed. With Live the picture follows. AP, Lateral, Zoom, and a new varus or wedge take a picture by themselves. A new varus closes the wedge.
-- "Show plan" draws the saw line (pink) and the hinge (yellow) on the X-ray and on the 3D bone. The place of the cut is the usual one of `data/plan.json`; the sliders for start and hinge are only on `index.html`.
+- "Show plan" draws the saw line (pink) and the hinge (yellow) on the X-ray and on the 3D bone. The place of the cut is the usual one of `data/plan.json`, or the one that comes from `index.html` (see "The plan goes along" below). The sliders for start and hinge are only on `index.html`.
 
 | File | What it is |
 |---|---|
@@ -283,6 +283,38 @@ How to read the edge check:
 Limits: the grey of the bone is a simple rule from the CT numbers, not real X-ray physics. The gap is filled with plain soft tissue, and the soft parts beside the cut bend by a guess. No tilt along the plateau slope was added to the AP. The leg in the room has no foot, because the saved scan ends 60 mm below the ankle.
 
 Bixby and Khalifa were read in full, Ajuwon only as an abstract, all through PubMed.
+
+## The plan goes along from the planning page to the C-arm page: done
+
+Asked for by the user on 1 January 2027. The button "Headset view (MR)" on `index.html` now takes varus, target, start height, hinge height, hinge width and the open wedge along, in the address (`carm.html?varus=9&target=62.5&start=45&high=21&wide=5&gap=13.4`). So the link also works on another device. The code is `app/carry.js`. Without these words in the address, `carm.html` is as before.
+
+- `carm.html` shows the plan under the headset button, with the planned wedge for the varus of this moment. If the wedge is open, it says so and has the button "Close the wedge", because pins and cuts need a closed wedge.
+- The slider "Open wedge" of `carm.html` now goes to 23 mm (before: 20), because the planning page can ask for 22.8 mm.
+- "Back" in the browser brings the planning page back with the same plan.
+- The hinge width of the plan is also used by the checks of the pins and the cuts, by the orange line on the blade, and in the help text.
+
+| Check (`tools/carry_test.js`, `make_carm.py ... placed`), plans: varus 9, wedge 13.4, 45/21/5; varus 8.3, wedge 4.2, 33/22/15; varus 12, wedge 22.8, 50/10/5 (start, hinge height, hinge width, mm) | Result |
+|---|---|
+| Six plans set with the sliders of `index.html`, read again on `carm.html` | all values the same; wedge within 0.05 mm |
+| Bones in the room against the bones of `index.html` | 0.00 mm |
+| Start point, against the plan read on the bent CT with separate code | at most 0.06 mm medial, 0.75 mm backwards |
+| Hinge line, in the same way (picture 45) | at most 0.24 mm, 0.00 deg |
+| Bone edges on the X-ray against the 3D surfaces, AP / lateral / oblique (picture 46) | mean 0.19 to 0.26 mm, 95 % under 0.45 to 0.75 mm, as for the usual plan |
+| Artery on the X-ray, 8 points, first and third plan | largest error 0.12 mm |
+| Headset test with a plan (`quest_test.js ... pins "?start=45&high=21&wide=5"`) | the wall of the box lies at the new start point, 0.00 mm. Pins and cuts work |
+
+In the headset test with another plan some lines say FAULT, because the test expects the words for the usual plan: a pin 12 mm below a start height of 45 mm is "too low", not "a little too low"; the orange line may be up to 5 mm shorter than the plan, because the pins do not lie at the widest place of the bone.
+
+**To decide by the user:** the sliders of `index.html` go further than the limits of the checks. Measured at varus 6 with a perfect hand, one value changed at a time:
+
+| Plan | The check says |
+|---|---|
+| Start height 30 mm; 31 to 34 mm | pins unsafe; borderline |
+| Hinge height 10 to 13 mm; 14 mm; 25 mm | pins unsafe; borderline; borderline |
+| Hinge width 14 mm or more | cuts borderline, cut too short |
+| Hinge width 5 mm | cuts borderline, too deep. Unsafe with varus 10, start 45 and hinge height 21 |
+
+In the same measurement the cuts of the usual plan were just borderline too: the flat cut 3.1 mm into the tuberosity (limit 3) and the artery 10.0 mm away (limit 10), because the blade lies on the lower side of the pins.
 
 ## Rod and box in the headset: built, waits for the test on the real Quest
 
@@ -499,6 +531,11 @@ The C-arm images (no download needed, each step about a minute; the checks can r
     python tools/make_carm.py <folder> volume        (then skin, shots, the checks; the list is at the top of the file)
     node tools/carm_page.js <folder> phone           (then small, sideways, computer, sides: tests every button and slider)
     python tools/make_carm.py <folder> pictures
+
+The plan that goes along (one to two minutes; the checks can run side by side):
+
+    node tools/carry_test.js <folder> phone          (then computer)
+    python tools/make_carm.py <folder> shots placed  (then check_b p1, p2, p3, check_artery p1, p3, check_room placed; then pictures 45,46)
 
 The headset view (each step under a minute; not more than 4 at once):
 

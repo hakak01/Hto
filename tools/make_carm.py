@@ -1,7 +1,7 @@
 """The C-arm images: the CT file for the page (carm.html), and the checks.
 
 Usage:  python tools/make_carm.py <work_dir> <step>      steps in this order: volume, skin, shots, check_contrast, check_a page|far, check_b own|v6|v6o|v12o, check_c own|v6o, check_artery own|v6o|v12o,
-                check_d ap|lat|far, check_e, check_right, check_loss, check_moves, check_room, then tools/carm_page.js, pictures
+                check_d ap|lat|far, check_e, check_right, check_loss, check_moves, check_room, (with a plan from index.html: shots placed, check_b p1|p2|p3, check_artery p1|p2|p3, check_room placed), then tools/carm_page.js, pictures
                 (see PROGRESS.md; the checks can run side by side)
 
 volume    -> data/carm_ct.bin.gz, data/carm.json   the knee file for the phone and the headset, made from data/knee_full_resolution.nii.gz
@@ -193,7 +193,19 @@ SOD, SID, HALF, N = 620.0, 1000.0, 150.0, 512                   # tube to beam c
 CENTRE = (0.0, 0.0, 25.0)                                       # beam centre, knee frame
 PIX = 2 * HALF / N * SOD / SID                                  # one pixel at the knee: 0.36 mm
 SETTINGS = {'own': (0.4, 0.0), 'v6': (6.0, 0.0), 'v6o': (6.0, 9.0), 'v12o': (12.0, 15.4)}
-NAMES = {'own': 'varus 0.4 (own leg)', 'v6': 'varus 6, closed', 'v6o': 'varus 6, open 9.0 mm', 'v12o': 'varus 12, open 15.4 mm'}
+# plans that come from index.html in the address (app/carry.js): varus, wedge, then start height, hinge height and hinge width. The last one is the largest wedge that the sliders can ask for
+PLACED = {'p1': (9.0, 13.4, (45, 21, 5)), 'p2': (8.3, 4.2, (33, 22, 15)), 'p3': (12.0, 22.8, (50, 10, 5))}
+NAMES = {'own': 'varus 0.4 (own leg)', 'v6': 'varus 6, closed', 'v6o': 'varus 6, open 9.0 mm', 'v12o': 'varus 12, open 15.4 mm',
+         **{k: f'varus {v:g}, open {g} mm, start {a}, hinge {b}, width {c}' for k, (v, g, (a, b, c)) in PLACED.items()}}
+
+
+def chosen(setting):
+    """varus, wedge, and what the plan changes in the rules of data/plan.json."""
+    import make_cut as mc
+    if setting in SETTINGS:
+        return (*SETTINGS[setting], {})
+    v, g, place = PLACED[setting]
+    return v, g, dict(zip(mc.KEYS, place))
 
 
 def positions(far=False):
@@ -323,15 +335,17 @@ def film(work, name):
 
 
 def job(name, setting, angles, **more):
-    v, g = SETTINGS[setting]
+    v, g, over = chosen(setting)
+    if over:                                                                     # the page is opened as the link of index.html does it
+        more['address'] = '?varus=%g&gap=%g&start=%d&high=%d&wide=%d' % (v, g, *over.values())
     return dict(name=name, varus=v, gap=g, orbit=angles[0], tilt=angles[1], wig=angles[2], **more)
 
 
-def shots(work):
-    """All pictures of the page that the checks need."""
-    P = positions()
-    shoot(work, [job(f'{s}_{v}', s, a, png=True) for s in SETTINGS for v, a in P.items()])
-    t = [film(work, f'{s}_ap')[1] for s in SETTINGS]
+def shots(work, which='page'):
+    """All pictures of the page that the checks need. which = placed: the three plans that come from index.html."""
+    P, sets = positions(), PLACED if which == 'placed' else SETTINGS
+    shoot(work, [job(f'{s}_{v}', s, a, png=True) for s in sets for v, a in P.items()], f'jobs_{which}.json')
+    t = [film(work, f'{s}_ap')[1] for s in sets]
     print('page, new shape and X-ray in this test computer (no graphics card), s:', [round(q['all_ms'] / 1000, 1) for q in t])
 
 
@@ -362,11 +376,11 @@ def bones(work, setting):
     """The 3D surfaces as index.html bends and opens them (app/bend.js, app/cut.js). Knee frame."""
     import make_cut as mc
     f, S = mv.Frame(), mv.page_surfaces()
-    v, gap = SETTINGS[setting]
-    q, said = mc.page_cut(S, f, work, v, 62.5, 0.0)
+    v, gap, over = chosen(setting)
+    q, said = mc.page_cut(S, f, work, v, 62.5, 0.0, **over)
     part = 2 * np.degrees(np.arcsin(gap / (2 * said['g']['depth']))) / said['full']
     if gap:
-        q, said = mc.page_cut(S, f, work, v, 62.5, part)
+        q, said = mc.page_cut(S, f, work, v, 62.5, part, **over)
     t = mc.tibia_solid(q)
     turn = [1, -1, -1]
     out = {'tibia': (t.vertices * turn, np.asarray(t.faces)), 'fibula': (q['f.p'] * turn, np.asarray(S['fibula'].faces))}
@@ -484,7 +498,7 @@ def check_a(work, side='page'):
 
 
 def check_b(work, setting):
-    """Bone edges on the X-ray of one setting (own, v6, v6o, v12o) against the 3D surfaces, in three views.
+    """Bone edges on the X-ray of one setting (own, v6, v6o, v12o, p1, p2, p3) against the 3D surfaces, in three views.
     First against the outline of the surfaces. Then against the edges on a control X-ray, made from the surfaces alone and measured in the same way:
     this takes out that the visible edge of a round bone always lies a little inside its true outline."""
     B, said = bones(tempfile.mkdtemp(dir=work), setting)
@@ -616,10 +630,10 @@ def check_artery(work, setting):
     down = to_knee(line)[:, 2]
     levels = (10, 20, 30, 40, 50, 65, 80, 100)                                       # mm below the joint line
     pts = np.array([line[np.abs(down - z).argmin()] for z in levels])
-    v, gap = SETTINGS[setting]
-    q, said = mc.page_cut(S, f, work, v, 62.5, 0.0)
+    v, gap, over = chosen(setting)
+    q, said = mc.page_cut(S, f, work, v, 62.5, 0.0, **over)
     if gap:
-        q, said = mc.page_cut(S, f, work, v, 62.5, 2 * np.degrees(np.arcsin(gap / (2 * said['g']['depth']))) / said['full'])
+        q, said = mc.page_cut(S, f, work, v, 62.5, 2 * np.degrees(np.arcsin(gap / (2 * said['g']['depth']))) / said['full'], **over)
     old, new, knee = f.local(S['artery'].vertices) * [1, -1, -1], q['a.p'] * [1, -1, -1], to_knee(pts)
     moved = []
     for k in knee:                                                                   # a straight-line rule fitted to the wall around the point tells where its middle goes
@@ -863,21 +877,21 @@ def check_moves(work):
     fig.savefig(os.path.join(work, 'm_sheet.png'), dpi=70)
 
 
-def check_room(work):
+def check_room(work, which='page'):
     """What the page shows in the room and as "plan": the bones against index.html, the C-arm model against the X-ray, the plan lines against the plan read on the bent CT."""
     import base64
     import trimesh
     import make_cut as mc
     from scipy.spatial import cKDTree
-    P, rule = positions(), json.load(open(os.path.join(sk.DATA, 'plan.json')))
-    shoot(work, [job(f'r_{s}_{v}', s, P[v], room=True, png=True) for s in SETTINGS for v in ('ap', 'lat')], 'r.json')
+    P, sets, rule = positions(), PLACED if which == 'placed' else SETTINGS, json.load(open(os.path.join(sk.DATA, 'plan.json')))
+    shoot(work, [job(f'r_{s}_{v}', s, P[v], room=True, png=True) for s in sets for v in ('ap', 'lat')], f'r_{which}.json')
     fig = None
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(2, 4, figsize=(20, 11.2))
+    fig, ax = plt.subplots(2, len(sets), figsize=(5 * len(sets), 11.2))
     S = mv.page_surfaces()
-    for c, s in enumerate(SETTINGS):
+    for c, s in enumerate(sets):
         R = {v: json.load(open(os.path.join(work, f'r_{s}_{v}.room.json'))) for v in ('ap', 'lat')}
         pts = {n: np.frombuffer(base64.b64decode(q), np.float32).reshape(-1, 3) for n, q in R['ap']['meshes'].items()}
         want, said = bones(work, s)
@@ -886,10 +900,10 @@ def check_room(work):
         q = np.concatenate([pts[n] for n in want])
         i = cKDTree(skin.triangles_center).query(q, k=6)[1]                          # outside the skin: in front of all six nearest triangles
         h = np.einsum('nkj,nkj->nk', q[:, None] - skin.triangles_center[i], skin.face_normals[i]).min(1)
-        v, gap = SETTINGS[s]
+        v, gap, over = chosen(s)
         f = mv.Frame()
         _, told = mv.page_bend(S, f, work, v)
-        plan = mc.Plan(mv.BentCT(told['turn'], f), f, rule)                         # the plan read on the bent CT with separate code
+        plan = mc.Plan(mv.BentCT(told['turn'], f), f, {**rule, **over})            # the plan read on the bent CT with separate code
         flip = np.array([1, -1, -1])
         line, hinge = np.array(R['ap']['cut']) * flip, np.array(R['ap']['hinge'][0]) * flip
         n = len(line) if not gap else len(line) // 2
@@ -926,7 +940,7 @@ def check_room(work):
             x.axis('off')
     fig.suptitle('Lines of "Show plan" (pink: saw line on the bone, yellow: hinge). Blue crosses: start point and middle of the hinge line, read on the bent CT with separate code', fontsize=14)
     fig.subplots_adjust(0.003, 0.005, 0.997, 0.92, 0.02, 0.07)
-    fig.savefig(os.path.join(work, 'plan_sheet.png'), dpi=75)
+    fig.savefig(os.path.join(work, 'plan_sheet.png' if which == 'page' else 'plan_placed.png'), dpi=75)
 
 
 def check_right(work):
@@ -1043,6 +1057,8 @@ def pictures(work, only=''):
     sheet('25_carm_right_knee.jpg', [['right']])
     sheet('27_carm_contrast_out.jpg', [['contrast']])
     sheet('28_carm_plan_lines.jpg', [['plan_sheet']])
+    sheet('45_plan_from_planning_page.jpg', [['plan_placed']])
+    sheet('46_plan_from_planning_page_edges.jpg', [[f'b_{q}'] for q in PLACED])
     sheet('29_carm_moved_and_zoom.jpg', [['m_sheet']], 1900)
     W = ('front', 'back', 'medial', 'lateral')
     sheet('30_carm_leg_four_sides.jpg', [[f'page_sides_{q}_{w}' for w in W] for q in ('own', 'open')], 1800, [f'RIGHT leg. {q}. From the front, back, medial and lateral side' for q in ('Varus 0.4, closed', 'Varus 12, open 15.4 mm, with the plan')])

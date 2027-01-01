@@ -24,6 +24,8 @@ async function start() {
   const [leg, glb, skin] = await Promise.all([
     LegCT.load(renderer, 'data/', window.Bend, window.Cut, (n, all) => { $('wait').textContent = `Loading the CT, ${(n / 1e6).toFixed(1)} of ${(all / 1e6 || 3.8).toFixed(1)} MB`; }),
     new GLTFLoader().loadAsync('data/knee_surfaces.glb'), new GLTFLoader().loadAsync('data/leg_skin.glb')]);
+  const sent = window.Carry.read(location.search, leg.varus, leg.plan); window.Carry.place(leg.plan, sent);          // the plan from index.html, if the address has one. Before the first cut is worked out
+  for (const e of document.querySelectorAll('.wide')) e.textContent = leg.plan.hinge_width_mm;
   const body = new Leg3D(leg, glb.scene, skin.scene);
   { const bone = glb.scene.getObjectByName('tibia'), t = bone.isMesh ? bone : bone.getObjectByProperty('isMesh', true); leg.setTibia(t.geometry.attributes.position.array, t.geometry.index.array); }
 
@@ -60,7 +62,7 @@ async function start() {
   const tag = () => { for (const [el, at] of tags) { const p = at.clone().project(cam), w = $('room').clientWidth, h = $('room').clientHeight; el.style.transform = `translate(${Math.min(w - 44, Math.max(4, (p.x + 1) / 2 * w - 20)).toFixed(0)}px, ${Math.min(h - 26, Math.max(4, (1 - p.y) / 2 * h - 12)).toFixed(0)}px)`; } };
 
   /* ---- what the page knows ---- */
-  const state = { varus: leg.varus.slider.start_deg, gap: 0, live: false, plan: false }, time = {};
+  const state = { varus: sent.varus ?? leg.varus.slider.start_deg, gap: sent.gap ?? 0, live: false, plan: false }, time = {};
   let mr = null, posed = 0, t0 = 0, moved = true, wanted = true, clock = 0, glow = 0, last = 0, shot = null, asked = null, shape = '';        // shape: the leg that the pins and the cuts are in. shot: from where the picture on the screen was taken
   const place = () => ['orbit', 'tilt', 'wig', 'up', 'head', 'med'].map(k => carm.state[k].toFixed(2)).join() + '/' + carm.mag + '/' + pins.version + '/' + saws.version;
 
@@ -81,6 +83,13 @@ async function start() {
   $('saws-check').onclick = () => saws.check(); $('saws-out').onclick = () => { saws.undo(); if (state.live) wanted = true; };
   $('pins-check').onclick = () => pins.check(); $('pins-out').onclick = () => { pins.takeOut(); if (state.live) wanted = true; };
 
+  /* ---- the plan that came from index.html: what it says, and the wedge that it needs for the varus of this moment ---- */
+  function showSent() {
+    if (!Object.keys(sent).length || !leg.cut) return; $('sent').hidden = false;
+    const r = leg.plan, need = sent.target === undefined ? null : leg.saw.gap(leg.cut, leg.saw.wedge(leg.cut, leg.before, sent.target), leg.cut.E);
+    $('sent-say').textContent = `From the planning page: varus ${state.varus.toFixed(1)}°, start height ${r.start_below_medial_joint_mm} mm, hinge height ${r.hinge_below_lateral_joint_mm} mm, hinge width ${r.hinge_width_mm} mm` + (need === null ? '.' : `, target ${sent.target.toFixed(1)}%. ` + (need ? `Planned wedge ${need.toFixed(1)} mm.` : 'No wedge needed.'));
+    $('sent-gap').textContent = state.gap ? `The wedge is open ${state.gap.toFixed(1)} mm. Close it before the pins and the cuts in the headset.` : 'The wedge is closed.'; $('sent-close').parentElement.hidden = !state.gap;
+  }
   const show = () => {
     for (const k in MOVES) { $(k).value = carm.state[k]; $(k + '-v').textContent = MOVES[k][2](carm.state[k]); $(k).setAttribute('aria-valuetext', $(k + '-v').textContent); }
     for (const k in LEG) { $(k).value = state[k]; $(k + '-v').textContent = LEG[k][2](state[k]); $(k).setAttribute('aria-valuetext', $(k + '-v').textContent); }
@@ -89,7 +98,7 @@ async function start() {
     $('zoom').textContent = `Zoom ${carm.mag}×`;
     const busy = moved || leg.job, old = shot && shot.place !== place() && !state.live;
     $('note').textContent = busy ? 'Working' : old ? 'Old picture' : state.live ? 'Live' : ''; $('note').className = busy ? 'busy' : old ? 'old' : 'live'; $('shoot').className = old && !busy ? 'due' : '';
-    ray.scale.set(DET_R / carm.mag, 1, DET_R / carm.mag); showPins(); showSaws(); paint = true; mr?.changed();
+    ray.scale.set(DET_R / carm.mag, 1, DET_R / carm.mag); showPins(); showSaws(); showSent(); paint = true; mr?.changed();
   };
 
   /* ---- the plan on the X-ray: lines in space, seen from the tube, on the picture that is on the screen ---- */
@@ -121,6 +130,7 @@ async function start() {
   for (const k in MOVES) { $(k).oninput = e => go({ [k]: +e.target.value }); for (const s of [-1, 1]) $(k + (s < 0 ? '-less' : '-more')).onclick = () => go({ [k]: Math.round(carm.state[k] + s * MOVES[k][1]) }); }
   const reshape = (k, v) => { const el = $(k); state[k] = Math.min(+el.max, Math.max(+el.min, Math.round(v * 10) / 10)); if (k === 'varus') state.gap = 0; show(); clearTimeout(clock); clock = setTimeout(() => { moved = true; show(); }, 180); };       // a new varus closes the bone again, as on index.html
   for (const k in LEG) { $(k).oninput = e => reshape(k, +e.target.value); $(k + '-less').onclick = () => reshape(k, state[k] - LEG[k][1]); $(k + '-more').onclick = () => reshape(k, state[k] + LEG[k][1]); }
+  $('sent-close').onclick = () => reshape('gap', 0);
   for (const v of ['AP', 'LAT']) $(v).onclick = () => { carm.moveToState({ ...PRESETS[v], up: 0, head: 0, med: 0 }, () => { wanted = true; show(); }); };                   // a true AP or lateral, then the X-ray
   $('shoot').onclick = () => { wanted = true; };
   $('live').onclick = () => { state.live = !state.live; wanted ||= state.live; show(); };
@@ -150,7 +160,7 @@ async function start() {
 }
 
 $('moves').innerHTML = Object.entries(MOVES).map(([k, [name]]) => row(k, name, ...LIMITS[k], 0.5)).join('');
-$('leg').innerHTML = row('varus', LEG.varus[0], 0.4, 12, 0.1) + row('gap', LEG.gap[0], 0, 20, 0.1);
+$('leg').innerHTML = row('varus', LEG.varus[0], 0.4, 12, 0.1) + row('gap', LEG.gap[0], 0, window.Carry.MOST_GAP, 0.1);
 function row(k, name, a, b, step) {
   return `<div class="slide"><label for="${k}">${name}<output id="${k}-v" for="${k}"></output></label><button id="${k}-less" aria-label="${name}, less">−</button><input id="${k}" type="range" min="${a}" max="${b}" step="${step}"><button id="${k}-more" aria-label="${name}, more">+</button></div>`;
 }

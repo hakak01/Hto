@@ -167,6 +167,7 @@ a{color:inherit;overflow-wrap:anywhere}
 <script src="app/OrbitControls.js"></script>
 <script src="app/bend.js"></script>
 <script src="app/cut.js"></script>
+<script src="app/carry.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id), T = THREE;
@@ -197,18 +198,19 @@ async function load(url, say) {
 }
 
 async function start(kept) {
-  const state = Object.assign({ varus: null, target: null, open: 0, view: 'Front', zoom: 'leg', start: null, high: null, wide: null }, Object.fromEntries(PARTS.map(p => [p[0], p[2]])), kept || {});
   const cfg = JSON.parse(new TextDecoder().decode(await load('data/varus.json')));
+  const rule = JSON.parse(new TextDecoder().decode(await load('data/plan.json')));
+  const { gap: wasOpen, ...sent } = Carry.read(location.search, cfg, rule);    // the plan in the address of this page, after the way back from the C-arm page
+  const state = Object.assign({ varus: null, target: null, open: 0, view: 'Front', zoom: 'leg', start: null, high: null, wide: null }, Object.fromEntries(PARTS.map(p => [p[0], p[2]])), sent, kept || {});
   if (state.varus === null) state.varus = cfg.slider.start_deg;
   if (state.target === null) state.target = cfg.target.start_percent;
-  const rule = JSON.parse(new TextDecoder().decode(await load('data/plan.json')));
   const PLACES = [                                                             // the places that the surgeon can change: short name, label, words behind the value, where it is kept in "rule", ends of the slider
     ['start', 'Start height', 'below joint', 'start_below_medial_joint_mm', rule.slider.start, 'mm below the medial joint surface'],
     ['high', 'Hinge height', 'below joint', 'hinge_below_lateral_joint_mm', rule.slider.hinge_height, 'mm below the lateral joint surface'],
     ['wide', 'Hinge width', 'to cortex', 'hinge_width_mm', rule.slider.hinge_width, 'mm of bone between the hinge and the lateral cortex']];
   const USUAL = Object.fromEntries(PLACES.map(q => [q[0], rule[q[3]]]));
   for (const n in USUAL) if (state[n] === null) state[n] = USUAL[n];
-  const bend = Bend(cfg), saw = Cut(rule, bend);
+  const bend = Bend(cfg), saw = Cut(rule, bend), CARM = $('headset').href;
   window.claude?.hot?.snapshot?.(() => state);
 
   /* ---- 3D knee ---- */
@@ -293,7 +295,7 @@ async function start(kept) {
     c.drawImage(ink, u - 4, w - 4, 8, 8, 0, 0, 1, 1); const d = c.getImageData(0, 0, 1, 1).data; hole.material.color.setRGB(d[0] / 255, d[1] / 255, d[2] / 255); }
 
   let before = bend.measure(0), m = before, goal = m, due = 0;                 // the leg with its varus, the leg at this moment, and the leg after the correction
-  let cut = null, parts = null, full = 0, clock = 0;                           // the plan of the cut, the two pieces, the planned opening angle
+  let cut = null, parts = null, full = 0, clock = 0, sending = '';                           // the plan of the cut, the two pieces, the planned opening angle
   const draw = () => { if (!due) due = requestAnimationFrame(() => { due = 0; paint(); }); };
 
   /* the leg is turned so that the load line stands upright, as on a standing film */
@@ -394,6 +396,7 @@ async function start(kept) {
       $('placenote').innerHTML = `Saw depth ${cut.depth.toFixed(0)} mm. Artery ${parts.artery.mm.toFixed(0)} mm from the cut. ` + (top < rule.front_exit_warning_mm ? `<b>${out}: too close.</b>` : out + '.') + (cut.base < rule.front_base_warning_mm ? ' <b>The tuberosity block is very thin.</b>' : '') +
         (state.high < rule.hinge_height_warning_mm ? ` <b>Hinge height under ${rule.hinge_height_warning_mm} mm: more breaks into the joint (Yoshida 2023).</b>` : '');
     }
+    sending = Carry.write({ ...state, gap }); $('headset').href = CARM + '?' + sending;       // the link takes the plan along
     marks3d(angle); draw();
   }
 
@@ -474,10 +477,12 @@ async function start(kept) {
   $('target').oninput = ev => aimAt(+ev.target.value); $('tless').onclick = () => aimAt(state.target - 0.5); $('tmore').onclick = () => aimAt(state.target + 0.5);
   const widen = q => { state.open = Math.min(1, Math.max(0, q)); if (parts) open(); else halve(); }, half = () => 0.5 / saw.gap(cut, full, cut.E);
   $('open').oninput = ev => widen(ev.target.value / 1000); $('oless').onclick = () => widen(state.open - half()); $('omore').onclick = () => widen(state.open + half()); $('go').onclick = () => widen(state.open < 1 ? 1 : 0);
+  $('headset').onclick = () => { try { history.replaceState(null, '', '?' + sending); } catch (e) { /* not allowed inside claude.ai */ } };       // so that "back" in the browser finds the same plan again
   $('zleg').onclick = () => { state.zoom = 'leg'; show(); }; $('zknee').onclick = () => { state.zoom = 'knee'; show(); };
   ctl.addEventListener('change', () => { if (state.view) { const d = VIEWS[state.view], v = cam.position.clone().sub(ctl.target).normalize(); if (v.dot(new T.Vector3(...d)) < 0.9995) { state.view = ''; show(); } } draw(); });
   const fit = new ResizeObserver(draw); fit.observe($('knee')); fit.observe($('film'));
-  shape(); look(state.view || 'Front'); wait.remove(); document.body.dataset.ready = '1';
+  shape(); if (wasOpen && full && !kept?.open) { const most = saw.gap(cut, full, cut.E); widen(most - wasOpen < 0.051 ? 1 : wasOpen / most); }
+  look(state.view || 'Front'); wait.remove(); document.body.dataset.ready = '1';
 }
 const go = k => start(k).catch(e => { wait.textContent = 'The knee could not be loaded. Please reload the page. (' + e.message + ')'; console.error(e); });
 window.claude?.hot?.ready ? window.claude.hot.ready(go) : go(boot);
