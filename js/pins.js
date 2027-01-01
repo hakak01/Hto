@@ -20,10 +20,10 @@ export class GuidePins {
 
   draw() {
     const put = (m, p) => { m.visible = !!p; if (p) { m.position.fromArray(p.tip); m.quaternion.setFromUnitVectors(UP, new THREE.Vector3(...p.dir)); } };
-    this.mesh.forEach((m, i) => put(m, this.list[i])); put(this.liveMesh, this.live);
+    this.mesh.forEach((m, i) => put(m, !this.open && this.list[i])); put(this.liveMesh, this.live);          // the pins are taken out before the wedge is opened, and come back when it is closed
   }
   /** steel for the X-ray, knee frame */
-  steel() { const k = p => new THREE.Vector3(p[0], -p[1], -p[2]); return [...this.list, this.live].filter(Boolean).map(({ tip, dir }) => ({ a: k(tip), b: k(tip.map((v, i) => v - this.rule.length_mm * dir[i])), r: this.rule.thick_mm / 2 })); }
+  steel() { const k = p => new THREE.Vector3(p[0], -p[1], -p[2]); return [...(this.open ? [] : this.list), this.live].filter(Boolean).map(({ tip, dir }) => ({ a: k(tip), b: k(tip.map((v, i) => v - this.rule.length_mm * dir[i])), r: this.rule.thick_mm / 2 })); }
 
   update(msg) { this.version++; this.result = null; this.msg = msg; this.draw(); this.changed(); }
   hold(pin) { this.live = pin; this.draw(); }
@@ -33,7 +33,7 @@ export class GuidePins {
     if (!p || p.depth < this.rule.least_in_mm) { this.msg = !pin ? 'Rod not seen. Drill again' : this.full ? 'Two pins are in. Take one out first' : this.open ? 'Close the wedge first' : 'The pin is not in the bone. Drill again'; this.draw(); this.changed(); return false; }
     this.list.push(pin); this.update(n ? 'Pin 2 is in. Take X-rays, then Check' : 'Pin 1 is in. Take an X-ray, then pin 2'); return true;
   }
-  takeOut() { const n = this.list.length; if (!n) { this.msg = 'No pin to take out'; this.changed(); return; } this.list.pop(); this.update(`Pin ${n} is out`); }
+  takeOut() { const n = this.list.length; if (n && this.open) { this.msg = 'Close the wedge first'; this.changed(); return; } if (!n) { this.msg = 'No pin to take out'; this.changed(); return; } this.list.pop(); this.update(`Pin ${n} is out`); }
   clear(msg) { if (!this.list.length && !this.live) return; this.list = []; this.live = null; this.update(msg); }
 
   check() {

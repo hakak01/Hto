@@ -37,10 +37,10 @@
   .slide label { font-size: 15px; line-height: 1.2; } .slide output { display: block; font-weight: 700; color: #9fd4f2; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .slide button { font-size: 20px; } .slide input { width: 100%; height: 40px; margin: 0; accent-color: #6fb4dc; touch-action: pan-y; }
   #corners { display: block; width: 100%; max-width: 420px; height: auto; margin: 6px 0; }
-  details { margin: 8px 12px 0; font-size: 14px; color: #a9b8c0; } summary { min-height: 40px; line-height: 40px; cursor: pointer; } ol, #pins details ul, #saws details ul { margin: 0; padding-left: 20px; } #pins details ul, #saws details ul { list-style: disc; font-size: 14px; } #pins details li, #saws details li { margin-bottom: 6px; } details a { color: #9fd4f2; } li { margin-bottom: 6px; } details p, p:empty { margin: 8px 0 0; } details b { color: #e6edf1; }
-  #pins p, #saws p { margin: 2px 12px 6px; } #pins ul, #saws ul { list-style: none; margin: 0 12px 6px; padding: 0; font-size: 15px; } #pins li, #saws li { margin: 0; } [data-grade="0"] { color: #9fe6b8; } [data-grade="1"] { color: #ffd770; } [data-grade="2"] { color: #ff8a7a; }
-  #pins-word, #saws-word { font-size: 22px; font-weight: 700; } #pins-word:empty, #pins-say:empty, #saws-word:empty, #saws-say:empty { display: none; } #pins-row[hidden], #saws-row[hidden] { display: none; }
-  #saws-map canvas { display: block; width: calc(100% - 24px); max-width: 480px; margin: 6px 12px; border-radius: 8px; }
+  details { margin: 8px 12px 0; font-size: 14px; color: #a9b8c0; } summary { min-height: 40px; line-height: 40px; cursor: pointer; } ol, #pins details ul, #saws details ul, #wedge details ul { margin: 0; padding-left: 20px; } #pins details ul, #saws details ul, #wedge details ul { list-style: disc; font-size: 14px; } #pins details li, #saws details li, #wedge details li { margin-bottom: 6px; } details a { color: #9fd4f2; } li { margin-bottom: 6px; } details p, p:empty { margin: 8px 0 0; } details b { color: #e6edf1; }
+  #pins p, #saws p, #wedge p { margin: 2px 12px 6px; } #pins ul, #saws ul, #wedge ul { list-style: none; margin: 0 12px 6px; padding: 0; font-size: 15px; } #pins li, #saws li, #wedge li { margin: 0; } #wedge-gaps, #wedge-slope { font-size: 17px; font-weight: 600; color: #e6edf1; } input:disabled, button:disabled { opacity: .4; } [data-grade="0"] { color: #9fe6b8; } [data-grade="1"] { color: #ffd770; } [data-grade="2"] { color: #ff8a7a; }
+  #pins-word, #saws-word, #wedge-word { font-size: 22px; font-weight: 700; } #pins-word:empty, #pins-say:empty, #saws-word:empty, #saws-say:empty, #wedge-word:empty, #wedge-say:empty { display: none; } #pins-row[hidden], #saws-row[hidden], #wedge-row[hidden] { display: none; }
+  #saws-map canvas, #wedge-map canvas { display: block; width: calc(100% - 24px); max-width: 480px; margin: 6px 12px; border-radius: 8px; }
   p { margin: 10px 12px 0; color: #a9b8c0; font-size: 14px; }
   @media (max-height: 559px) and (min-width: 600px) {                /* a phone held sideways: pictures on the left, sliders on the right */
     main { max-width: none; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
@@ -95,6 +95,21 @@
       <li><b>Bone left in a cut:</b> up to 2 mm thick is good, above 5 mm unsafe. <b>Slope:</b> within 7° of the medial plateau, unsafe above 15°. <b>Flat cut into the tuberosity:</b> up to 3 mm is good, above 5 mm unsafe. All our own.</li>
     </ul>
   </details></section>
+  <section id="wedge"><h2 id="wedge-n">Opening the wedge</h2><p id="wedge-which"></p><div id="open"></div>
+  <div id="wedge-now" hidden><p id="wedge-gaps"></p><p id="wedge-slope"></p></div><p id="wedge-say"></p>
+  <div class="row" id="wedge-row" hidden><button id="wedge-check">Check the wedge</button><button id="wedge-close">Close it</button></div>
+  <p id="wedge-word"></p><ul id="wedge-list"></ul>
+  <div id="wedge-map" hidden><canvas width="800" height="800" aria-label="The gaps seen from the medial side, and the load line"></canvas><p>The gaps, the edge of the cut and the load line are to scale. The bone around them is only drawn. The blue bars are the front gap and the back gap.</p></div>
+  <details><summary>How the wedge is judged</summary>
+    <ul>
+      <li><b>Open wedge</b> is the gap at the start point, on the medial cortex. <b>Front gap:</b> at the medial end of the front cut. <b>Back gap:</b> at the posteromedial corner. They are read like this in <a href="https://doi.org/10.3389/fbioe.2025.1525542">Li 2025</a>.</li>
+      <li><b>Front and back gap:</b> with a straight hinge line the slope stays if the front gap is about two thirds of the back gap (<a href="https://pubmed.ncbi.nlm.nih.gov/17983114/">Song 2007</a>: 67 %, <a href="https://doi.org/10.1016/j.knee.2007.11.001">Chae 2008</a>: two thirds, Li 2025: 66 %). In this bone it is 67 %. <a href="https://doi.org/10.1177/0363546504269034">Noyes 2005</a> found about one half. More gap in front puts the slope up. For this the hinge line turns, up to 30° each way, so that you can also make the mistake of equal gaps in front and behind. Li 2025 tested up to 15° only. Beyond that it is geometry, not measured bone.</li>
+      <li><b>Slope:</b> the medial plateau against the line from the knee centre to the ankle centre. A change up to 2° is safe, above 4° unsafe. These limits are our own. 4° more would bring this knee from about 8° to 12°, and with 12° or more there were more new ACL injuries after ACL reconstruction (<a href="https://doi.org/10.1177/0363546513503288">Webb 2013</a>). In cadavers 4.4° more brought the tibia 3.6 mm forward (<a href="https://doi.org/10.1177/0363546503258880">Giffin 2004</a>).</li>
+      <li><b>Load line,</b> in % of the plateau from the medial edge: safe 50 to 67 %, unsafe under 45 % or above 70 %. From 50 %: ESSKA consensus 2022. Worse scores above 67 %: <a href="https://doi.org/10.1177/03635465221102144">Lee 2022</a>. From 70 % it was worse in <a href="https://doi.org/10.1007/s00402-026-06540-9">Itou 2026</a>. The 45 % is our own.</li>
+      <li><b>Gap over 11 mm:</b> more hinge fractures (<a href="https://doi.org/10.1177/23259671211035372">Lee 2021</a>). <b>MPTA over 95°:</b> the joint line slopes too much (ESSKA consensus 2022, read only in a web summary). Both only give "borderline".</li>
+      <li><b>Not shown yet:</b> the hinge never cracks here, and the bone does not push back. A front gap that you force also twists the hinge, which raises the stress in it (Li 2025).</li>
+    </ul>
+  </details></section>
   <section><h2>Headset (Meta Quest 3)</h2><p>The button "Enter the headset view (MR)" is at the top of this page.</p>
   <details><summary>What you need, and what to do</summary>
     <ol>
@@ -116,16 +131,18 @@
       <li>Saw until the orange line on the blade is at the bone: then <span class="wide">10</span> mm of bone are left. Pull back a little, move to the front or to the back, and push in again, until the front and the back cortex are cut. Let the trigger go to stop. Take X-rays with the blade in the bone.</li>
       <li><b>Front cut:</b> press A again. The blade is 10 mm wide. Hold the controller upright, so that the blade lies along the leg. Saw behind the tuberosity from medial to lateral, from the flat cut upwards, and out on the lateral side.</li>
       <li><b>Check cuts:</b> the saw card gives the word and the reasons, and a map shows both cuts. A mistake? B on the right controller (or "Undo cut") takes the whole cut back.</li>
+      <li><b>Open the wedge:</b> press A again ("Wedge" on the card). Hold the RIGHT trigger: your own cut opens slowly, 1 mm in a second, with a short buzz at each mm. Let go to stop. Hold B on the right controller to close it.</li>
+      <li>Look at the slope on the card while it opens. <b>Front −</b> and <b>Front +</b> change the front gap by 0.5 mm, the back gap stays. Take X-rays, then press <b>Check wedge</b>: it gives the word, the reasons and the load line.</li>
     </ol>
     <p>It is easier to press the LEFT trigger, because then the rod does not shake. The left hand can turn the C-arm at the blue rings and slide it at the blue bar. Left stick: fine movement. Left X: X-ray. Left Y: AP or lateral. A grip on the monitor moves it.</p>
-    <p>In the headset the C-arm comes from the lateral side, because you stand medial. The varus and the wedge are set here on the page, before you enter, or they come with the plan from the planning page (button "Headset view (MR)" there). Pins and cuts need a closed wedge.</p>
+    <p>In the headset the C-arm comes from the lateral side, because you stand medial. The varus is set here on the page, before you enter, or it comes with the plan from the planning page (button "Headset view (MR)" there). Pins and cuts need a closed wedge.</p>
     <p>With a saw in the hand, the card shows the distance from the blade to the artery in mm. In theatre you do not have this number.</p>
     <p>With the saw, a short buzz means that the blade has bitten into the bone. A long buzz: less than 5 mm to the artery, or through the lateral cortex.</p>
     <p>With the drill, a short buzz: the pin is in. A long buzz: the pin has gone through the far cortex. Two buzzes: the pin was not put in, the card says why.</p>
   </details></section>
   <section><h2>Change the leg</h2><div id="leg"></div>
   <p id="time"></p>
-  <p>Moving the C-arm does not change the picture. Press X-ray, or switch on Live. AP and Lateral bring the C-arm to a true AP or lateral view and take a picture. After a change of the leg a new X-ray is made. A new varus closes the wedge.</p>
+  <p>Moving the C-arm does not change the picture. Press X-ray, or switch on Live. AP and Lateral bring the C-arm to a true AP or lateral view and take a picture. After a change of the leg a new X-ray is made. A new varus closes the wedge and takes the pins and the cuts out.</p>
   <p>"To head" and "to foot" say where the detector goes. In an AP view, wig-wag only turns the picture.</p>
   <p>For training only. Never use it for a real operation. The X-ray is calculated from a real CT. The varus and the open wedge are made by the computer.</p></section>
 </main>
@@ -134,6 +151,7 @@
 <script src="app/carry.js"></script>
 <script src="app/pins.js"></script>
 <script src="app/saw.js"></script>
+<script src="app/open.js"></script>
 <script type="module" src="js/carm-page.js"></script>
 </body>
 </html>

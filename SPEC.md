@@ -14,7 +14,7 @@
 | 4 | Match a real rod (fixed to the controller) and a cardboard box filled with rice in the headset. Reuse the code of `hakak01/Distal-femur` | **built, tested only on a simulated Quest 3.** Done when the user has tested it on the real Quest with the real rod and box |
 | 5 | Guide pins and hinge check. **VERSION 1 IS READY AFTER THIS STEP** | **built, tested only on a simulated Quest 3.** Done when the user has put in pins on the real Quest |
 | 6 | Flat cut and tuberosity cut made by hand, with the distance to the artery | **built, tested only on a simulated Quest 3.** Done when the user has made both cuts on the real Quest |
-| 7 | Wedge opening with gap, live change of the slope, and hinge crack | partly (slider and gap) |
+| 7 | Wedge opening with gap, live change of the slope, and hinge crack | **gap and slope built, tested only on a simulated Quest 3. Hinge crack not built:** the user must first decide when it breaks (see below) |
 | 8 | Planning on the phone, more cases, test mode with the C-arm only | partly (sliders; the plan goes along to the C-arm page and the headset) |
 | 9 | Sawbones tibia (KIRI scan) and plate position | not started |
 
@@ -28,6 +28,18 @@
 - No artery contrast on the X-ray. (Calcium in the artery wall was kept, because a real X-ray shows it too.)
 - "Show plan" is off at the start, so that the user learns to read the X-ray.
 - The front (ascending) cut is parallel to the front cortex of the tibia and complete on the lateral side: it comes out on the lateral side of the tuberosity, and from there the first cut goes on to the hinge (AO teaching video shown by the user). It stops at the first cut on both sides and lies 12 mm behind the front cortex: kept as it is (picture 32).
+
+## Chosen by Claude in step 7, to be confirmed by the user
+
+- **How it opens:** right A until "Wedge". Hold the right trigger to open, 1 mm in a second. Hold right B to close. "Front −" and "Front +" change the front gap by 0.5 mm, the back gap stays.
+- **The slope:** a change up to 2 deg is safe, above 4 deg unsafe. No paper gives such limits.
+- **The load line:** safe 50 to 67 %, unsafe under 45 % or above 70 %. The 45 % is Claude's own.
+- **Gap over 11 mm and MPTA over 95 deg** are only "borderline", never "unsafe".
+- **The hinge line** can be turned by up to 30 deg with the front gap, so that the mistake "same gap in front and behind" can be made.
+- **Cuts that are not good enough are not opened.** The card says what is missing. In theatre the bone would crack.
+- **The slope is shown live** on the card. In theatre there is no such number, only the two gaps and the lateral X-ray.
+
+**Proposal for the hinge crack (not built):** the hinge breaks when the wedge opens and (1) less than 3 mm of bone is left at the hinge, or (2) the hinge lies above 13.3 mm or below the widest part of the fibular head, or (3) the front or back cortex is not cut to the hinge. Above 11 mm of gap a crack becomes likely, not certain. Then the page would show the type of the fracture (Takeuchi 2012, types I to III, doi 10.1016/j.arthro.2011.06.034). The user decides.
 
 ## Chosen by Claude in step 6, to be confirmed by the user
 

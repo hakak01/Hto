@@ -152,5 +152,30 @@
    "safe": 3,
    "edge": 6
   }
+ },
+ "open": {
+  "note": "The opening of the wedge. safe and edge: from, to, or the largest that is still good. Published: line_percent (safe), gap, mpta. Own choice: line_percent (edge), slope, most_lean, most_turn, most_short, speed",
+  "line_percent": {
+   "safe": [
+    50,
+    67
+   ],
+   "edge": [
+    45,
+    70
+   ]
+  },
+  "slope_deg": {
+   "safe": 2,
+   "edge": 4
+  },
+  "gap_mm": 11,
+  "mpta_deg": 95,
+  "most_gap_mm": 23,
+  "most_lean_deg": 30,
+  "most_turn_deg": 25,
+  "most_short_mm": 25,
+  "front_step_mm": 0.5,
+  "speed_mm_s": 1.0
  }
 }

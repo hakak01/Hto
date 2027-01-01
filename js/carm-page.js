@@ -9,6 +9,7 @@ import { DRR } from './drr.js';
 import { GuidePins } from './pins.js';
 import { SawCuts } from './saw.js';
 import { drawBox } from './guide.js';
+import { Wedge } from './wedge.js';
 import { CArm, PRESETS, LIMITS, SID, SOD, DET_R } from './carm.js';
 
 const $ = id => document.getElementById(id), HEIGHT = 1.0;           // height of the joint line above the floor, m
@@ -18,7 +19,7 @@ const MOVES = {
   orbit: ['Orbit', 1, v => `${+v.toFixed(1)}°`], tilt: ['Tilt', 1, side('to foot', 'to head', '°')], wig: ['Wig-wag', 1, side('to head', 'to foot', '°')],
   up: ['Up-down', 5, side('up', 'down', ' mm')], head: ['Head-foot', 5, side('to head', 'to foot', ' mm')], med: ['Side to side', 5, side('medial', 'lateral', ' mm')],
 };
-const LEG = { varus: ['Leg varus', 0.5, v => v.toFixed(1) + '°'], gap: ['Open wedge', 0.5, v => v ? v.toFixed(1) + ' mm' : 'closed'] };
+const LEG = { varus: ['Leg varus', 0.5, v => v.toFixed(1) + '°'], gap: ['Open wedge', 0.5, v => v ? v.toFixed(1) + ' mm' : 'closed'], front: ['Front gap', 0.5, v => v ? v.toFixed(1) + ' mm' : 'closed'] };
 
 async function start() {
   const renderer = new THREE.WebGLRenderer({ canvas: $('room'), antialias: true, alpha: true }); renderer.xr.enabled = true;          // alpha: in the headset the real room shows through
@@ -63,9 +64,9 @@ async function start() {
   const tag = () => { for (const [el, at] of tags) { const p = at.clone().project(cam), w = $('room').clientWidth, h = $('room').clientHeight; el.style.transform = `translate(${Math.min(w - 44, Math.max(4, (p.x + 1) / 2 * w - 20)).toFixed(0)}px, ${Math.min(h - 26, Math.max(4, (1 - p.y) / 2 * h - 12)).toFixed(0)}px)`; } };
 
   /* ---- what the page knows ---- */
-  const state = { varus: sent.varus ?? leg.varus.slider.start_deg, gap: sent.gap ?? 0, live: false, plan: false }, time = {};
-  let mr = null, posed = 0, t0 = 0, moved = true, wanted = true, clock = 0, glow = 0, last = 0, shot = null, asked = null, shape = '';        // shape: the leg that the pins and the cuts are in. shot: from where the picture on the screen was taken
-  const place = () => ['orbit', 'tilt', 'wig', 'up', 'head', 'med'].map(k => carm.state[k].toFixed(2)).join() + '/' + carm.mag + '/' + pins.version + '/' + saws.version;
+  const state = { varus: sent.varus ?? leg.varus.slider.start_deg, live: false, plan: false }, time = {};
+  let mr = null, posed = 0, t0 = 0, moved = true, wanted = true, clock = 0, glow = 0, last = 0, shot = null, asked = null, filmed = 0;        // moved: a new shape, so a new X-ray is due. shot: from where the picture on the screen was taken. filmed: the wedge that the CT for the X-ray has
+  const place = (w = wedge.version) => ['orbit', 'tilt', 'wig', 'up', 'head', 'med'].map(k => carm.state[k].toFixed(2)).join() + '/' + carm.mag + '/' + pins.version + '/' + saws.version + '/' + w;
 
   /* ---- the guide pins: put in with the headset (js/mr.js), seen and checked here too ---- */
   const pins = new GuidePins(leg, body, window.Pins, () => { drawPlan(); show(); });
@@ -84,16 +85,30 @@ async function start() {
   $('saws-check').onclick = () => saws.check(); $('saws-out').onclick = () => { saws.undo(); if (state.live) wanted = true; };
   $('pins-check').onclick = () => pins.check(); $('pins-out').onclick = () => { pins.takeOut(); if (state.live) wanted = true; };
 
+  /* ---- the opening of the wedge: here with the sliders, in the headset with the trigger ---- */
+  const wedge = new Wedge(leg, body, pins, saws, window.Open, () => { drawPlan(); show(); }); wedge.target = sent.target ?? wedge.target;
+  function showWedge() {
+    if (!leg.state || renderer.xr.isPresenting) return;                                                                        // in the headset the card of js/mr.js shows it
+    const r = wedge.result, li = q => { const e = document.createElement('li'); e.textContent = q.text; e.dataset.grade = q.grade ?? ''; return e; }, on = wedge.open; $('wedge-say').textContent = wedge.msg;
+    $('wedge-row').hidden = $('wedge-now').hidden = $('wedge-map').hidden = !on; $('wedge-n').textContent = 'Opening the wedge'; $('wedge-word').textContent = wedge.word; $('wedge-word').dataset.grade = r?.grade ?? '';
+    $('wedge-which').textContent = `${wedge.own ? (on ? 'Your own cuts are open' : saws.made && wedge.source() ? 'Your own cuts cannot be opened yet' : 'The slider opens your own cuts') : on ? 'No own cuts yet: the planned cut is open' : 'No own cuts yet: the slider opens the planned cut'}. ${wedge.planLine}${wedge.planLine ? '.' : ''}`;
+    if (on) { $('wedge-gaps').textContent = wedge.gapLine; $('wedge-slope').textContent = wedge.slopeLine; $('wedge-slope').style.color = wedge.slopeColor; wedge.paint(); $('wedge-map').firstElementChild.getContext('2d').drawImage(wedge.map, 0, 0); }
+    $('wedge-list').replaceChildren(...wedge.lines.map(li)); $('front').disabled = $('front-less').disabled = $('front-more').disabled = !on;
+    if (on) { const [a, b] = wedge.reach; $('front').min = Math.ceil(a * 10) / 10; $('front').max = Math.floor(b * 10) / 10; }
+  }
+  $('wedge-check').onclick = () => wedge.check(); $('wedge-close').onclick = () => reshape('gap', 0);
+
   /* ---- the plan that came from index.html: what it says, and the wedge that it needs for the varus of this moment ---- */
   function showSent() {
     if (!Object.keys(sent).length || !leg.cut) return; $('sent').hidden = false;
     const r = leg.plan, need = sent.target === undefined ? null : leg.saw.gap(leg.cut, leg.saw.wedge(leg.cut, leg.before, sent.target), leg.cut.E);
     $('sent-say').textContent = `From the planning page: varus ${state.varus.toFixed(1)}°, start height ${r.start_below_medial_joint_mm} mm, hinge height ${r.hinge_below_lateral_joint_mm} mm, hinge width ${r.hinge_width_mm} mm` + (need === null ? '.' : `, target ${sent.target.toFixed(1)}%. ` + (need ? `Planned wedge ${need.toFixed(1)} mm.` : 'No wedge needed.'));
-    $('sent-gap').textContent = state.gap ? `The wedge is open ${state.gap.toFixed(1)} mm. Close it before the pins and the cuts in the headset.` : 'The wedge is closed.'; $('sent-close').parentElement.hidden = !state.gap;
+    $('sent-gap').textContent = wedge.open ? `The wedge is open ${wedge.gap.toFixed(1)} mm. Close it before the pins and the cuts in the headset.` : 'The wedge is closed.'; $('sent-close').parentElement.hidden = !wedge.open;
   }
   const show = () => {
     for (const k in MOVES) { $(k).value = carm.state[k]; $(k + '-v').textContent = MOVES[k][2](carm.state[k]); $(k).setAttribute('aria-valuetext', $(k + '-v').textContent); }
-    for (const k in LEG) { $(k).value = state[k]; $(k + '-v').textContent = LEG[k][2](state[k]); $(k).setAttribute('aria-valuetext', $(k + '-v').textContent); }
+    showWedge();
+    for (const k in LEG) { const v = k === 'varus' ? state.varus : k === 'gap' ? wedge.gap : wedge.open ? wedge.gaps.front : 0; $(k).value = v; $(k + '-v').textContent = LEG[k][2](v); $(k).setAttribute('aria-valuetext', $(k + '-v').textContent); }
     for (const v of ['AP', 'LAT']) $(v).setAttribute('aria-pressed', carm.viewName() === { AP: 'AP', LAT: 'LATERAL' }[v]);
     $('live').setAttribute('aria-pressed', state.live); $('plan').setAttribute('aria-pressed', state.plan); $('plan').textContent = state.plan ? 'Hide plan' : 'Show plan';
     $('zoom').textContent = `Zoom ${carm.mag}×`;
@@ -129,8 +144,17 @@ async function start() {
   /* ---- buttons and sliders ---- */
   const go = c => { carm.set(c); if (state.live) wanted = true; show(); };
   for (const k in MOVES) { $(k).oninput = e => go({ [k]: +e.target.value }); for (const s of [-1, 1]) $(k + (s < 0 ? '-less' : '-more')).onclick = () => go({ [k]: Math.round(carm.state[k] + s * MOVES[k][1]) }); }
-  const reshape = (k, v) => { const el = $(k); state[k] = Math.min(+el.max, Math.max(+el.min, Math.round(v * 10) / 10)); if (k === 'varus') state.gap = 0; show(); clearTimeout(clock); clock = setTimeout(() => { moved = true; show(); }, 180); };       // a new varus closes the bone again, as on index.html
-  for (const k in LEG) { $(k).oninput = e => reshape(k, +e.target.value); $(k + '-less').onclick = () => reshape(k, state[k] - LEG[k][1]); $(k + '-more').onclick = () => reshape(k, state[k] + LEG[k][1]); }
+  function newVarus() { const first = !leg.state; leg.pose(state.varus); wedge.reset(); if (first && sent.gap) wedge.to(sent.gap, state.plan); body.update(state.plan); body.showPlan(state.plan); if (!first) { pins.clear('The leg was changed, so the pins are out'); saws.clear('The leg was changed, so the cuts are gone'); } }
+  const later = () => { clearTimeout(clock); clock = setTimeout(() => { clock = 0; moved = true; show(); }, 180); };                               // the X-ray waits until the slider stands still
+  const reshape = (k, v) => {                                                                                                          // a new varus closes the bone again, as on index.html. The bone in the room opens at once
+    const el = $(k), to = Math.min(+el.max, Math.max(+el.min, Math.round(v * 10) / 10));
+    if (k === 'varus') { state.varus = to; if (wedge.open) { wedge.to(0, state.plan); } show(); later(); return; }
+    if (leg.state.varus !== state.varus) newVarus();
+    if (k === 'gap') { if (to && !wedge.own) pins.clear('The leg was changed, so the pins are out'); if (wedge.to(to, state.plan)) later(); } else if (wedge.front(to, state.plan)) later();
+    body.showPlan(state.plan);
+  };
+  const value = k => (k === 'varus' ? state.varus : k === 'gap' ? wedge.gap : wedge.gaps?.front ?? 0);
+  for (const k in LEG) { $(k).oninput = e => reshape(k, +e.target.value); $(k + '-less').onclick = () => reshape(k, value(k) - LEG[k][1]); $(k + '-more').onclick = () => reshape(k, value(k) + LEG[k][1]); }
   $('sent-close').onclick = () => reshape('gap', 0);
   for (const v of ['AP', 'LAT']) $(v).onclick = () => { carm.moveToState({ ...PRESETS[v], up: 0, head: 0, med: 0 }, () => { wanted = true; show(); }); };                   // a true AP or lateral, then the X-ray
   $('shoot').onclick = () => { wanted = true; };
@@ -139,16 +163,20 @@ async function start() {
   $('plan').onclick = () => { state.plan = !state.plan; if (state.plan && !body.plan && !moved && !leg.job) { body.update(true); if (shot) shot.plan = body.plan; } body.showPlan(state.plan); drawPlan(); show(); };
 
   /* ---- the headset view (js/mr.js) uses all of this ---- */
-  const app = window.carmPage = { leg, body, pins, saws, drr, carm, state, time, beam, THREE, renderer, scene, cam, turn, limb, joint, room, fit, onFilm, pictures: 0, shoot: () => { wanted = true; }, get shot() { return shot; }, get idle() { return !moved && !wanted && !leg.job && !drr.busy && !carm.anim; } };       // also for the checks in tools/
+  const app = window.carmPage = { leg, body, pins, saws, wedge, drr, carm, state, time, beam, THREE, renderer, scene, cam, turn, limb, joint, room, fit, onFilm, pictures: 0, shoot: () => { wanted = true; }, get shot() { return shot; }, get idle() { return !clock && !moved && !wanted && !leg.job && !drr.busy && !carm.anim; } };       // also for the checks in tools/
 
+  const film = () => { filmed = wedge.version; leg.film(); };
   const loop = now => {
     const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
     if (carm.anim) { carm.update(dt); if (state.live) wanted = true; show(); }
     if (moved && !drr.busy) {
-      moved = false; t0 = performance.now(); leg.set(state.varus, state.gap); body.update(state.plan); { const now = [state.varus, state.gap].join(); if (shape && shape !== now) { pins.clear('The leg was changed, so the pins are out'); saws.clear('The leg was changed, so the cuts are gone'); } shape = now; } body.showPlan(state.plan); time.plan = performance.now() - t0; wanted = true; show();
+      moved = false; t0 = performance.now();
+      if (leg.state?.varus !== state.varus) newVarus();
+      film(); time.plan = performance.now() - t0; wanted = true; show();
     }
-    if (leg.tick() && wanted && !drr.busy) {
-      wanted = false; glow = 0.35; asked = { place: place(), beam: beam(), plan: body.plan, front: carm.screen() === 'AP' };
+    if (wanted && leg.stale && !leg.job && !drr.busy) film();                                                                             // in the headset the CT follows the wedge only when an X-ray is taken
+    if (leg.tick(undefined, renderer.xr.isPresenting ? 4 : undefined) && wanted && !drr.busy) {
+      wanted = false; glow = 0.35; asked = { place: place(filmed), beam: beam(), plan: body.plan, front: carm.screen() === 'AP' };
       drr.shoot(carm.screen(), asked.beam, { cyl: pins.steel(), ...saws.steel() }, { label: carm.viewName(), angles: carm.angleText() + (carm.mag > 1 ? `  ×${carm.mag}` : '') });
     }
     drr.tick();
@@ -161,7 +189,7 @@ async function start() {
 }
 
 $('moves').innerHTML = Object.entries(MOVES).map(([k, [name]]) => row(k, name, ...LIMITS[k], 0.5)).join('');
-$('leg').innerHTML = row('varus', LEG.varus[0], 0.4, 12, 0.1) + row('gap', LEG.gap[0], 0, window.Carry.MOST_GAP, 0.1);
+$('leg').innerHTML = row('varus', LEG.varus[0], 0.4, 12, 0.1); $('open').innerHTML = row('gap', LEG.gap[0], 0, window.Carry.MOST_GAP, 0.1) + row('front', LEG.front[0], 0, window.Carry.MOST_GAP, 0.1);
 function row(k, name, a, b, step) {
   return `<div class="slide"><label for="${k}">${name}<output id="${k}-v" for="${k}"></output></label><button id="${k}-less" aria-label="${name}, less">−</button><input id="${k}" type="range" min="${a}" max="${b}" step="${step}"><button id="${k}-more" aria-label="${name}, more">+</button></div>`;
 }
