@@ -636,7 +636,7 @@ On 2 January 2027 the user asked where the drill, the K-wires and the saw are. T
 | The blade in its cut, to the back and to the front | 0.00 mm and 0.00 deg out of its plane |
 | Practice in the simulated headset | wire 0.00 mm and 0.00 deg from where the hand holds it; both cuts 0.00 mm from an exact hand |
 | Screens: phone, small phone, phone sideways, computer | all buttons fit, "Saw in" is on the screen together with both pictures |
-| Old tests made again: page (phone, small, sideways, computer, crack), plan that goes along, headset (exact, noise, corners, hands, panel, again, places, pins, drill_normal, saw, saw_wrong, saw_normal, wedge, crack) | no fault. Not made again: drill_calm, drill_bad, saw_calm |
+| Old tests made again: page (phone, small, sideways, computer, crack), plan that goes along, headset (exact, noise, corners, hands, panel, again, places, pins, drill_calm, drill_normal, drill_bad, saw, saw_wrong, saw_calm, saw_normal, wedge, crack) | no fault |
 
 Limits:
 
