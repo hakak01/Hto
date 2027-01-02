@@ -26,12 +26,12 @@ const LEG = { varus: ['Leg varus', 0.5, v => v.toFixed(1) + '°'], gap: ['Open w
 
 async function start() {
   const renderer = new THREE.WebGLRenderer({ canvas: $('room'), antialias: true, alpha: true }); renderer.xr.enabled = true;          // alpha: in the headset the real room shows through
-  const [leg, glb, skin] = await Promise.all([
+  const [leg, glb, skin, vein] = await Promise.all([
     LegCT.load(renderer, 'data/', window.Bend, window.Cut, (n, all) => { $('wait').textContent = `Loading the CT, ${(n / 1e6).toFixed(1)} of ${(all / 1e6 || 3.8).toFixed(1)} MB`; }),
-    new GLTFLoader().loadAsync('data/knee_surfaces.glb'), new GLTFLoader().loadAsync('data/leg_skin.glb')]);
+    new GLTFLoader().loadAsync('data/knee_surfaces.glb'), new GLTFLoader().loadAsync('data/leg_skin.glb'), new GLTFLoader().loadAsync('data/popliteal_vein.glb')]);
   const sent = window.Carry.read(location.search, leg.varus, leg.plan); window.Carry.place(leg.plan, sent);          // the plan from index.html, if the address has one. Before the first cut is worked out
   for (const e of document.querySelectorAll('.wide')) e.textContent = leg.plan.hinge_width_mm;
-  const body = new Leg3D(leg, glb.scene, skin.scene);
+  const body = new Leg3D(leg, glb.scene, skin.scene, vein.scene);
   { const bone = glb.scene.getObjectByName('tibia'), t = bone.isMesh ? bone : bone.getObjectByProperty('isMesh', true); leg.setTibia(t.geometry.attributes.position.array, t.geometry.index.array); }
 
   /* ---- the room. Its axes are those of the knee frame: x to the patient's left, y up (the front of the leg), z to the foot ---- */
@@ -60,7 +60,7 @@ async function start() {
   const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 20), turn = new OrbitControls(cam, $('room'));
   turn.target.set(0.12, HEIGHT - 0.02, 0.05); cam.position.set(-1.75, HEIGHT + 1.25, 2.1); turn.minDistance = 0.4; turn.maxDistance = 6; turn.update(); turn.saveState();
   let paint = true; turn.addEventListener('change', () => { paint = true; }); turn.addEventListener('start', () => { $('reset').hidden = false; });
-  $('reset').onclick = () => { if (home.on) { look(home.look); return; } turn.reset(); $('reset').hidden = true; };
+  $('reset').onclick = () => { if (home.on) { look(home.look); return; } if (lone.on) { lookAlone(lone.look); return; } turn.reset(); $('reset').hidden = true; };
   const fit = () => { if (renderer.xr.isPresenting) return; const w = $('room').clientWidth || 1, h = $('room').clientHeight || 1; renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h > 1.2 ? 32 : 2 * THREE.MathUtils.radToDeg(Math.atan(0.40 / Math.min(1.1, w / h))); cam.updateProjectionMatrix(); paint = true; };
   new ResizeObserver(fit).observe($('room'));
   const tags = [[$('head'), new THREE.Vector3(0, HEIGHT, -0.52)], [$('foot'), new THREE.Vector3(0, HEIGHT - 0.02, 0.62)]];
@@ -108,9 +108,24 @@ async function start() {
   // from where he looks, m from the middle of the picture: medial, front, foot (axes of the room)
   const LOOK = { side: [0.48, 0.40, 0.44], medial: [0.74, 0.14, 0.10], front: [0.06, 0.76, 0.02], foot: [0.26, 0.16, 0.70], wound: [0.50, 0.32, 0.03] };          // wound: as the surgeon looks into it
   function look(k) { turn.target.copy(spot([34, 0, -42])); cam.position.copy(turn.target).add(new THREE.Vector3(...LOOK[k]).multiplyScalar(0.62)); turn.update(); for (const n in LOOK) $('look-' + n).setAttribute('aria-pressed', n === k); home.look = k; $('reset').hidden = true; paint = true; }
+  /* ---- the bone alone: out of the leg, with its vessels, large on the page. A finger turns it. In the headset he takes it in the hand (js/bone.js) ---- */
+  const lone = {}, ROUND = { front: [0, 0, 1], back: [0, 0, -1], medial: [1, 0, 0], lateral: [-1, 0, 0] };          // the leg is turned up, so that the bone stands upright: head up, front to +z, medial to +x (right leg)
+  function lookAlone(k) {
+    const tall = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), far = Math.max(0.19 / tall, 0.085 / (tall * cam.aspect)) + 0.05; lone.look = k; turn.target.copy(spot([0, 0, -26])); cam.position.copy(turn.target).add(new THREE.Vector3(...ROUND[k]).multiplyScalar(far)); turn.update();          // so near that the whole length of the bone fits
+    for (const n in ROUND) $('bone-' + n).setAttribute('aria-pressed', n === k); $('reset').hidden = true; paint = true;
+  }
+  function alone(on) {
+    if (on === !!lone.on) return; if (on) work(false); lone.on = on; document.body.classList.toggle('alone', on); $('bone').setAttribute('aria-pressed', on); $('bone').textContent = on ? 'Put the bone back' : 'Take the bone out'; $('bone-look').hidden = !on; carm.root.visible = !on; for (const o of room) o.visible = !on; for (const k of ['head', 'foot']) $(k).hidden = on; limb.rotation.x = on ? Math.PI / 2 : 0; limb.updateMatrixWorld(true); if (!on) sun.position.set(-1, 2, 1);
+    if (on) { Object.assign(lone, { skin: body.skinKind, pos: cam.position.clone(), target: turn.target.clone() }); setSkin('off'); body.takeOut(true); fit(); lookAlone('medial'); scrollTo({ top: $('stage').offsetTop }); }
+    else { body.takeOut(false); if (body.skinKind === 'off') setSkin(lone.skin); fit(); cam.position.copy(lone.pos); turn.target.copy(lone.target); turn.update(); $('reset').hidden = true; }
+    showVessels(); show();
+  }
+  const showVessels = () => { $('vessels').setAttribute('aria-pressed', body.vessels); $('vessels').textContent = `Vessels: ${body.vessels ? 'on' : 'off'}`; paint = true; };
+  $('bone').onclick = () => alone(!lone.on); $('vessels').onclick = () => { body.showVessels(!body.vessels); showVessels(); }; for (const n in ROUND) $('bone-' + n).onclick = () => lookAlone(n);
+
   /** work: the bone is seen alone and near, without skin and C-arm */
   function work(on) {
-    if (on === !!home.on) return; home.on = on; document.body.classList.toggle('work', on); $('tools').hidden = !on; $('work').setAttribute('aria-pressed', on); carm.root.visible = !on; room[1].visible = !on; for (const k of ['head', 'foot']) $(k).hidden = on;          // room[1]: the table. It would hide the bone from behind
+    if (on === !!home.on) return; if (on) alone(false); home.on = on; document.body.classList.toggle('work', on); $('tools').hidden = !on; $('work').setAttribute('aria-pressed', on); carm.root.visible = !on; room[1].visible = !on; for (const k of ['head', 'foot']) $(k).hidden = on;          // room[1]: the table. It would hide the bone from behind
     if (on) { home.skin = body.skinKind; if (home.skin !== 'wound') setSkin('off'); } else if (body.skinKind === 'off') setSkin(home.skin);          // the skin would hide the bone. What he chooses himself stays
     if (on) { Object.assign(home, { pos: cam.position.clone(), target: turn.target.clone() }); look(body.skinKind === 'wound' ? 'wound' : 'side'); hand.take(pins.full ? 'flat' : 'drill'); scrollTo({ top: $('stage').offsetTop }); }
     else { hand.put(); cam.position.copy(home.pos); turn.target.copy(home.target); turn.update(); $('reset').hidden = true; }
@@ -227,7 +242,7 @@ async function start() {
   $('plan').onclick = () => { state.plan = !state.plan; if (state.plan && !body.plan && !moved && !leg.job) { body.update(true); if (shot) shot.plan = body.plan; } body.showPlan(state.plan); drawPlan(); show(); };
 
   /* ---- the headset view (js/mr.js) uses all of this ---- */
-  const app = window.carmPage = { leg, body, pins, saws, wedge, hand, machines, work, sound, showSound, setSkin, drr, carm, state, time, beam, THREE, renderer, scene, cam, turn, limb, joint, room, fit, onFilm, pictures: 0, shoot: () => { wanted = true; }, get shot() { return shot; }, get idle() { return !clock && !moved && !wanted && !leg.job && !drr.busy && !carm.anim; } };       // also for the checks in tools/
+  const app = window.carmPage = { leg, body, pins, saws, wedge, hand, machines, work, alone, sound, showSound, setSkin, drr, carm, state, time, beam, THREE, renderer, scene, cam, turn, limb, joint, room, fit, onFilm, pictures: 0, shoot: () => { wanted = true; }, get shot() { return shot; }, get idle() { return !clock && !moved && !wanted && !leg.job && !drr.busy && !carm.anim; } };       // also for the checks in tools/
 
   const film = () => { filmed = wedge.version; leg.film(); };
   const loop = now => {
@@ -248,7 +263,8 @@ async function start() {
     if (renderer.xr.isPresenting) { mr.update(dt); if (carm.version !== posed) { posed = carm.version; if (state.live) wanted = true; show(); } renderer.render(scene, cam); }          // moved by hand
     else if (hand.update(dt) && (paint = true) && state.live && hand.version !== home.seen) { home.seen = hand.version; wanted = true; }
     noise(dt);
-    if (!renderer.xr.isPresenting && paint) { paint = false; renderer.render(scene, cam); tag(); }
+    if (!renderer.xr.isPresenting && paint) { paint = false; if (lone.on) sun.position.copy(cam.position).sub(turn.target).normalize().add(new THREE.Vector3(0, 0.6, 0));          // the light comes from where he looks
+      renderer.render(scene, cam); tag(); }
   };
   setSkin('ghost'); showSound(); fit(); show(); renderer.setAnimationLoop(loop);
   import('./mr.js').then(m => m.setupHeadset(app)).then(got => { mr = app.mr = got; document.body.dataset.mr = got ? 'ready' : 'no'; $('mr-note').textContent = ''; }).catch(e => { $('mr').onclick = () => { $('mr-note').textContent = 'The headset view could not be loaded: ' + e.message; }; console.error(e); });

@@ -64,7 +64,7 @@ Limits to remember:
 
 - **The bone shell is too faint to see clearly in two small places** (about 0.5 % of the tibia and femur surface): the back outer corner of the tibia about 5 to 15 mm below the joint line, and the medial side of the medial femoral condyle about 10 mm above it. The surface is bridged there and may be 1 to 2 mm off.
 - The voxels are 0.8 mm, so no single point is better than about 0.5 mm, however small the mean error is.
-- The artery is the contrast plus calcium. The outer wall and the vein are not shown. Only the popliteal, anterior tibial, posterior tibial and peroneal arteries are kept. Small branches (genicular, sural) are left out.
+- The artery is the contrast plus calcium. Its outer wall is not shown. The popliteal vein is a file of its own, and only a part of it can be seen in this CT (see "The bone taken out, with the popliteal vessels"). Only the popliteal, anterior tibial, posterior tibial and peroneal arteries are kept. Small branches (genicular, sural) are left out.
 - The tuberosity landmark is its most prominent point (48 mm below the joint line), not the upper edge of the patellar tendon.
 - The bones are solid: outer surface only, no marrow canal and no cartilage.
 - Shafts are cut 148 mm above and 200 mm below the joint line. For the whole leg use the hip and ankle centres.
@@ -679,7 +679,50 @@ Limits:
 - The wound is painted after one photo. Its anatomy was not checked against a textbook.
 - With a large wedge the fibres behind the cut are stretched, not torn.
 
+## The bone taken out, with the popliteal vessels: built, waits for the test on the real Quest
+
+On 2 January 2027 the user asked to take the bone out and see it in space: with a sign near the head end of the bones, beside his direct view, that he can grab. And to see the popliteal vessels on the bone.
+
+**In the headset.** A round sign with a bone on it floats at the head end of the femur. Hand to it (it lights up), hold the trigger or the grip: the bone comes out, and the end of the femur lies in the hand. Let go: it stays in the air. Either hand can take it again at any place, also the hand with the real rod. Back: let go less than 6 cm from its place, or grab the sign again ("Put back"), or the button "Bone" on the panel. The button also takes it out: then it stands upright 0.5 m before him, front to him.
+
+- Pins, cuts, wedge and crack come along. The leg, the rod, the box and the X-ray do not change. Without skin the leg is shown as a ghost while the bone is out, so that its place is seen.
+- While the bone is out the drill and the saw rest. The wedge can be opened.
+- The button "Vessels" shows artery and vein, also in the leg. On the bone that is out they are on at first.
+
+**On the page** (`carm.html`): the buttons "Take the bone out" and "Vessels", below the skin buttons. The bone stands upright and alone, a finger turns it, four buttons look from front, back, medial and lateral.
+
+**The vein.** The artery was there already. The vein holds no contrast in this scan, so it is grey like muscle and seen only where fat lies beside it. It was traced from the CT and is drawn **only from 112 to 20 mm above the joint line**. Below that, **also behind the tibia at the cut, this CT does not show it, so it is not drawn.** A small text at its lower end says so. The check of the cuts uses only the artery, as before.
+
+| File | What it is |
+|---|---|
+| `js/bone.js` | The sign, the bone in the hand, out and back |
+| `js/leg-3d.js` | `bones`: the group that is taken out. `showVessels()`, `takeOut()` |
+| `data/popliteal_vein.glb`, "popliteal_vein" in `data/surfaces.json` | The vein, and its middle line |
+| `tools/make_vein.py` | How it was traced, and its check |
+
+| Check (pictures 62 to 64) | Result |
+|---|---|
+| Vein against the CT, 112 to 42 mm above the joint line: outline against the steepest fall in brightness on single slices (separate method, 5481 places, only where fat lies beside it: 50 % of the outline) | mean 0.4 mm, 95 % under 1.3 mm; the drawn vein is 0.25 mm too large in the middle |
+| The same from 42 to 20 mm | only 6 % of the outline can be checked: mean 0.6 mm, 95 % under 1.6 mm. 78 % of the edge is bridged, because muscle and the tibial nerve touch it. **Weak part** |
+| Vein to contrast of the artery, to femur | 0.5 mm and 5.0 mm at the nearest place. They do not cross, also with varus 9 and a 10 mm wedge |
+| Tibia to artery as it is drawn on the bone that is out, varus 0.4 | 9.42 and 13.35 mm, 20 and 35 mm below the joint line (on the CT 9.4 and 13.4) |
+| The sign | 25 deg beside his line of sight when he looks at the cut, 13 cm from the end of the femur, 50 mm outside the skin. The C-arm in AP does not hide it |
+| The bone in the hand, turned to five sides, and given to the other hand | 0.00 mm of movement against the hand. True size |
+| Back in the leg | exactly at its old place (0.00 mm). Pins drilled after that: 0.00 mm from the plan |
+| Box done while the bone is in the air | the bone stays where it is in the real room, the leg goes into the box, both 0.00 mm |
+| A new X-ray while the bone is out | the same picture |
+| All old tests of the C-arm page, the headset view and the carried plan again (34 runs with the new ones, 582 checks), and the pictures of drill and saw from four sides | all ok, pictures looked at |
+
+Limits:
+
+- **0.00 mm is the error of the code only**, on a simulated Quest 3. It was not tested on a real one.
+- The vein is the outline of the blood with its wall, without contrast. Its lower part (42 to 20 mm) is only roughly right.
+- A second, thin vein may lie on the medial side of the artery about 85 to 100 mm above the joint line. It is not clear enough and is not drawn.
+- The planning page (`index.html`) shows the artery, but not the vein.
+
 ## Next step
+
+000. **Test by the user:** is the sign in a good place, and can the hand reach it? Is it good that the bone hangs at the end of the femur in the hand? Shall the vein be drawn lower down as a guess, marked as "not from the CT"?
 
 00. **Test by the user:** do wire and blade lie on the real rod (how many mm off at the tip, and at the hand)? Is the noise right, or too loud? Does the wound look right, and is enough bone free?
 
@@ -761,6 +804,13 @@ The drill and the saw on the page, and practice in the headset (each about a min
 
     node tools/tool_page.js <folder> wires           (then front, small, sides, wound, layout)
     node tools/quest_test.js <folder> <folder with node_modules/iwer> practice       (then practice_pictures, rod, rod_pictures)
+
+The bone taken out and the vein (no download needed; each a minute or less):
+
+    python tools/make_vein.py <folder> trace check pictures
+    node tools/tool_page.js <folder> bone
+    node tools/quest_test.js <folder> <folder with node_modules/iwer> bone           (then bone_box, bone_pictures)
+    python tools/make_vein.py <folder> sheets
 
 The opening of the wedge (each step under a minute; the shots can run side by side, the checks one after the other):
 

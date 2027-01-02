@@ -62,6 +62,19 @@ Chosen by Claude, to be confirmed by the user:
 - More bone is free than in the photo, so that the start of both cuts can be seen. The wound is 89 mm long and 60 mm wide, held open by two retractors.
 - Fat, fibres and retractors are painted. They are not in the CT, they do not bleed, and the blade does not cut them. The wound is not on the X-ray and changes no check.
 
+## The bone taken out, with the popliteal vessels (asked for by the user on 2 January 2027)
+
+- **The bone can be taken out of the leg** in the headset: with a sign that he grabs, at the head end of the bones and beside his direct view.
+- **The popliteal vessels are seen** on this bone.
+
+Chosen by Claude, to be confirmed by the user:
+
+- The end of the femur comes into the hand. The bone stays in the air when he lets go.
+- While the bone is out the drill and the saw rest. The wedge can be opened.
+- In the leg the vessels are off at the start, because in theatre they are not seen. The button "Vessels" shows them.
+- **The vein is drawn only where this CT shows it** (112 to 20 mm above the joint line). Nothing is made up behind the cut.
+- The same on the page: buttons "Take the bone out" and "Vessels".
+
 ## Chosen by Claude in step 7, to be confirmed by the user
 
 - **How it opens:** right A until "Wedge". Hold the right trigger to open, 1 mm in a second. Hold right B to close. "Front −" and "Front +" change the front gap by 0.5 mm, the back gap stays.

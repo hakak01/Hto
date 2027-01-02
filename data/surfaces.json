@@ -730,5 +730,47 @@
    [-46.7, 73.8, 751.9, 1.2],
    [-46.8, 74.0, 750.9, 1.2]
   ]
+ },
+ "popliteal_vein": {
+  "file": "popliteal_vein.glb",
+  "note": "Seen only from 112 to 20 mm above the joint line. The vein holds no contrast in this scan. Above 42 mm its edge is clear (fat beside it), from 42 to 20 mm it is weak. Lower down, also behind the tibia at the height of the cut, it cannot be told from muscle and is NOT drawn. Made by tools/make_vein.py.",
+  "how_the_edge_was_found": {
+   "112 to 42 mm above the joint line": {
+    "edge_seen_against_fat_percent": 55,
+    "beside_the_artery_percent": 13,
+    "bridged_percent": 31
+   },
+   "42 to 20 mm above the joint line": {
+    "edge_seen_against_fat_percent": 7,
+    "beside_the_artery_percent": 15,
+    "bridged_percent": 78
+   }
+  },
+  "middle_line_note": "patient mm x, y, z and the radius of a circle of the same area, every 4 mm, from the thigh down",
+  "middle_line": [
+   [-61.6, 43.3, 1062.5, 5.1],
+   [-62.0, 44.0, 1058.5, 5.1],
+   [-62.3, 44.4, 1054.5, 5.6],
+   [-62.6, 44.8, 1050.5, 6.2],
+   [-62.7, 45.7, 1046.5, 6.7],
+   [-62.9, 47.3, 1042.6, 6.7],
+   [-63.0, 49.2, 1038.6, 6.8],
+   [-63.2, 51.4, 1034.7, 6.9],
+   [-63.6, 53.6, 1030.7, 7.1],
+   [-63.6, 56.0, 1026.8, 7.3],
+   [-63.5, 58.5, 1022.9, 7.4],
+   [-63.5, 61.1, 1018.9, 7.3],
+   [-63.3, 63.7, 1015.0, 7.1],
+   [-63.0, 65.8, 1011.1, 6.7],
+   [-63.0, 68.1, 1007.1, 6.7],
+   [-63.4, 70.3, 1003.2, 6.9],
+   [-63.2, 72.5, 999.3, 6.5],
+   [-63.2, 74.5, 995.3, 6.0],
+   [-62.7, 75.8, 991.4, 5.3],
+   [-62.3, 76.5, 987.4, 4.9],
+   [-61.9, 76.9, 983.4, 4.7],
+   [-61.3, 77.2, 979.5, 4.4],
+   [-60.5, 77.5, 975.5, 3.1]
+  ]
  }
 }

@@ -33,6 +33,7 @@ The user is a surgeon with no coding experience. Use simple English. ACCURACY co
 - `js/wound.js`: the open wound (skin button "Open wound" / "Skin: wound"): only to look at, made from the skin and the tibia of this leg, painted after the photo of the user. `js/sound.js`: the noise of drill and saw. Their test: `tools/tool_page.js ... wound`.
 - `app/open.js`, `js/wedge.js`, `tools/make_open.py`: the opening of the wedge (front and back gap, slope, load line) and its check, and their checks. The limits are in `data/plan.json`, "open".
 - The hinge crack: rules in `app/open.js` ("fault", "breaks", "crack"), numbers in `data/plan.json`, "open", "crack"; the crack in the CT in `js/leg-ct.js`, on the 3D bone in `js/leg-3d.js`; checks in `tools/make_crack.py`.
+- `js/bone.js`, `tools/make_vein.py`, `data/popliteal_vein.glb`: the bone taken out of the leg in the headset (sign, hand, "Put back"), and the popliteal vein, traced from the CT only where it is seen (112 to 20 mm above the joint line). On the page: `alone()` in `js/carm-page.js`. Tests: `tools/tool_page.js ... bone`, `tools/quest_test.js ... bone`, `bone_box`.
 - `js/mr.js`, `js/box.js`, `js/guide.js`, `js/calib.js`, `js/xr.js`, `js/panel.js`: the headset view of `carm.html` (rod, box, the card that shows which corner to touch, buttons). `tools/quest_test.js`, `tools/quest_steps.js`: its test on a simulated Quest 3.
 - `pictures/`: check pictures of the surfaces. Make them again after any change to the surfaces.
 - `CREDITS.md`: where the scans come from and their licences.

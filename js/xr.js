@@ -190,7 +190,7 @@ export class XRSystem {
       if (s.held) { s.held.move(pose, s); continue; }
       let best = null, bd = 1e9;
       for (const g of grabs) {
-        const d = g.worldPos(wp).distanceTo(pose.pos);
+        const d = g.worldPos(wp, pose.pos).distanceTo(pose.pos);
         if (d < g.radius && d < bd) { bd = d; best = g; }
       }
       if (s.near !== best) {

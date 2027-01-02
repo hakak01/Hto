@@ -24,13 +24,16 @@ const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export class Wound {
   /** body: Leg3D */
   constructor(body) {
-    Object.assign(this, { body, on: false, varus: null, edge: round(EDGE, 120), bare: round(BARE, 80), use: { value: 0 } });
+    Object.assign(this, { body, on: false, varus: null, edge: round(EDGE, 120), bare: round(BARE, 80), use: { value: 0 }, blood: { value: 0 } });
     const mat = more => new THREE.MeshStandardMaterial({ roughness: 0.42, side: THREE.DoubleSide, ...more }), mesh = m => { const q = new THREE.Mesh(new THREE.BufferGeometry(), m); q.frustumCulled = q.visible = false; body.root.add(q); return q; };
     const floor = this.paintFloor(), wall = this.paintWall(); this.floor = mesh(mat({ map: floor, bumpMap: floor, bumpScale: 2.5 })); this.wall = mesh(mat({ map: wall, bumpMap: wall, bumpScale: 1.5 })); this.steel = mesh(mat({ color: 0xd3dade, metalness: 0.12, roughness: 0.25 }));
     this.list = [this.floor, this.wall, this.steel]; this.hole(); this.stain();
   }
 
-  show(on) { this.on = on; this.use.value = on ? 1 : 0; for (const m of this.list) m.visible = on; if (on) this.update(); }
+  show(on) { this.on = on; this.use.value = on ? 1 : 0; this.clean(this.body.out); for (const m of this.list) m.visible = on; if (on) this.update(); }
+
+  /** the bone that is taken out is clean (Leg3D.takeOut) */
+  clean(on) { this.blood.value = this.on && !on ? 1 : 0; }
 
   /** the same shape as the leg: after a new varus the wound is laid on skin and bone again, and it opens with the wedge */
   update() {
@@ -128,7 +131,7 @@ export class Wound {
   }
   /** the bare bone is a little red and uneven, and wet */
   stain() {
-    const mat = this.body.part.tibia.mesh.material, use = this.use; mat.onBeforeCompile = s => {
+    const mat = this.body.part.tibia.mesh.material, use = this.blood; mat.onBeforeCompile = s => {
       s.uniforms.wound = use; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         uniform float wound; varying vec3 vAt; float dice(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }

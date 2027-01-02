@@ -9,8 +9,8 @@ export class GuidePins {
   constructor(leg, body, Rules, changed) {
     Object.assign(this, { leg, body, changed, rules: Rules(leg.plan), rule: leg.plan.pins, list: [], live: null, result: null, msg: '', version: 0 });
     const steel = new THREE.MeshStandardMaterial({ color: 0xc3ccd2, metalness: 0.55, roughness: 0.35 }), warm = new THREE.MeshStandardMaterial({ color: 0xffd770, metalness: 0.2, roughness: 0.5 }), r = this.rule.thick_mm / 2, l = this.rule.length_mm;
-    const make = mat => { const g = new THREE.Group(), rod = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l - 3, 20), mat), point = new THREE.Mesh(new THREE.ConeGeometry(r, 3, 20), mat); rod.position.y = -l / 2 - 1.5; point.position.y = -1.5; g.add(rod, point); g.visible = false; body.root.add(g); return g; };      // the point is at 0, the pin lies behind it
-    this.mesh = Array.from({ length: this.rule.most }, () => make(steel)); this.liveMesh = make(warm);
+    const make = (mat, where) => { const g = new THREE.Group(), rod = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l - 3, 20), mat), point = new THREE.Mesh(new THREE.ConeGeometry(r, 3, 20), mat); rod.position.y = -l / 2 - 1.5; point.position.y = -1.5; g.add(rod, point); g.visible = false; where.add(g); return g; };      // the point is at 0, the pin lies behind it
+    this.mesh = Array.from({ length: this.rule.most }, () => make(steel, body.bones)); this.liveMesh = make(warm, body.root);          // the pins in the bone go with the bone, the wire in the hand does not
   }
 
   get tibia() { const p = this.body.part.tibia; return [p.bent, p.mesh.geometry.index.array]; }

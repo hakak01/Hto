@@ -8,6 +8,7 @@ import { Box, wallOnBone } from './box.js';
 import { BoxGuide } from './guide.js';
 import { RodDrill } from './pins.js';
 import { HELD } from './machine.js';
+import { BoneOut } from './bone.js';
 import { PRESETS } from './carm.js';
 
 const HOME = new THREE.Vector3(0.6, 0, 0.45), SKIN = { off: ['ghost', 'none'], ghost: ['solid', 'ghost'], solid: ['wound', 'full'], wound: ['off', 'wound'] };        // before the box is placed he stands here: medial to the leg, a little to the foot, clear of the X-ray tube
@@ -37,7 +38,15 @@ export async function setupHeadset(app) {
   const { renderer, scene, cam, turn, carm, leg, body, pins, saws, wedge, limb, joint, state, room } = app, $ = id => document.getElementById(id), tell = m => { $('mr-note').textContent = m; };
   if (!await arSupported()) { $('mr').onclick = () => tell('This works only in the browser of the Meta Quest 3. Open this page there.'); return null; }
   const rig = new THREE.Group(); scene.add(rig);                                              // he and the real room. It moves, the leg does not
-  let free = true, useRod = true, onRod = false, skin = 'off', arm = true, key = '', numbers = '', line = '', wait = 0;
+  let free = true, useRod = true, onRod = false, skin = 'off', lent = false, arm = true, key = '', numbers = '', line = '', wait = 0;
+
+  /* ---- the bone out of the leg (js/bone.js). While it is out the drill and the saw rest, the wedge can be opened ---- */
+  const OUT = 'The bone is out. Put it back first', bone = new BoneOut(body, () => {
+    drill.on = false; pins.hold(null); saws.stop(); saws.hold(null); app.machines.show(null); if (bone.out) { if (skin === 'off') { setSkin('ghost'); lent = true; } } else if (lent) { lent = false; if (skin === 'ghost') setSkin('off'); }          // without skin nothing would show where the leg is
+    panel.draw(); pins.changed();
+  }, h => { const s = xr.controllers.find(c => c.held === h.handle); if (s) xr.pulse(s, 0.5, 60); });
+  /** the button: out, before his eyes; or back into the leg */
+  function takeBone() { if (bone.out) bone.back(); else bone.show(cam.getWorldPosition(new THREE.Vector3()), joint, new THREE.Vector3(0, 1, 0).transformDirection(rig.matrixWorld)); }
 
   /* ---- the monitor: X-ray above, buttons below; a grip on either moves both ---- */
   const pic = document.createElement('canvas'); pic.width = pic.height = 1024; const tex = new THREE.CanvasTexture(pic); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -52,8 +61,8 @@ export async function setupHeadset(app) {
   const text = (y, label, color) => ({ type: 'label', x: 14, y, w: 372, h: 26, size: 20, label, get color() { return color?.(); } });
   const half = k => { const words = (calib().msg || (free ? (rodded() ? 'The wire lies on your rod. Hold the RIGHT trigger to drill. Box: puts the leg into the box' : 'Practice: no rod, no box. Hold the RIGHT trigger to drill or saw') : calib().err() === 'none' ? 'Start with Tip, then Axis, then Box' : box().old ? 'Do Box again, or check that the green frame lies on the box' : '')).split(' '); let a = ''; while (words.length && (a + ' ' + words[0]).length <= 37) a = `${a} ${words.shift()}`.trim(); return k ? words.join(' ') : a; };
   const alarm = () => /HIGH|lost|redo|moved\.|Wrong|already|Not the/i.test(calib().msg) ? '#ff8a7a' : '#ffe08a';
-  const xr = new XRSystem(renderer, rig, cam, () => [panel, card, sawCard].filter(p => p.mesh.visible), () => arm && !hidden() ? handles : [], () => [screen, map, gapMap].filter(m => m.visible)); xr.calib = new RodCalib(xr);
-  const move = move => { rig.attach(monitor); move(); rig.updateMatrixWorld(true); scene.attach(monitor); carm.floor = rig.position.y; carm.apply(); };          // the monitor stays where it is in the real room; the C-arm stands on the real floor
+  const xr = new XRSystem(renderer, rig, cam, () => [panel, card, sawCard].filter(p => p.mesh.visible), () => hidden() ? [] : [...(arm ? handles : []), ...bone.handles], () => [screen, map, gapMap].filter(m => m.visible)); xr.calib = new RodCalib(xr);
+  const move = move => { rig.attach(monitor); bone.keep(rig, move); rig.updateMatrixWorld(true); scene.attach(monitor); carm.floor = rig.position.y; carm.apply(); };          // the monitor stays where it is in the real room; the C-arm stands on the real floor
   const place = (c, q) => move(() => {
     const w = wallOnBone(leg), B = new THREE.Matrix4().makeBasis(...w.axes.map(a => new THREE.Vector3(...a)));
     rig.quaternion.setFromRotationMatrix(B).multiply(q.clone().invert());                    // the wall of the box = the wall on the bone
@@ -62,7 +71,7 @@ export async function setupHeadset(app) {
   const eyes = () => rig.worldToLocal(cam.getWorldPosition(new THREE.Vector3())); xr.calib.box = new Box(xr.calib, place, eyes);
   const guide = new BoxGuide(xr.calib, rig, () => { const s = calib().right(), t = s?.grip.visible && calib().tipWorld(s); return t ? rig.worldToLocal(t) : null; }, eyes);       // which corner comes next
   const measure = k => () => { useRod = true; setFree(false); calib().arm(k); };                              // Tip, Axis and Box are for the real rod
-  const panel = new Panel({ width: 0.4, height: 0.586, items: [
+  const panel = new Panel({ width: 0.4, height: 0.662, items: [
     btn(0, 'X-ray', tap('shoot'), { color: '#2f6fb3' }), btn(1, 'Live', tap('live'), { active: () => state.live }), btn(2, () => $('zoom').textContent, tap('zoom')),
     btn(3, 'AP', tap('AP')), btn(4, 'Lateral', tap('LAT')), btn(5, () => $('plan').textContent, tap('plan'), { active: () => state.plan }),
     btn(6, () => `Skin: ${SKIN[skin][1]}`, () => setSkin(SKIN[skin][0]), { size: 18, active: () => skin === 'wound' }), btn(7, () => `C-arm: ${arm ? 'on' : 'off'}`, () => { arm = !arm; }), btn(8, 'Exit', () => xr.exit(), { color: '#7a2f2f' }),
@@ -71,8 +80,9 @@ export async function setupHeadset(app) {
     btn(12, () => `Box: ${box().label()}`, measure('box'), { size: 19, active: () => doing('box') }), btn(13, () => `Fit: ${box().name()}`, () => box().nextAxis(), { size: 16 }),
     btn(14, () => box().side(-1), () => box().nudge(-1), { size: 13, w: 57 }), btn(14, () => box().side(1), () => box().nudge(1), { size: 13, x: 333, w: 57 }),
     btn(15, () => `Rod: ${free && !rodded() ? 'none' : 'real'}`, () => changeRod(), { active: () => free && !rodded() }), btn(16, () => `Sound: ${app.sound.on ? 'on' : 'off'}`, () => { app.sound.toggle(); app.showSound(); }, { size: 19 }), btn(17, 'Leg to me', () => toMe()),
-    text(472, () => half(0), alarm), text(498, () => half(1), alarm), text(532, () => line, () => '#9fe6b8')] });
-  panel.mesh.position.y = -0.503; screen.userData.moveRoot = panel.mesh.userData.moveRoot = monitor; monitor.add(screen, panel.mesh);
+    btn(18, () => `Bone: ${bone.out ? 'out' : 'in leg'}`, () => takeBone(), { size: 20, w: 185, active: () => bone.out }), btn(18, () => `Vessels: ${body.vessels ? 'on' : 'off'}`, () => { body.showVessels(!body.vessels); panel.draw(); }, { size: 20, x: 205, w: 185, active: () => body.vessels }),
+    text(548, () => half(0), alarm), text(574, () => half(1), alarm), text(608, () => line, () => '#9fe6b8')] });
+  panel.mesh.position.y = -0.541; screen.userData.moveRoot = panel.mesh.userData.moveRoot = monitor; monitor.add(screen, panel.mesh);
   xr.calib.onChange = () => panel.draw();
   /* ---- beside it the card of the guide pins, with the result of the check ---- */
   const row = i => ({ type: 'label', x: 16, y: 172 + 26 * i, w: 370, h: 26, size: 18, label: () => pins.lines[i]?.text ?? '', get color() { return pins.lines[i]?.color; } });
@@ -111,13 +121,13 @@ export async function setupHeadset(app) {
   }
   /** the leg comes to where he stands now, as at the start */
   function toMe() {
-    setFree(true); const p = cam.position, f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), yaw = Math.atan2(HOME.x, HOME.z - 0.05) - Math.atan2(-f.x, -f.z);          // cam: in the real room
+    bone.back(true); setFree(true); const p = cam.position, f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), yaw = Math.atan2(HOME.x, HOME.z - 0.05) - Math.atan2(-f.x, -f.z);          // cam: in the real room
     rig.rotation.set(0, yaw, 0); rig.position.copy(HOME).sub(new THREE.Vector3(p.x, 0, p.z).applyQuaternion(rig.quaternion)); rig.updateMatrixWorld(true); carm.floor = 0; carm.apply(); stand();
   }
   function stand() { monitor.position.set(0, 1.45, 1.05); monitor.scale.setScalar(1); monitor.lookAt(HOME.x, 1.45, HOME.z); }
   /** what is in the hand: the wire or the blade on the real rod, all the time and not only while he drills; or without a rod the whole machine, drawn */
   function machine() {
-    const s = !hidden() && !opening() ? calib().right() : null, real = !free || rodded(), r = s && s.grip.visible && (!real || calib().loadDir(s)) ? pose(s) : null; onRod = real && !!r;
+    const s = !hidden() && !opening() && !bone.out ? calib().right() : null, real = !free || rodded(), r = s && s.grip.visible && (!real || calib().loadDir(s)) ? pose(s) : null; onRod = real && !!r;
     if (pins.live && !drill.on && (!r || saws.tool !== 'drill')) pins.hold(null);
     if (!r || real) app.machines.show(null); if (!r) { if (saws.live && !saws.on) saws.hold(null); return; }
     if (real) { if (saws.tool === 'drill') { if (!drill.on) pins.hold(r, pins.full || pins.open); } else if (!knows()) saws.hold(saws.open ? null : r); return; }          // with a box sawing() shows the blade
@@ -136,9 +146,9 @@ export async function setupHeadset(app) {
   /* ---- hands: ring (detector) and tube turn the C-arm, the bar slides it. The hand with the rod grabs nothing ---- */
   const handle = (mode, radius, worldPos, grab) => ({ id: mode, radius, worldPos, grab: pose => grab(pose.pos), move: pose => { if (carm.grab?.mode === mode) carm.dragTo(pose.pos); }, release: () => { if (carm.grab?.mode === mode) carm.release(); }, highlight: on => carm.highlight(mode, on) });
   const handles = [handle('ring', 0.26, o => carm.ringWorld(o), p => carm.grabRing(p)), handle('tube', 0.24, o => carm.ringWorld(o, 'tube'), p => carm.grabRing(p, 'tube')), handle('bar', 0.16, o => carm.barWorld(o), p => carm.grabBar(p))];
-  xr.keep = s => s === calib().right() && ready(s);
+  xr.keep = (s, by) => s === calib().right() && ready(s) && !(by && bone.is(s.near));          // only the bone may be taken with the hand that has the rod
   const hidden = () => !!(calib().armed || calib().cap);                                      // while he measures, nothing virtual is in the way
-  function setSkin(k) { skin = k; app.setSkin(k, 0.3); }
+  function setSkin(k) { skin = k; lent = false; app.setSkin(k, 0.3); }
 
   /* ---- sticks and buttons. Left stick: 10 degrees per second, up lifts the detector, right swings it to his right (head). Right stick: Tune. Left X: X-ray, left Y: AP or lateral ---- */
   const down = {};
@@ -172,7 +182,7 @@ export async function setupHeadset(app) {
     if (saws.tool !== 'drill') { sawing(s, dt, on, first, out); down.busy = hidden(); return; }
     if (out && !down.out && !drill.on && !hidden()) { pins.takeOut(); xr.pulse(s, 0.4, 40); if (state.live) app.shoot(); } down.out = out;
     if (first && !s.hit && !s.held && !hidden() && !down.busy && ready(s)) {
-      const why = !knows() ? (calib().loadDir(s) ? 'Do Box first' : 'Do Axis and Box first') : pins.full ? 'Two pins are in. Take one out first' : pins.open ? 'Close the wedge first' : '';
+      const why = bone.out ? OUT : !knows() ? (calib().loadDir(s) ? 'Do Box first' : 'Do Axis and Box first') : pins.full ? 'Two pins are in. Take one out first' : pins.open ? 'Close the wedge first' : '';
       if (why) { pins.msg = why; pins.changed(); calib().fail(s, calib().msg); } else { drill.start(); drill.line = null; pins.result = null; pins.msg = 'Push the pin in. Let go to leave it there'; pins.changed(); }
     }
     down.busy = hidden();                                                                    // the trigger that starts Tip, Axis or Box does not drill
@@ -192,10 +202,10 @@ export async function setupHeadset(app) {
   function sawing(s, dt, on, first, out) {
     if (out && !down.out && !saws.on && !hidden()) { saws.undo(); xr.pulse(s, 0.4, 40); if (state.live) app.shoot(); } down.out = out;
     if (first && !s.hit && !s.held && !hidden() && !down.busy && ready(s)) {
-      const why = !knows() ? (calib().loadDir(s) ? 'Do Box first' : 'Do Axis and Box first') : saws.open ? 'Close the wedge first' : ''; if (why) { saws.say(why); calib().fail(s, calib().msg); } else saws.start();
+      const why = bone.out ? OUT : !knows() ? (calib().loadDir(s) ? 'Do Box first' : 'Do Axis and Box first') : saws.open ? 'Close the wedge first' : ''; if (why) { saws.say(why); calib().fail(s, calib().msg); } else saws.start();
     }
     if (saws.on && (!on || hidden() || !s)) { saws.stop(); if (state.live) app.shoot(); }
-    if (hidden() || !s || !knows() || saws.open) { if (saws.live) saws.hold(null); return; }
+    if (hidden() || !s || !knows() || saws.open || bone.out) { if (saws.live) saws.hold(null); return; }
     const feel = saws.follow(app.rod(), dt); if (feel === 'bite') xr.pulse(s, 1, 60); if (feel === 'danger') xr.pulse(s, 0.9, 400);
     if (state.live && saws.live && !(saws.seen && Math.hypot(...saws.live.tip.map((v, i) => v - saws.seen[i])) < 1)) { saws.seen = saws.live.tip; app.shoot(); }
   }
@@ -229,8 +239,8 @@ export async function setupHeadset(app) {
 
   /** called for every picture of the headset */
   function update(dt) {
-    xr.update(dt); hands(dt); drilling(dt); machine(); guide.update(dt);
-    limb.visible = !hidden(); carm.root.visible = arm && !hidden(); wall.visible = !free && !!box().data && !doing('box'); for (const m of calib().markers.values()) m.visible = (!free || rodded()) && (!onRod || !!calib().tune);          // the yellow ball and line only until the wire lies on the rod, and for Tune
+    xr.update(dt); bone.update(dt); hands(dt); drilling(dt); machine(); guide.update(dt);
+    limb.visible = !hidden(); carm.root.visible = arm && !hidden(); wall.visible = !free && !!box().data && !doing('box'); for (const m of calib().markers.values()) m.visible = (!free || rodded()) && !bone.out && (!onRod || !!calib().tune);          // the yellow ball and line only until the wire lies on the rod, and for Tune
     if ((wait -= dt) < 0) { wait = 0.15; report(); nearLine(); }
   }
   /** called when the page has something new to show */
@@ -243,7 +253,7 @@ export async function setupHeadset(app) {
   /* ---- into the headset and back ---- */
   const page = {};
   xr.onStart = () => {
-    app.work(false); useRod = true; free = !(calib().read()?.length === 8 && box().data); page.skin = body.skinKind; skin = page.skin === 'wound' ? 'wound' : 'off';                    // without a measured rod and box he starts with the drill in the hand
+    app.work(false); app.alone(false); bone.sign.visible = true; useRod = true; free = !(calib().read()?.length === 8 && box().data); page.skin = body.skinKind; page.vessels = body.vessels; skin = page.skin === 'wound' ? 'wound' : 'off';                    // without a measured rod and box he starts with the drill in the hand
     Object.assign(page, { pos: cam.position.clone(), quat: cam.quaternion.clone(), fov: cam.fov, sky: scene.background, fog: scene.fog, carm: { ...carm.state }, presets: { ...PRESETS } });
     turn.enabled = false; rig.add(cam); for (const o of room) o.visible = false; scene.background = scene.fog = null; monitor.visible = true; setSkin(skin);
     Object.assign(PRESETS, { AP: leg.notes.c_arm.from_lateral.AP, LAT: leg.notes.c_arm.from_lateral.LAT }); carm.configure(carm.isoBase, 'right', 'lateral'); carm.set({ ...PRESETS.AP, up: 0, head: 0, med: 0 });
@@ -253,12 +263,12 @@ export async function setupHeadset(app) {
     renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { box().old = true; calib().say('The headset moved its zero point. Press Box to redo'); });
   };
   xr.onEnd = () => {
-    drill.on = wide.on = wide.busy = false; app.machines.show(null); pins.hold(null); saws.choose('drill'); for (const c of xr.controllers) { xr.drop(c); c.moving = null; } calib().armed = false; calib().cap = null; carm.release();
+    drill.on = wide.on = wide.busy = false; app.machines.show(null); pins.hold(null); saws.choose('drill'); for (const c of xr.controllers) { xr.drop(c); c.moving = null; } bone.back(true); bone.sign.visible = false; body.showVessels(page.vessels); calib().armed = false; calib().cap = null; carm.release();
     scene.add(cam); cam.position.copy(page.pos); cam.quaternion.copy(page.quat); cam.fov = page.fov; cam.zoom = 1; turn.enabled = true;
     for (const o of room) o.visible = true; scene.background = page.sky; scene.fog = page.fog; monitor.visible = wall.visible = false; limb.visible = carm.root.visible = true;
     app.setSkin(page.skin);
     Object.assign(PRESETS, page.presets); carm.floor = 0; carm.configure(carm.isoBase); carm.set(page.carm); app.fit(); app.shoot();
   };
   $('mr').onclick = () => { if (!xr.session) xr.enter().catch(e => tell(`The headset view did not start: ${e.message}`)); };
-  return { get free() { return free; }, get onRod() { return onRod; }, get runs() { return drill.on || saws.on; }, xr, rig, monitor, panel, card, sawCard, map, gapMap, guide, drill, wide, update, changed, place, wall };
+  return { get free() { return free; }, get onRod() { return onRod; }, get runs() { return drill.on || saws.on; }, xr, rig, monitor, panel, card, sawCard, map, gapMap, guide, drill, wide, bone, update, changed, place, wall };
 }

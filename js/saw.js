@@ -14,7 +14,7 @@ export class SawCuts {
       const mat = new THREE.MeshStandardMaterial({ color: 0xc3ccd2, metalness: 0.5, roughness: 0.35 }), dark = new THREE.MeshBasicMaterial({ color: 0x20282c }); box(w, l, h, -l / 2, mat);
       for (let y = 10; y < l; y += 10) box(y % 50 ? w * 0.6 : w, 0.7, h + 0.1, -y, dark);                                                                          // a line every 10 mm, a full one at 50 mm
       g.userData = { mat, stop: box(w + 0.4, 1.6, h + 0.3, 0, new THREE.MeshBasicMaterial({ color: 0xff8c1a })) }; g.visible = false; body.root.add(g); this.mesh[k] = g;
-      this.slot[k] = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x241612, side: THREE.DoubleSide })); this.slot[k].frustumCulled = false; this.slot[k].visible = false; body.root.add(this.slot[k]);
+      this.slot[k] = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x241612, side: THREE.DoubleSide })); this.slot[k].frustumCulled = false; this.slot[k].visible = false; body.bones.add(this.slot[k]);
     }
     this.map = document.createElement('canvas'); this.map.width = this.map.height = 800; this.fresh = null;                                                          // fresh(): called when the flat cut is taken back: the bone is whole again (js/wedge.js)
   }
