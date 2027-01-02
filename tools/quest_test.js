@@ -1,11 +1,12 @@
 /* Test of the headset view of carm.html on a simulated Meta Quest 3 (iwer, made by Meta: npm install iwer, in a folder outside this repo).
-   node tools/quest_test.js <folder> <folder with node_modules/iwer> exact|corners|noise|hands|panel|again|places|pins|drill_calm|drill_normal|drill_bad|saw|saw_wrong|saw_calm|saw_normal|wedge|pictures|box_pictures|pin_pictures|saw_pictures|wedge_pictures
+   node tools/quest_test.js <folder> <folder with node_modules/iwer> exact|corners|noise|hands|panel|again|places|pins|drill_calm|drill_normal|drill_bad|saw|saw_wrong|saw_calm|saw_normal|wedge|practice|practice_pictures|pictures|box_pictures|pin_pictures|saw_pictures|wedge_pictures
    After the name of the test an address can follow, as index.html makes it: '?start=45&high=21&wide=5'. Then the same test runs with this plan.
    The test plays a surgeon with a rod and a box whose size and place are known exactly, does Tip, Axis and Box with the triggers and the panel, and measures how far the page is from the truth.
    exact: perfect tracking, so any error is an error of the code. noise: shaking tracking and corners that are touched 1 to 2 mm wrong. hands: the C-arm by hand, the sticks, leaving the headset. panel: every button of the panel.
    pins: the guide pins with a perfect hand, wrong use, buttons. drill_...: the guide pins with a calm, a normal and a bad hand, six times each.
    saw: the two cuts with a perfect hand, buttons, leaving the headset. saw_wrong: wrong cuts and wrong use. saw_calm, saw_normal: the pins and both cuts with a calm and a normal hand.
    corners: the four corners of the box in all 24 orders, wrong corners, taking one back, other places of the head.
+   practice: without rod and box, the drill and the saw are only drawn.
    crack: the hinge breaks while the trigger is held. crack_pictures: pictures of it.
    wedge: the opening with the trigger, front gap, check, wrong use, short cuts, leaving the headset.
    again: a new session, the zero point moves, wrong use. places: varus 0.4, 6, 12 and an open wedge. pictures, box_pictures, pin_pictures, saw_pictures: screenshots mr_*.png in the folder, with the "real" rod and box drawn in brown and grey. */
@@ -38,7 +39,7 @@ function player() {
     const c = dev.controllers[side], has = q => q.items.find(i => i.type === 'button' && (typeof i.label === 'function' ? i.label() : i.label).startsWith(word)), on = [mr.panel, mr.card, mr.sawCard].find(has), it = on && has(on); if (!it) throw new Error('no button ' + word);
     P.now = side === 'right' ? null : P.now; const spot = mr.rig.worldToLocal(on.mesh.localToWorld(V((it.x + it.w / 2) / 1000 - on.width / 2, on.height / 2 - (it.y + it.h / 2) / 1000, 0)));
     const from = side === 'left' ? V(-0.25, 1.15, -0.05) : V(0.2, 1.15, -0.05); c.position.set(from.x, from.y, from.z); const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, -1), spot.sub(from).normalize()); c.quaternion.set(q.x, q.y, q.z, q.w);
-    await frames(3); await P.press(c, 'trigger'); if (side === 'left') { L.position.set(-0.3, 1, 0.1); await frames(2); }
+    await frames(3); await P.press(c, 'trigger'); if (side === 'left') { L.position.set(-0.3, 1, 0.1); L.quaternion.set(-Math.SQRT1_2, 0, 0, Math.SQRT1_2); await frames(2); }          // and points down, not at a button
   };
   /** Exit: no more pictures come from the headset, so nothing to wait for */
   P.exit = () => { P.button('Exit'); };

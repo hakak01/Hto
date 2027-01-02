@@ -318,7 +318,7 @@ In the same measurement the cuts of the usual plan were just borderline too: the
 
 ## Rod and box in the headset: built, waits for the test on the real Quest
 
-The button "Enter the headset view (MR)" is at the top of `carm.html`. It works only in the browser of the Meta Quest 3. The real room stays visible. What to do is written further down on the page, under "Headset (Meta Quest 3)".
+The button "Headset view (MR)" is at the top of `carm.html`. It works only in the browser of the Meta Quest 3. The real room stays visible. What to do is written further down on the page, under "Headset (Meta Quest 3)".
 
 On 1 January 2027 the user could not find the headset view: `index.html`, which the main link opens, had no link to it, and on `carm.html` the button was below the visible part of the window. Now `index.html` has the button "Headset view (MR)" in the title line (full address, because this page is also a claude.ai artifact), and the button on `carm.html` is at the top. Pressed before the scan is loaded, it says "Still loading".
 
@@ -613,7 +613,40 @@ Limits:
 - The bone does not shift after the crack, and there is no plate. In a patient an unstable type can change slope and correction.
 - The chance depends only on the gap. Age, bone density, sex and the speed of opening are not in it.
 
+## Drill and saw on the page, and practice without rod and box: built, waits for the test by the user
+
+On 2 January 2027 the user asked where the drill, the K-wires and the saw are. They worked only in the headset, they stayed hidden until Tip, Axis and Box were done, and no machine was drawn. Now there are two more ways. Pins, cuts, checks and limits are the same as before (`app/pins.js`, `app/saw.js`): nothing was changed there.
+
+1. **On the page:** the orange button "Drill and saw" at the top of `carm.html`. Move and aim with the buttons (one tap 1 mm or 1 deg, hold to go on) or pull the tool with a finger. Hold "Drill in" or "Saw in". "Leave wire in", "Check wires", "Check cuts", "Undo this cut".
+2. **In the headset without rod and box ("practice"):** if no rod and box are saved, the drill is in the right hand from the start and the leg floats in the room. The button "Rod" changes between practice and the real rod; Tip, Axis and Box go to the real rod by themselves. "Leg to me" brings the leg to where he stands.
+
+| File | What it is |
+|---|---|
+| `js/hand.js` | The tool on the page: first place, moving, aiming, pushing, what the bone allows, the words |
+| `js/machine.js` | How the drill and the saw look. Only to look at; wire and blade are those of `js/pins.js` and `js/saw.js` |
+| `js/mr.js` | "practice": where the tool lies in the hand, the wire that is held by the bone, "Leg to me" |
+| `tools/tool_page.js` | The test of the page. `tools/quest_test.js ... practice`: the test of the headset |
+
+| Check (pictures 56 to 58) | Result |
+|---|---|
+| Each step made with the buttons, in two parts: first two wires and the flat cut; then the front cut (wires and flat cut put in by the test) and the own wedge, 9 mm | wires SAFE, flat cut SAFE so far, front cut with a flat cut of the plan SAFE. Aimed by taps to 0.5 mm and 0.5 deg |
+| The wire on the X-ray against the wire in space | end 0.3 mm, middle 0.2 mm apart (1 mm = 2.8 picture points) |
+| Distance from the blade to the artery, worked out again from the drawn blade | 7.78 mm, the page says 7 (it rounds down) |
+| One tap | 1.00 mm, 1.00 deg |
+| The blade in its cut, to the back and to the front | 0.00 mm and 0.00 deg out of its plane |
+| Practice in the simulated headset | wire 0.00 mm and 0.00 deg from where the hand holds it; both cuts 0.00 mm from an exact hand |
+| Screens: phone, small phone, phone sideways, computer | all buttons fit, "Saw in" is on the screen together with both pictures |
+| Old tests made again: page (phone, small, sideways, computer, crack), plan that goes along, headset (exact, noise, corners, hands, panel, again, places, pins, drill_normal, saw, saw_wrong, saw_normal, wedge, crack) | no fault. Not made again: drill_calm, drill_bad, saw_calm |
+
+Limits:
+
+- A finger on a small picture is coarse: one point is about 2 mm. Use taps for the last mm.
+- Without the box he does not feel the bone.
+- Not tested on a real phone or a real Quest 3.
+
 ## Next step
+
+0. **Test by the user:** the button "Drill and saw" on the phone, and practice in the headset without rod and box. Needed: does the drill lie well in the hand, are the speeds right, are the words clear?
 
 The whole plan with its nine steps is in `SPEC.md`. The order is:
 
@@ -686,6 +719,11 @@ The cuts with the saw (each step about a minute; the three shots can run side by
     python tools/make_saw.py <folder> shots 0        (then shots 1, shots 2, check, xray)
     node tools/quest_test.js <folder> <folder with node_modules/iwer> saw            (then saw_wrong, saw_calm, saw_normal, saw_pictures; 1 to 3 minutes each)
     python tools/make_saw.py <folder> pictures
+
+The drill and the saw on the page, and practice in the headset (each about a minute, they can run side by side, not more than 4 at once):
+
+    node tools/tool_page.js <folder> wires           (then front, small, sides, layout)
+    node tools/quest_test.js <folder> <folder with node_modules/iwer> practice       (then practice_pictures)
 
 The opening of the wedge (each step under a minute; the shots can run side by side, the checks one after the other):
 

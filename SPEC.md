@@ -30,6 +30,22 @@
 - The front (ascending) cut is parallel to the front cortex of the tibia and complete on the lateral side: it comes out on the lateral side of the tuberosity, and from there the first cut goes on to the hinge (AO teaching video shown by the user). It stops at the first cut on both sides and lies 12 mm behind the front cortex: kept as it is (picture 32).
 - **When the hinge cracks (1 January 2027):** a fault in the cut always breaks it. A good cut is safe up to 11 mm. Above 11 mm it breaks by chance, and the chance rises with each mm. Faults: too little bone left at the hinge (under 3 mm), hinge above 13.3 mm or below the widest part of the fibular head, front or back cortex not cut to the hinge.
 
+## Drill and saw that can be seen (asked for by the user on 2 January 2027)
+
+The user asked where the drill, the K-wires and the saw are, and then: "Add drill and saw". Before, they worked only in the headset, only after Tip, Axis and Box, and no machine was drawn. Now:
+
+- **On the page** (phone or computer): the button "Drill and saw" on `carm.html`.
+- **In the headset without rod and box** ("practice"): the drill is in the right hand from the start. With the real rod nothing has changed.
+
+Chosen by Claude, to be confirmed by the user:
+
+- On the page one tap is 1 mm or 1 deg. Held: 10 mm in a second in and out, 20 mm in a second along the bone.
+- The tool starts in a place that is not good, so that he has to aim. The second wire starts parallel to the first one.
+- In the bone a wire only goes in and out, and a blade moves only in the plane of its cut. In practice in the headset the wire is held like this from 5 mm deep.
+- The words say when the blade is at the wires. In theatre this is felt.
+- While he works on the page, skin, table and C-arm are not drawn, so that the bone can be seen. The X-ray works as before.
+- Only the wire and the blade are on the X-ray, not the machine.
+
 ## Chosen by Claude in step 7, to be confirmed by the user
 
 - **How it opens:** right A until "Wedge". Hold the right trigger to open, 1 mm in a second. Hold right B to close. "Front −" and "Front +" change the front gap by 0.5 mm, the back gap stays.

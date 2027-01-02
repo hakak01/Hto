@@ -10,6 +10,8 @@ import { GuidePins } from './pins.js';
 import { SawCuts } from './saw.js';
 import { drawBox } from './guide.js';
 import { Wedge } from './wedge.js';
+import { Machines } from './machine.js';
+import { HandTool } from './hand.js';
 import { CArm, PRESETS, LIMITS, SID, SOD, DET_R } from './carm.js';
 
 const $ = id => document.getElementById(id), HEIGHT = 1.0;           // height of the joint line above the floor, m
@@ -57,7 +59,7 @@ async function start() {
   const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 20), turn = new OrbitControls(cam, $('room'));
   turn.target.set(0.12, HEIGHT - 0.02, 0.05); cam.position.set(-1.75, HEIGHT + 1.25, 2.1); turn.minDistance = 0.4; turn.maxDistance = 6; turn.update(); turn.saveState();
   let paint = true; turn.addEventListener('change', () => { paint = true; }); turn.addEventListener('start', () => { $('reset').hidden = false; });
-  $('reset').onclick = () => { turn.reset(); $('reset').hidden = true; };
+  $('reset').onclick = () => { if (home.on) { look(home.look); return; } turn.reset(); $('reset').hidden = true; };
   const fit = () => { if (renderer.xr.isPresenting) return; const w = $('room').clientWidth || 1, h = $('room').clientHeight || 1; renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h > 1.2 ? 32 : 2 * THREE.MathUtils.radToDeg(Math.atan(0.40 / Math.min(1.1, w / h))); cam.updateProjectionMatrix(); paint = true; };
   new ResizeObserver(fit).observe($('room'));
   const tags = [[$('head'), new THREE.Vector3(0, HEIGHT, -0.52)], [$('foot'), new THREE.Vector3(0, HEIGHT - 0.02, 0.62)]];
@@ -66,24 +68,66 @@ async function start() {
   /* ---- what the page knows ---- */
   const state = { varus: sent.varus ?? leg.varus.slider.start_deg, live: false, plan: false }, time = {};
   let mr = null, posed = 0, t0 = 0, moved = true, wanted = true, clock = 0, glow = 0, last = 0, shot = null, asked = null, filmed = 0;        // moved: a new shape, so a new X-ray is due. shot: from where the picture on the screen was taken. filmed: the wedge that the CT for the X-ray has
-  const place = (w = wedge.version) => ['orbit', 'tilt', 'wig', 'up', 'head', 'med'].map(k => carm.state[k].toFixed(2)).join() + '/' + carm.mag + '/' + pins.version + '/' + saws.version + '/' + w;
+  const place = (w = wedge.version) => ['orbit', 'tilt', 'wig', 'up', 'head', 'med'].map(k => carm.state[k].toFixed(2)).join() + '/' + carm.mag + '/' + pins.version + '/' + saws.version + '/' + hand.version + '/' + w;
 
-  /* ---- the guide pins: put in with the headset (js/mr.js), seen and checked here too ---- */
+  /* ---- the guide pins: put in here with the finger (js/hand.js) or with the headset (js/mr.js), seen and checked here ---- */
   const pins = new GuidePins(leg, body, window.Pins, () => { drawPlan(); show(); });
   function showPins() {
-    const n = pins.list.length, r = pins.result; $('pins-say').textContent = pins.msg || (r ? '' : n ? '' : 'No pin yet. The pins are put in with the headset.');
+    const n = pins.list.length, r = pins.result; $('pins-say').textContent = pins.msg || (r ? '' : n ? '' : 'No K-wire yet. Press "Drill and saw" above, or use the headset.');
     $('pins-row').hidden = !n; $('pins-n').textContent = pins.title; $('pins-word').textContent = pins.word; $('pins-word').dataset.grade = r?.grade ?? '';
     $('pins-list').replaceChildren(...pins.lines.map(q => { const li = document.createElement('li'); li.textContent = q.text; li.dataset.grade = q.grade; return li; }));
   }
-  /* ---- the two cuts with the saw: made with the headset (js/mr.js), seen and checked here too ---- */
+  /* ---- the two cuts with the saw: made here or with the headset, seen and checked here ---- */
   const saws = new SawCuts(leg, body, pins, window.Saw, () => { drawPlan(); show(); });
   function showSaws() {
-    const n = saws.made, r = saws.result; $('saws-say').textContent = n || saws.msg ? saws.msg : 'No cut yet. The cuts are made with the headset.';
+    const n = saws.made, r = saws.result; $('saws-say').textContent = n || saws.msg ? saws.msg : 'No cut yet. Press "Drill and saw" above, or use the headset.';
     $('saws-row').hidden = !n; $('saws-n').textContent = saws.title; $('saws-word').textContent = saws.word; $('saws-word').dataset.grade = r?.grade ?? ''; $('saws-map').hidden = !r; if (r) $('saws-map').firstElementChild.getContext('2d').drawImage(saws.map, 0, 0);
     $('saws-list').replaceChildren(...saws.lines.map(q => { const li = document.createElement('li'); li.textContent = q.text; li.dataset.grade = q.grade; return li; }));
   }
   $('saws-check').onclick = () => saws.check(); $('saws-out').onclick = () => { saws.undo(); if (state.live) wanted = true; };
   $('pins-check').onclick = () => pins.check(); $('pins-out').onclick = () => { pins.takeOut(); if (state.live) wanted = true; };
+
+  /* ---- the drill and the saw on the page, for a finger or a mouse ---- */
+  const machines = new Machines(body), hand = new HandTool(pins, saws, machines, () => showTool()), home = {};
+  const spot = p => body.root.localToWorld(new THREE.Vector3(...p));
+  // from where he looks, m from the middle of the picture: medial, front, foot (axes of the room)
+  const LOOK = { side: [0.48, 0.40, 0.44], medial: [0.74, 0.14, 0.10], front: [0.06, 0.76, 0.02], foot: [0.26, 0.16, 0.70] };
+  function look(k) { turn.target.copy(spot([34, 0, -42])); cam.position.copy(turn.target).add(new THREE.Vector3(...LOOK[k]).multiplyScalar(0.62)); turn.update(); for (const n in LOOK) $('look-' + n).setAttribute('aria-pressed', n === k); home.look = k; $('reset').hidden = true; paint = true; }
+  /** work: the bone is seen alone and near, without skin and C-arm */
+  function work(on) {
+    if (on === !!home.on) return; home.on = on; document.body.classList.toggle('work', on); $('tools').hidden = !on; $('work').setAttribute('aria-pressed', on); body.skinMat.visible = carm.root.visible = !on; room[1].visible = !on; for (const k of ['head', 'foot']) $(k).hidden = on;          // room[1]: the table. It would hide the bone from behind
+    if (on) { Object.assign(home, { pos: cam.position.clone(), target: turn.target.clone() }); look('side'); hand.take(pins.full ? 'flat' : 'drill'); scrollTo({ top: $('stage').offsetTop }); }
+    else { hand.put(); cam.position.copy(home.pos); turn.target.copy(home.target); turn.update(); $('reset').hidden = true; }
+    fit(); show();
+  }
+  function showTool() {
+    if (!home.on) return; const k = hand.kind; for (const n of ['drill', 'flat', 'front']) $('take-' + n).setAttribute('aria-pressed', n === k);
+    $('tool-say').textContent = hand.msg; $('tool-far').textContent = hand.far; $('tool-far').dataset.grade = hand.grade;
+    for (const b of document.querySelectorAll('[data-do]')) b.disabled = !hand.can(b.dataset.do); $('tool-roll').hidden = k === 'drill' || !k; $('tool-moves').hidden = !k; $('tool-push').textContent = k === 'drill' ? 'Drill in (hold)' : 'Saw in (hold)';
+    for (const b of document.querySelectorAll('[data-do=roll]')) b.textContent = k === 'front' ? (b.dataset.way > 0 ? 'Top to back' : 'Top to front') : b.dataset.way > 0 ? 'Back to foot' : 'Back to knee';
+    $('tool-leave').hidden = k !== 'drill'; $('tool-out').hidden = !(k === 'drill' || !k ? pins.list.length : saws.cuts[k]); $('tool-out').textContent = k === 'drill' || !k ? 'Take one out' : 'Undo this cut';
+    const wires = k === 'drill' || !k && !saws.made, some = wires ? pins.list.length : saws.made; $('tool-check').hidden = !some; $('tool-check').textContent = wires ? 'Check wires' : 'Check cuts'; $('tool-check').dataset.what = wires ? 'pins' : 'saws'; paint = true;
+  }
+  $('work').onclick = () => work(!home.on); $('tool-done').onclick = () => work(false);
+  for (const n of ['drill', 'flat', 'front']) $('take-' + n).onclick = () => { hand.take(n); show(); };
+  for (const n in LOOK) $('look-' + n).onclick = () => look(n);
+  for (const b of document.querySelectorAll('[data-do]')) {
+    const go = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); hand.press(b.dataset.do, +b.dataset.way); }, stop = () => hand.release(); b.addEventListener('pointerdown', go); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, stop); b.oncontextmenu = e => e.preventDefault();
+    b.onclick = e => { if (!e.detail) { hand.step(b.dataset.do, +b.dataset.way); } };                                                    // the keyboard: one step
+  }
+  addEventListener('blur', () => hand.release());
+  $('tool-leave').onclick = () => { hand.leave(); if (state.live) wanted = true; show(); };
+  $('tool-out').onclick = () => { const wire = hand.kind === 'drill' || !hand.kind; if (wire) pins.takeOut(); else saws.undo(); if (!hand.kind) hand.take('drill'); if (state.live) wanted = true; show(); };
+  $('tool-check').onclick = () => { const k = $('tool-check').dataset.what; (k === 'pins' ? pins : saws).check(); const at = $(k), low = getComputedStyle($('stage')).position === 'sticky' ? $('stage').offsetHeight : 0; scrollBy({ top: at.getBoundingClientRect().top - low - 6, behavior: 'smooth' }); };
+  { // a finger on the tool moves the tool, a finger beside it turns the picture
+    const on = p => { const q = spot(p).project(cam), c = $('room'); return [(q.x + 1) / 2 * c.clientWidth, (1 - q.y) / 2 * c.clientHeight]; }; let at = null;
+    $('view').addEventListener('pointerdown', e => {
+      if (!hand.pose || at || e.target !== $('room')) return; const r = $('room').getBoundingClientRect(), m = [e.clientX - r.left, e.clientY - r.top], { tip, dir } = hand.pose, a = on(tip), b = on(tip.map((v, i) => v - 250 * dir[i])), l = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1, f = Math.min(1, Math.max(0, ((m[0] - a[0]) * (b[0] - a[0]) + (m[1] - a[1]) * (b[1] - a[1])) / l));
+      if (Math.hypot(a[0] + f * (b[0] - a[0]) - m[0], a[1] + f * (b[1] - a[1]) - m[1]) > 26) return; e.stopPropagation(); e.preventDefault(); at = { id: e.pointerId, x: e.clientX, y: e.clientY }; $('room').setPointerCapture?.(e.pointerId);
+    }, true);
+    $('view').addEventListener('pointermove', e => { if (!at || e.pointerId !== at.id) return; e.stopPropagation(); if (hand.pose) hand.drag([e.clientX - at.x, e.clientY - at.y], on); at.x = e.clientX; at.y = e.clientY; }, true);
+    for (const n of ['pointerup', 'pointercancel']) $('view').addEventListener(n, e => { if (at && e.pointerId === at.id) { at = null; e.stopPropagation(); } }, true);
+  }
 
   /* ---- the opening of the wedge: here with the sliders, in the headset with the trigger ---- */
   const wedge = new Wedge(leg, body, pins, saws, window.Open, () => { drawPlan(); show(); }); wedge.target = sent.target ?? wedge.target;
@@ -114,7 +158,7 @@ async function start() {
     $('zoom').textContent = `Zoom ${carm.mag}×`;
     const busy = moved || leg.job, old = shot && shot.place !== place() && !state.live;
     $('note').textContent = busy ? 'Working' : old ? 'Old picture' : state.live ? 'Live' : ''; $('note').className = busy ? 'busy' : old ? 'old' : 'live'; $('shoot').className = old && !busy ? 'due' : '';
-    ray.scale.set(DET_R / carm.mag, 1, DET_R / carm.mag); showPins(); showSaws(); showSent(); paint = true; mr?.changed();
+    ray.scale.set(DET_R / carm.mag, 1, DET_R / carm.mag); showPins(); showSaws(); showSent(); showTool(); paint = true; mr?.changed();
   };
 
   /* ---- the plan on the X-ray: lines in space, seen from the tube, on the picture that is on the screen ---- */
@@ -152,8 +196,8 @@ async function start() {
   const later = () => { clearTimeout(clock); clock = setTimeout(() => { clock = 0; moved = true; show(); }, 180); };                               // the X-ray waits until the slider stands still
   const reshape = (k, v) => {                                                                                                          // a new varus closes the bone again, as on index.html. The bone in the room opens at once
     const el = $(k), to = Math.min(+el.max, Math.max(+el.min, Math.round(v * 10) / 10));
-    if (k === 'varus') { state.varus = to; if (wedge.open) { wedge.to(0, state.plan); } show(); later(); return; }
-    if (leg.state.varus !== state.varus) newVarus();
+    if (k === 'varus') { hand.put(); state.varus = to; if (wedge.open) { wedge.to(0, state.plan); } show(); later(); return; }
+    if (leg.state.varus !== state.varus) newVarus(); if (to) hand.put();
     if (k === 'gap') { if (to && !wedge.own) pins.clear('The leg was changed, so the pins are out'); if (wedge.to(to, state.plan)) later(); } else if (wedge.front(to, state.plan)) later();
     body.showPlan(state.plan);
   };
@@ -167,7 +211,7 @@ async function start() {
   $('plan').onclick = () => { state.plan = !state.plan; if (state.plan && !body.plan && !moved && !leg.job) { body.update(true); if (shot) shot.plan = body.plan; } body.showPlan(state.plan); drawPlan(); show(); };
 
   /* ---- the headset view (js/mr.js) uses all of this ---- */
-  const app = window.carmPage = { leg, body, pins, saws, wedge, drr, carm, state, time, beam, THREE, renderer, scene, cam, turn, limb, joint, room, fit, onFilm, pictures: 0, shoot: () => { wanted = true; }, get shot() { return shot; }, get idle() { return !clock && !moved && !wanted && !leg.job && !drr.busy && !carm.anim; } };       // also for the checks in tools/
+  const app = window.carmPage = { leg, body, pins, saws, wedge, hand, machines, work, drr, carm, state, time, beam, THREE, renderer, scene, cam, turn, limb, joint, room, fit, onFilm, pictures: 0, shoot: () => { wanted = true; }, get shot() { return shot; }, get idle() { return !clock && !moved && !wanted && !leg.job && !drr.busy && !carm.anim; } };       // also for the checks in tools/
 
   const film = () => { filmed = wedge.version; leg.film(); };
   const loop = now => {
@@ -186,7 +230,8 @@ async function start() {
     drr.tick();
     if (glow > 0) { glow -= dt; paint = true; } ray.material.opacity = glow > 0 ? 0.4 : renderer.xr.isPresenting ? 0 : 0.12;          // in the headset the field is seen only while the X-ray is on
     if (renderer.xr.isPresenting) { mr.update(dt); if (carm.version !== posed) { posed = carm.version; if (state.live) wanted = true; show(); } renderer.render(scene, cam); }          // moved by hand
-    else if (paint) { paint = false; renderer.render(scene, cam); tag(); }
+    else if (hand.update(dt) && (paint = true) && state.live && hand.version !== home.seen) { home.seen = hand.version; wanted = true; }
+    if (!renderer.xr.isPresenting && paint) { paint = false; renderer.render(scene, cam); tag(); }
   };
   fit(); show(); renderer.setAnimationLoop(loop);
   import('./mr.js').then(m => m.setupHeadset(app)).then(got => { mr = app.mr = got; document.body.dataset.mr = got ? 'ready' : 'no'; $('mr-note').textContent = ''; }).catch(e => { $('mr').onclick = () => { $('mr-note').textContent = 'The headset view could not be loaded: ' + e.message; }; console.error(e); });
