@@ -12,6 +12,7 @@ import { drawBox } from './guide.js';
 import { Wedge } from './wedge.js';
 import { Machines } from './machine.js';
 import { HandTool } from './hand.js';
+import { ToolSound } from './sound.js';
 import { CArm, PRESETS, LIMITS, SID, SOD, DET_R } from './carm.js';
 
 const $ = id => document.getElementById(id), HEIGHT = 1.0;           // height of the joint line above the floor, m
@@ -89,14 +90,29 @@ async function start() {
 
   /* ---- the drill and the saw on the page, for a finger or a mouse ---- */
   const machines = new Machines(body), hand = new HandTool(pins, saws, machines, () => showTool()), home = {};
+  /* ---- the noise of the machine, here and in the headset: how hard the bone is where the tip is. Cortex 3 mm thick on the near side and 3 mm before the far side, softer bone between them ---- */
+  const sound = new ToolSound(), ear = { hard: 0, wait: 0 };
+  function noise(dt) {
+    const far = renderer.xr.isPresenting, runs = far ? mr.runs : hand.runs, kind = !runs ? null : saws.sawing ? 'saw' : 'drill', live = kind === 'saw' ? saws.live : pins.live;
+    if (!kind) ear.wait = ear.hard = 0; else if ((ear.wait -= dt) < 0) { ear.wait = 0.1; const p = live && pins.path(live), { depth: d, rest: r } = p || {}; ear.hard = !p || d <= 0 ? (kind === 'saw' && saws.cuts[saws.tool] && p && d > -2 ? 0.5 : 0) : r < -1 ? 0.35 : d < 3 || r < 3 ? 1 : 0.55; }
+    sound.run(kind, ear.hard);
+  }
+  const showSound = () => { for (const e of document.querySelectorAll('.sound')) { e.textContent = `Sound: ${sound.on ? 'on' : 'off'}`; e.setAttribute('aria-pressed', sound.on); } mr?.changed(); };
+  for (const e of document.querySelectorAll('.sound')) e.onclick = () => { sound.toggle(); showSound(); };
+
+  /* ---- the skin: none, seen through (ghost), solid, or already cut with the bone exposed (js/wound.js) ---- */
+  const SKINS = { off: 'No skin', ghost: 'Ghost', solid: 'Skin', wound: 'Open wound' };
+  function setSkin(k, clear) { body.showSkin(k, clear); for (const n in SKINS) $('skin-' + n).setAttribute('aria-pressed', n === k); paint = true; }
+  for (const n in SKINS) $('skin-' + n).onclick = () => { setSkin(n); if (home.on && n === 'wound') look('wound'); };
   const spot = p => body.root.localToWorld(new THREE.Vector3(...p));
   // from where he looks, m from the middle of the picture: medial, front, foot (axes of the room)
-  const LOOK = { side: [0.48, 0.40, 0.44], medial: [0.74, 0.14, 0.10], front: [0.06, 0.76, 0.02], foot: [0.26, 0.16, 0.70] };
+  const LOOK = { side: [0.48, 0.40, 0.44], medial: [0.74, 0.14, 0.10], front: [0.06, 0.76, 0.02], foot: [0.26, 0.16, 0.70], wound: [0.50, 0.32, 0.03] };          // wound: as the surgeon looks into it
   function look(k) { turn.target.copy(spot([34, 0, -42])); cam.position.copy(turn.target).add(new THREE.Vector3(...LOOK[k]).multiplyScalar(0.62)); turn.update(); for (const n in LOOK) $('look-' + n).setAttribute('aria-pressed', n === k); home.look = k; $('reset').hidden = true; paint = true; }
   /** work: the bone is seen alone and near, without skin and C-arm */
   function work(on) {
-    if (on === !!home.on) return; home.on = on; document.body.classList.toggle('work', on); $('tools').hidden = !on; $('work').setAttribute('aria-pressed', on); body.skinMat.visible = carm.root.visible = !on; room[1].visible = !on; for (const k of ['head', 'foot']) $(k).hidden = on;          // room[1]: the table. It would hide the bone from behind
-    if (on) { Object.assign(home, { pos: cam.position.clone(), target: turn.target.clone() }); look('side'); hand.take(pins.full ? 'flat' : 'drill'); scrollTo({ top: $('stage').offsetTop }); }
+    if (on === !!home.on) return; home.on = on; document.body.classList.toggle('work', on); $('tools').hidden = !on; $('work').setAttribute('aria-pressed', on); carm.root.visible = !on; room[1].visible = !on; for (const k of ['head', 'foot']) $(k).hidden = on;          // room[1]: the table. It would hide the bone from behind
+    if (on) { home.skin = body.skinKind; if (home.skin !== 'wound') setSkin('off'); } else if (body.skinKind === 'off') setSkin(home.skin);          // the skin would hide the bone. What he chooses himself stays
+    if (on) { Object.assign(home, { pos: cam.position.clone(), target: turn.target.clone() }); look(body.skinKind === 'wound' ? 'wound' : 'side'); hand.take(pins.full ? 'flat' : 'drill'); scrollTo({ top: $('stage').offsetTop }); }
     else { hand.put(); cam.position.copy(home.pos); turn.target.copy(home.target); turn.update(); $('reset').hidden = true; }
     fit(); show();
   }
@@ -211,7 +227,7 @@ async function start() {
   $('plan').onclick = () => { state.plan = !state.plan; if (state.plan && !body.plan && !moved && !leg.job) { body.update(true); if (shot) shot.plan = body.plan; } body.showPlan(state.plan); drawPlan(); show(); };
 
   /* ---- the headset view (js/mr.js) uses all of this ---- */
-  const app = window.carmPage = { leg, body, pins, saws, wedge, hand, machines, work, drr, carm, state, time, beam, THREE, renderer, scene, cam, turn, limb, joint, room, fit, onFilm, pictures: 0, shoot: () => { wanted = true; }, get shot() { return shot; }, get idle() { return !clock && !moved && !wanted && !leg.job && !drr.busy && !carm.anim; } };       // also for the checks in tools/
+  const app = window.carmPage = { leg, body, pins, saws, wedge, hand, machines, work, sound, showSound, setSkin, drr, carm, state, time, beam, THREE, renderer, scene, cam, turn, limb, joint, room, fit, onFilm, pictures: 0, shoot: () => { wanted = true; }, get shot() { return shot; }, get idle() { return !clock && !moved && !wanted && !leg.job && !drr.busy && !carm.anim; } };       // also for the checks in tools/
 
   const film = () => { filmed = wedge.version; leg.film(); };
   const loop = now => {
@@ -231,9 +247,10 @@ async function start() {
     if (glow > 0) { glow -= dt; paint = true; } ray.material.opacity = glow > 0 ? 0.4 : renderer.xr.isPresenting ? 0 : 0.12;          // in the headset the field is seen only while the X-ray is on
     if (renderer.xr.isPresenting) { mr.update(dt); if (carm.version !== posed) { posed = carm.version; if (state.live) wanted = true; show(); } renderer.render(scene, cam); }          // moved by hand
     else if (hand.update(dt) && (paint = true) && state.live && hand.version !== home.seen) { home.seen = hand.version; wanted = true; }
+    noise(dt);
     if (!renderer.xr.isPresenting && paint) { paint = false; renderer.render(scene, cam); tag(); }
   };
-  fit(); show(); renderer.setAnimationLoop(loop);
+  setSkin('ghost'); showSound(); fit(); show(); renderer.setAnimationLoop(loop);
   import('./mr.js').then(m => m.setupHeadset(app)).then(got => { mr = app.mr = got; document.body.dataset.mr = got ? 'ready' : 'no'; $('mr-note').textContent = ''; }).catch(e => { $('mr').onclick = () => { $('mr-note').textContent = 'The headset view could not be loaded: ' + e.message; }; console.error(e); });
 }
 

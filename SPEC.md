@@ -35,7 +35,7 @@
 The user asked where the drill, the K-wires and the saw are, and then: "Add drill and saw". Before, they worked only in the headset, only after Tip, Axis and Box, and no machine was drawn. Now:
 
 - **On the page** (phone or computer): the button "Drill and saw" on `carm.html`.
-- **In the headset without rod and box** ("practice"): the drill is in the right hand from the start. With the real rod nothing has changed.
+- **In the headset without rod and box** ("practice"): the drill is in the right hand from the start. With the real rod see the next part.
 
 Chosen by Claude, to be confirmed by the user:
 
@@ -45,6 +45,22 @@ Chosen by Claude, to be confirmed by the user:
 - The words say when the blade is at the wires. In theatre this is felt.
 - While he works on the page, skin, table and C-arm are not drawn, so that the bone can be seen. The X-ray works as before.
 - Only the wire and the blade are on the X-ray, not the machine.
+
+## Wire and blade on the real rod, noise, open wound (asked for by the user on 2 January 2027)
+
+- **The K-wire and the saw blade lie on the real rod** all the time, as soon as Tip and Axis are done, not only while he drills. This works without the box too: then the leg floats in the room ("Leg to me").
+- **The drill and the saw make noise.** Button "Sound".
+- **"Open wound"** is the fourth choice beside no skin, ghost and skin: the incision is already made and the bone is exposed, after a photo that the user sent.
+
+Chosen by Claude, to be confirmed by the user:
+
+- With the real rod only the wire or the blade is drawn, not the body of the machine, because it would hide his hand.
+- When two wires are in, a third one is still seen on the rod, but it is not on the X-ray and cannot be drilled in.
+- When the blade is in its cut, it stays in the plane of the cut. If the hand leaves this plane, the blade no longer lies exactly on the rod (as before: up to 8 mm or 15 deg, then nothing is sawn).
+- The noise is made by the computer, not recorded. It is deeper in the bone, and deepest in the cortex.
+- The photo shows a left knee. Here the same wound is on the right knee, so it is the mirror image.
+- More bone is free than in the photo, so that the start of both cuts can be seen. The wound is 89 mm long and 60 mm wide, held open by two retractors.
+- Fat, fibres and retractors are painted. They are not in the CT, they do not bleed, and the blade does not cut them. The wound is not on the X-ray and changes no check.
 
 ## Chosen by Claude in step 7, to be confirmed by the user
 

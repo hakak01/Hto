@@ -65,7 +65,7 @@ export class SawCuts {
         this.say(k === 'front' ? 'The blade is in the bone' : c.on ? `The blade lies on the pin${c.on > 1 ? 's' : ''}` : c.pins ? 'The blade is NOT on the pins' : 'Free cut, without pins');
       }
     }
-    if (!c) { this.hold(q, this.on ? 1 : 0); this.stand = null; return feel; }
+    if (!c) { this.hold(b, this.on ? 1 : 0); this.stand = null; return feel; }
     const at = rules.lay(c, q), lost = at.off > rule.lost_mm || at.deg > rule.lost_deg;
     if (lost) { this.from = null; this.stand = null; this.hold(q, this.on ? 2 : 0); if (this.on && !/^Out/.test(this.msg)) this.say('Out of the cut. Go back, or undo it'); return feel; }
     if (this.on && /^Out/.test(this.msg)) this.say('Back in the cut');

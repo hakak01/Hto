@@ -23,10 +23,11 @@ export class GuidePins {
     this.mesh.forEach((m, i) => put(m, !this.open && this.list[i])); put(this.liveMesh, this.live);          // the pins are taken out before the wedge is opened, and come back when it is closed
   }
   /** steel for the X-ray, knee frame */
-  steel() { const k = p => new THREE.Vector3(p[0], -p[1], -p[2]); return [...(this.open ? [] : this.list), this.live].filter(Boolean).map(({ tip, dir }) => ({ a: k(tip), b: k(tip.map((v, i) => v - this.rule.length_mm * dir[i])), r: this.rule.thick_mm / 2 })); }
+  steel() { const k = p => new THREE.Vector3(p[0], -p[1], -p[2]); return [...(this.open ? [] : this.list), this.idle ? null : this.live].filter(Boolean).map(({ tip, dir }) => ({ a: k(tip), b: k(tip.map((v, i) => v - this.rule.length_mm * dir[i])), r: this.rule.thick_mm / 2 })); }
 
   update(msg) { this.version++; this.result = null; this.msg = msg; this.draw(); this.changed(); }
-  hold(pin) { this.live = pin; this.draw(); }
+  /** the wire in the hand. idle: it is only seen on the rod and cannot be used now, so it is not on the X-ray */
+  hold(pin, idle = false) { this.live = pin; this.idle = idle; this.draw(); }
   /** a pin goes in, or not: then the words say why. Returns true or false */
   add(pin) {
     this.live = null; const p = pin && !this.full && !this.open && this.path(pin), n = this.list.length;

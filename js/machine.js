@@ -1,5 +1,5 @@
 // The drill and the saw as machines that he can see: a body, a chuck or a blade holder, a handle. Only to look at: the K-wire and the blade are those of js/pins.js and js/saw.js, in their true size.
-// Used on the page (js/hand.js) and in the headset when there is no real rod (js/mr.js). With a real rod nothing is drawn, because then the real thing is in the hand.
+// Used on the page (js/hand.js) and in the headset when there is no real rod (js/mr.js). With a real rod the machine is not drawn, only the wire or the blade, and these lie on the rod.
 import * as THREE from 'three';
 
 /** where the hand holds the machine, m: how far the tip is in front of the controller, and how far above it */

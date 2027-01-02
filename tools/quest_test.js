@@ -1,11 +1,12 @@
 /* Test of the headset view of carm.html on a simulated Meta Quest 3 (iwer, made by Meta: npm install iwer, in a folder outside this repo).
-   node tools/quest_test.js <folder> <folder with node_modules/iwer> exact|corners|noise|hands|panel|again|places|pins|drill_calm|drill_normal|drill_bad|saw|saw_wrong|saw_calm|saw_normal|wedge|practice|practice_pictures|pictures|box_pictures|pin_pictures|saw_pictures|wedge_pictures
+   node tools/quest_test.js <folder> <folder with node_modules/iwer> exact|corners|noise|hands|panel|again|places|pins|drill_calm|drill_normal|drill_bad|saw|saw_wrong|saw_calm|saw_normal|wedge|rod|rod_pictures|practice|practice_pictures|pictures|box_pictures|pin_pictures|saw_pictures|wedge_pictures
    After the name of the test an address can follow, as index.html makes it: '?start=45&high=21&wide=5'. Then the same test runs with this plan.
    The test plays a surgeon with a rod and a box whose size and place are known exactly, does Tip, Axis and Box with the triggers and the panel, and measures how far the page is from the truth.
    exact: perfect tracking, so any error is an error of the code. noise: shaking tracking and corners that are touched 1 to 2 mm wrong. hands: the C-arm by hand, the sticks, leaving the headset. panel: every button of the panel.
    pins: the guide pins with a perfect hand, wrong use, buttons. drill_...: the guide pins with a calm, a normal and a bad hand, six times each.
    saw: the two cuts with a perfect hand, buttons, leaving the headset. saw_wrong: wrong cuts and wrong use. saw_calm, saw_normal: the pins and both cuts with a calm and a normal hand.
    corners: the four corners of the box in all 24 orders, wrong corners, taking one back, other places of the head.
+   rod: the wire and the blade lie on the real rod, with and without the box, and the noise. rod_pictures: pictures of it, and of the open wound.
    practice: without rod and box, the drill and the saw are only drawn.
    crack: the hinge breaks while the trigger is held. crack_pictures: pictures of it.
    wedge: the opening with the trigger, front gap, check, wrong use, short cuts, leaving the headset.

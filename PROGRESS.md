@@ -618,7 +618,7 @@ Limits:
 On 2 January 2027 the user asked where the drill, the K-wires and the saw are. They worked only in the headset, they stayed hidden until Tip, Axis and Box were done, and no machine was drawn. Now there are two more ways. Pins, cuts, checks and limits are the same as before (`app/pins.js`, `app/saw.js`): nothing was changed there.
 
 1. **On the page:** the orange button "Drill and saw" at the top of `carm.html`. Move and aim with the buttons (one tap 1 mm or 1 deg, hold to go on) or pull the tool with a finger. Hold "Drill in" or "Saw in". "Leave wire in", "Check wires", "Check cuts", "Undo this cut".
-2. **In the headset without rod and box ("practice"):** if no rod and box are saved, the drill is in the right hand from the start and the leg floats in the room. The button "Rod" changes between practice and the real rod; Tip, Axis and Box go to the real rod by themselves. "Leg to me" brings the leg to where he stands.
+2. **In the headset without rod and box ("practice"):** if no rod and box are saved, the drill is in the right hand from the start and the leg floats in the room. The button "Rod" changes between the drawn machine ("none") and the real rod; Tip, Axis and Box go to the real rod by themselves. "Leg to me" brings the leg to where he stands.
 
 | File | What it is |
 |---|---|
@@ -644,7 +644,44 @@ Limits:
 - Without the box he does not feel the bone.
 - Not tested on a real phone or a real Quest 3.
 
+## Wire and blade on the real rod, noise, open wound: built, waits for the test on the real Quest
+
+On 2 January 2027 the user asked for four things: the K-wires on his real rod, the saw blade on his real rod, noise, and a leg with the incision already made and the bone exposed (he sent a photo).
+
+**Why the wire was not on his rod before.** With a measured rod the wire was drawn only while the trigger was held, and only after Box. Without a box the page took the "practice" tools, which lie at a fixed place from the controller, not on the rod. Now wire and blade lie on the rod as soon as Tip and Axis are done. The yellow ball and line disappear then, and come back for "Tune".
+
+- The button "Rod" says "real" or "none". "Leg to me" makes the leg float, and the real rod goes on working. Box puts the leg into the box.
+- While he drills, the wire is drawn where the rod is now. The wire that stays in the bone is still the mean of the last moment before the trigger is let go.
+- **If wire and rod do not lie on each other on the real Quest,** Tip or Axis is not exact: do them again, or use "Tune" and the right stick.
+
+| File | What it is |
+|---|---|
+| `js/mr.js` | `machine()`: what is in the hand. `rodded()`, `changeRod()`: real rod or not |
+| `js/sound.js` | The noise, made from simple waves |
+| `js/wound.js` | The open wound: edge on the skin, floor on the tibia, retractors, marks of the pen |
+| `js/leg-3d.js` | `showSkin()`: no skin, ghost, skin, wound |
+
+| Check (pictures 59 to 61) | Result |
+|---|---|
+| Wire and both blades against the true rod in the simulated headset, without and with the box, 5 places of the hand each, trigger not held | tip, a place 100 mm behind it, and direction: 0.00 mm, 0.00 deg |
+| Trigger held, hand moves 5 mm from picture to picture | wire 0.00 mm behind the rod |
+| A wire drilled with the real rod into the floating leg | 0.00 mm, 0.00 deg from where it was held |
+| Edge of the wound against the skin, worked out again from the drawn triangles, varus 0.4, 6, 12 | at most 0.48 mm; with a 9 mm wedge 0.76 mm |
+| Is the bone free, seen from where the surgeon looks? Start line of the flat cut, 5 mm above and 8 mm below it, 20 places, at each varus | 20 of 20 |
+| The X-ray with and without the wound | no difference beyond the noise of the picture |
+| The noise, worked out as numbers | drill: main tone 165 Hz in the air, 116 Hz in the cortex. Saw: 230 and 193 Hz. Nothing is too loud for the speaker. Starts and stops with the tool |
+| All tests of the headset (19), the page (11) and the plan that goes along (2) made again | no fault at the end. One fault was found and repaired on the way: the blade did not go away when the test hid the rod |
+
+Limits:
+
+- **0.00 mm is the error of the code only.** On the real Quest the error of Tip, Axis and of the tracking is added (tables above: with calm hands 0.02 mm and 0.04 deg, with normal hands 0.12 mm and 0.20 deg, both only simulated). It was not tested on a real Quest 3.
+- **Claude cannot hear.** The noise was checked as numbers, not by ear.
+- The wound is painted after one photo. Its anatomy was not checked against a textbook.
+- With a large wedge the fibres behind the cut are stretched, not torn.
+
 ## Next step
+
+00. **Test by the user:** do wire and blade lie on the real rod (how many mm off at the tip, and at the hand)? Is the noise right, or too loud? Does the wound look right, and is enough bone free?
 
 0. **Test by the user:** the button "Drill and saw" on the phone, and practice in the headset without rod and box. Needed: does the drill lie well in the hand, are the speeds right, are the words clear?
 
@@ -722,8 +759,8 @@ The cuts with the saw (each step about a minute; the three shots can run side by
 
 The drill and the saw on the page, and practice in the headset (each about a minute, they can run side by side, not more than 4 at once):
 
-    node tools/tool_page.js <folder> wires           (then front, small, sides, layout)
-    node tools/quest_test.js <folder> <folder with node_modules/iwer> practice       (then practice_pictures)
+    node tools/tool_page.js <folder> wires           (then front, small, sides, wound, layout)
+    node tools/quest_test.js <folder> <folder with node_modules/iwer> practice       (then practice_pictures, rod, rod_pictures)
 
 The opening of the wedge (each step under a minute; the shots can run side by side, the checks one after the other):
 

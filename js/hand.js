@@ -11,8 +11,10 @@ const STEEP = Math.cos(THREE.MathUtils.degToRad(50)), BITE = 12;                
 
 export class HandTool {
   /** changed(): new words or buttons to show */
-  constructor(pins, saws, machines, changed) { Object.assign(this, { pins, saws, machines, changed, kind: null, pose: null, held: null, rest: 9, work: 9, seen: -1, far: '', grade: '', went: 0, had: null, msg: '', version: 0, hint: '' }); }
+  constructor(pins, saws, machines, changed) { Object.assign(this, { pins, saws, machines, changed, kind: null, pose: null, held: null, rest: 9, work: 9, seen: -1, far: '', grade: '', went: 0, had: null, msg: '', version: 0, hint: '', ran: 9 }); }
 
+  /** does the machine run? For the noise */
+  get runs() { return !!this.kind && (this.kind === 'drill' ? this.ran < 0.2 : this.saws.on); }
   get cut() { return this.kind in this.saws.cuts ? this.saws.cuts[this.kind] : null; }
   /** how the wire, or the middle of the blade, lies to the bone */
   get path() { const p = this.pose; if (!p) return null; const at = [...p.tip, ...p.dir].join(); if (this.at !== at) { this.at = at; this.way = this.pins.path(p); } return this.way; }
@@ -50,7 +52,7 @@ export class HandTool {
   /** moves or turns the tool by q mm or deg. Above 0: in, to the knee, to the back; roll: the back edge to the foot (flat cut), the upper edge to the back (front cut) */
   step(k, q) {
     if (!this.can(k) || !q) return; const p = this.pose, c = this.cut, was = { ...p };
-    if (k === 'push') this.push(q);
+    if (k === 'push') { this.push(q); this.ran = 0; }
     else if (k === 'roll') { const way = cross(p.dir, p.wide), s = this.kind === 'flat' ? -way[2] * p.wide[1] : way[1] * p.wide[2]; p.wide = turned(p.wide, p.dir, q * Math.sign(s)); this.near(); }          // way: where the edge goes when the blade turns
     else {
       const to = k.endsWith('nee') ? KNEE : BACK;
@@ -91,7 +93,7 @@ export class HandTool {
     if (!this.kind) return false; const { saws, pins, kind } = this;
     if (saws.open) { this.put(); this.msg = 'The wedge is open. Close it before you drill or saw'; this.changed(); return true; }
     if (kind !== 'drill' && this.had && !this.cut) { this.fresh(); this.msg = 'The cut is undone. Aim again'; this.changed(); }
-    const h = this.held; if (h) { h.t += dt; if (h.t > 0.3) this.step(h.k, h.sign * RATE[h.k] * dt); }
+    this.ran += dt; const h = this.held; if (h) { h.t += dt; if (h.t > 0.3) this.step(h.k, h.sign * RATE[h.k] * dt); }
     this.rest += dt; this.work += dt; if (this.rest > 0.6) return false;
     if (kind === 'drill') { const p = this.pose; pins.hold(p); this.machines.show(kind, p, [0.15, 1, -0.35]); }
     else {

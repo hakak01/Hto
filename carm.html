@@ -42,6 +42,7 @@
   #pins-word, #saws-word, #wedge-word { font-size: 22px; font-weight: 700; } #pins-word:empty, #pins-say:empty, #saws-word:empty, #saws-say:empty, #wedge-word:empty, #wedge-say:empty { display: none; } #pins-row[hidden], #saws-row[hidden], #wedge .row[hidden] { display: none; }
   #saws-map canvas, #wedge-map canvas { display: block; width: calc(100% - 24px); max-width: 480px; margin: 6px 12px; border-radius: 8px; }
   p { margin: 10px 12px 0; color: #a9b8c0; font-size: 14px; }
+  #skins .row { padding-top: 6px; gap: 6px; } #skins button { font-size: 14px; }
   #work { font-weight: 700; background: #b5651d; border-color: #e8a25f; } #work[aria-pressed=true] { background: #7a4413; }
   #tools[hidden], #tools [hidden] { display: none; } #tools .row { margin-top: 6px; align-items: center; } #tools .row span { width: 52px; font-size: 13px; line-height: 1.1; color: #a9b8c0; } #tools .row button { font-size: 14px; white-space: normal; line-height: 1.1; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } #tools [data-do] { touch-action: none; }
   #tool-say { color: #ffe08a; font-size: 15px; margin: 8px 12px 0; min-height: 40px; } #tool-far { font-size: 17px; font-weight: 700; margin: 0 12px; } #tool-far:empty { display: none; } #tool-push { font-weight: 700; background: #b5651d; border-color: #e8a25f; flex-grow: 2; }
@@ -74,6 +75,7 @@
     <div class="row"><button id="AP">AP</button><button id="LAT">Lateral</button><button id="zoom">Zoom 1×</button></div>
     <div class="row"><button id="shoot">X-ray</button><button id="live" aria-pressed="false">Live</button><button id="plan" aria-pressed="false">Show plan</button></div>
   </div>
+  <section id="skins"><div class="row"><button id="skin-off">No skin</button><button id="skin-ghost">Ghost</button><button id="skin-solid">Skin</button><button id="skin-wound">Open wound</button></div></section>
   <section id="tools" hidden><h2>Drill and saw</h2>
     <div class="row"><button id="take-drill" aria-pressed="false">Drill, K-wire</button><button id="take-flat" aria-pressed="false">Saw: flat cut</button><button id="take-front" aria-pressed="false">Saw: front cut</button></div>
     <p id="tool-say" role="status"></p><p id="tool-far"></p>
@@ -83,8 +85,8 @@
       <div class="row"><span>Aim</span><button data-do="aimKnee" data-way="1">To knee</button><button data-do="aimKnee" data-way="-1">To foot</button><button data-do="aimBack" data-way="-1">To front</button><button data-do="aimBack" data-way="1">To back</button></div>
       <div class="row" id="tool-roll"><span>Turn blade</span><button data-do="roll" data-way="-1">Back to knee</button><button data-do="roll" data-way="1">Back to foot</button></div>
     </div>
-    <div class="row"><button id="tool-leave">Leave wire in</button><button id="tool-out" hidden>Take one out</button><button id="tool-check" hidden>Check wires</button><button id="tool-done">Put away</button></div>
-    <div class="row"><span>Look from</span><button id="look-side">Oblique</button><button id="look-medial">Medial</button><button id="look-front">Front</button><button id="look-foot">Foot</button></div>
+    <div class="row"><button id="tool-leave">Leave wire in</button><button id="tool-out" hidden>Take one out</button><button id="tool-check" hidden>Check wires</button><button class="sound">Sound: on</button><button id="tool-done">Put away</button></div>
+    <div class="row"><span>Look from</span><button id="look-side">Oblique</button><button id="look-medial">Medial</button><button id="look-front">Front</button><button id="look-foot">Foot</button><button id="look-wound">Wound</button></div>
     <details><summary>How to use the drill and the saw</summary><ol>
       <li><b>One tap</b> moves or turns the tool by 1 mm or 1°. <b>Hold</b> the button to go on. You can also pull the tool with a finger in the picture. A finger beside the tool turns the picture.</li>
       <li><b>K-wires:</b> aim, press X-ray, aim again. Then hold "Drill in". In the bone the wire can only go in or out. Is the X-ray good? Press "Leave wire in". Put in two, then "Check wires".</li>
@@ -92,7 +94,9 @@
       <li><b>Front cut:</b> behind the tuberosity, from medial to lateral, from the flat cut upwards.</li>
       <li>"Check cuts" gives the result. Then open your own cut with the slider "Open wedge".</li>
       <li>The tool starts in a place that is <b>not</b> good. You have to aim it yourself. The buttons "To knee", "To foot", "To front" and "To back" are the directions of the leg.</li>
-    </ol><p>With the saw the page shows the distance to the artery. In theatre you do not have this number.</p></details></section>
+    </ol><p>With the saw the page shows the distance to the artery. In theatre you do not have this number.</p>
+      <p><b>Skin:</b> "Open wound" shows the leg with the incision already made and the bone exposed. It is only to look at: fat, fibres and retractors are painted, and the wound is not on the X-ray. To see the artery after "Check cuts", choose "No skin" or "Ghost".</p>
+      <p><b>Sound:</b> the drill and the saw are deeper in the bone, and deepest in the hard cortex. The button "Sound" switches it off.</p></details></section>
   <section><h2>Move the C-arm</h2><div id="moves"></div></section>
   <section id="pins"><h2 id="pins-n">Guide pins</h2><p id="pins-word"></p><ul id="pins-list"></ul><p id="pins-say"></p>
   <div class="row" id="pins-row" hidden><button id="pins-check">Check the pins</button><button id="pins-out">Take one out</button></div>
@@ -149,7 +153,9 @@
       <li><b>Drill:</b> hold the RIGHT trigger and push. When the wire is 5 mm in the bone, it only goes in and out. Let go, and the wire stays.</li>
       <li><b>Saw:</b> press A on the right controller. First the flat cut, then the front cut, then "Wedge". Hold the RIGHT trigger to saw.</li>
       <li>B on the right controller takes the last wire or the whole cut back. Left X: X-ray.</li>
-      <li>You do not feel the bone. For that you need the rod and the box. Press <b>Tip</b> to start with them, or the button <b>Rod</b> to change.</li>
+      <li>You do not feel the bone. For that you need the rod and the box. Press <b>Tip</b> to start with them. The button <b>Rod</b> changes between the drawn machine ("none") and your real rod ("real").</li>
+      <li><b>Skin</b> on the panel: none, ghost, full, wound. "Wound" is the leg with the incision already made and the bone exposed. <b>Sound</b> switches the noise of the drill and the saw on and off.</li>
+      <li><b>A rod but no box?</b> Do <b>Tip</b> and <b>Axis</b>, then press <b>Leg to me</b>. The leg floats, and the wire and the blade lie on your real rod.</li>
     </ol></details>
   <details><summary>With rod and box: what you need, and what to do</summary>
     <ol>
@@ -157,7 +163,7 @@
       <li><b>Box:</b> a cardboard box filled with rice and closed with tape. Wall at least 15 cm long and 8 cm high, box at least 10 cm deep. Fix it to the table, one long wall towards you.</li>
       <li>This long wall is the <b>medial side</b> of the right leg. You stand medial. The knee is at your right, the foot at your left.</li>
       <li><b>Tip:</b> put the rod tip in a small dent (a pen mark pressed into wood). Press a trigger, then turn the hand to all sides for 5 seconds.</li>
-      <li><b>Axis:</b> put the rod in a tight straight hole (a metal tube, or a hole drilled in wood). Press a trigger, then slide it in and out for 5 seconds.</li>
+      <li><b>Axis:</b> put the rod in a tight straight hole (a metal tube, or a hole drilled in wood). Press a trigger, then slide it in and out for 5 seconds. From now on the K-wire, or the blade of the saw, lies on your real rod all the time. If it does not, do Tip and Axis again, or press <b>Tune</b> and move it with the right stick.</li>
       <li><b>Box:</b> stand in front of the wall that faces you. Touch its four corners with the rod tip: <b>1</b> top left, <b>2</b> top right, <b>3</b> bottom right, <b>4</b> bottom left. At each corner press the LEFT trigger and hold still until a green ball is there (about one second).
         <canvas id="corners" width="1280" height="640" role="img" aria-label="A box on a table. Corners of the wall that faces you: 1 top left, 2 top right, 3 bottom right, 4 bottom left. The foot is at your left, the knee at your right."></canvas>
         In the headset a card with this picture floats above the rod tip. The next corner blinks, and a green ball stays at each corner that is done. Another order works too. A wrong touch? Press B on the right controller, and touch again.</li>

@@ -2,6 +2,7 @@
 // The rules are those of app/bend.js and app/cut.js. Points are kept in the tibia frame (x medial, y backwards, z up), mm;
 // the group turns them half round into the frame of the room (x to the patient's left, y to the front, z to the foot).
 import * as THREE from 'three';
+import { Wound } from './wound.js';
 
 const attr = (a, k) => new THREE.BufferAttribute(a, k);
 const flat = p => p.map(q => new THREE.Vector2(q[0], q[1]));
@@ -29,7 +30,12 @@ export class Leg3D {
     for (const m of [this.sawn, this.faces, this.cutLine, this.hingeLine]) { m.frustumCulled = false; this.root.add(m); }
     this.crackLine = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x241612, side: THREE.DoubleSide })); this.crackLine.frustumCulled = false; this.crackLine.visible = false; this.root.add(this.crackLine);
     this.cutLine.renderOrder = this.hingeLine.renderOrder = 3; this.cutLine.visible = this.hingeLine.visible = false;
-    this.varus = null; this.split = this.of = null;
+    this.varus = null; this.split = this.of = null; this.skinKind = 'ghost'; this.wound = new Wound(this);
+  }
+
+  /** how the skin is shown: 'off', 'ghost' (seen through), 'solid', or 'wound': solid, already cut on the medial side, with the bone exposed (js/wound.js). clear: how much of the ghost is seen, 0 to 1 */
+  showSkin(kind, clear = 0.42) {
+    const m = this.skinMat, full = kind === 'solid' || kind === 'wound'; this.skinKind = kind; m.visible = kind !== 'off'; m.opacity = full ? 1 : clear; m.transparent = !full; m.depthWrite = full; m.side = kind === 'wound' ? THREE.DoubleSide : THREE.FrontSide; m.needsUpdate = true; this.wound.show(kind === 'wound');
   }
 
   /** the shape that leg.pose() has set. plan: also work out the lines of the cut. quick: the artery is left out while it is not shown (the wedge is just being opened) */
@@ -56,7 +62,7 @@ export class Leg3D {
     const open = !!angle; part.tibia.mesh.visible = !open; this.sawn.visible = this.faces.visible = open;
     if (open) { put(this.sawn, this.split.pos, this.split.weight, this.split.extra[0]); put(this.faces, this.split.cap.pos, this.split.cap.weight, this.split.cap.normal); }
     else put(part.tibia.mesh, part.tibia.bent, part.tibia.weight, part.tibia.bentN);
-    this.plan = this.split ? this.lines(g, angle) : null; this.crackAt(g, angle);
+    this.plan = this.split ? this.lines(g, angle) : null; this.crackAt(g, angle); this.wound.update();
   }
 
   /** the crack of the hinge on the surface of the bone: a dark line, as wide as the crack, drawn like the slot of the saw. It moves with the bone. crackFilm: its middle line, for the X-ray */
